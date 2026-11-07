@@ -13,6 +13,12 @@
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github"
     },
+    "design-taste-frontend": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "computedHash": "23b3930015c478034b222e1a015da03a962c8ab48aee9fb4f3f69d977034feaa"
+    },
     "impeccable": {
       "computedHash": "f4dab265aca0cbf6759b05f0cc424ea92981db607bd3ab69b35846ff09030bc9",
       "source": "pbakaus/impeccable",
