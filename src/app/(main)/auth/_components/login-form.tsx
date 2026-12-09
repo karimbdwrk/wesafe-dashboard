@@ -109,7 +109,7 @@ export function LoginForm() {
       document.cookie = `user_role=center; ${cookieOptions}`;
       logActivity(userId, "login", { role: "center" });
       toast.success("Connexion réussie", { description: "Bienvenue !" });
-      router.push(currentNext() ?? "/dashboard/abonnement-centre");
+      router.push(currentNext() ?? "/dashboard/centre");
       return;
     }
 

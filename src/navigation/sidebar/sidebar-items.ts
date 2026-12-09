@@ -7,6 +7,8 @@ import {
   ClipboardCheck,
   ClipboardList,
   CreditCard,
+  FileText,
+  House,
   type LucideIcon,
   Mail,
   MessageSquare,
@@ -102,6 +104,21 @@ export const centerSidebarItems: NavGroup[] = [
   {
     id: 1,
     items: [
+      {
+        title: "Accueil",
+        url: "/dashboard/centre",
+        icon: House,
+      },
+      {
+        title: "Mon centre",
+        url: "/dashboard/centre/profil",
+        icon: Building2,
+      },
+      {
+        title: "Documents légaux",
+        url: "/dashboard/centre/documents",
+        icon: FileText,
+      },
       {
         title: "Abonnement",
         url: "/dashboard/abonnement-centre",

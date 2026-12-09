@@ -31,7 +31,13 @@ export function setUserRoleCookie(role: UserRole, remember = true) {
   document.cookie = `user_role=${role}; path=/; SameSite=Lax${maxAge}`;
 }
 
+/** Efface le cookie de rôle (déconnexion, compte sans rôle). */
+export function clearUserRoleCookie() {
+  // biome-ignore lint/suspicious/noDocumentCookie: même mécanisme que login-form
+  document.cookie = "user_role=; path=/; SameSite=Lax; max-age=0";
+}
+
 /** Page d'arrivée par défaut d'un rôle. */
 export function homeForRole(role: UserRole): string {
-  return role === "center" ? "/dashboard/abonnement-centre" : "/dashboard/default";
+  return role === "center" ? "/dashboard/centre" : "/dashboard/default";
 }

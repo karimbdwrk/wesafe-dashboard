@@ -1,5 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+// Filtrage par rôle à partir du cookie user_role (posé à la connexion, voir
+// src/lib/supabase/user-role.ts). Ce n'est qu'un aiguillage : les données
+// restent protégées par la RLS Supabase et les guards des layouts.
+
 // Routes accessibles aux entreprises uniquement
 const COMPANY_ONLY_ROUTES = [
   "/dashboard/my-jobs",
@@ -9,16 +13,29 @@ const COMPANY_ONLY_ROUTES = [
   "/dashboard/company",
 ];
 
+// Espace centre de formation. Un centre n'a accès qu'à ces routes.
+const CENTER_ROUTES = ["/dashboard/centre", "/dashboard/abonnement-centre"];
+
+const matches = (pathname: string, routes: string[]) =>
+  routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const userRole = request.cookies.get("user_role")?.value;
 
-  const isCompanyRoute = COMPANY_ONLY_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
-
-  if (isCompanyRoute) {
-    const userRole = request.cookies.get("user_role")?.value;
-    if (userRole && userRole !== "company") {
-      return NextResponse.redirect(new URL("/dashboard/default", request.url));
+  if (userRole === "center") {
+    if (!matches(pathname, CENTER_ROUTES)) {
+      return NextResponse.redirect(new URL("/dashboard/centre", request.url));
     }
+    return NextResponse.next();
+  }
+
+  if (userRole && matches(pathname, CENTER_ROUTES)) {
+    return NextResponse.redirect(new URL("/dashboard/default", request.url));
+  }
+
+  if (userRole && userRole !== "company" && matches(pathname, COMPANY_ONLY_ROUTES)) {
+    return NextResponse.redirect(new URL("/dashboard/default", request.url));
   }
 
   return NextResponse.next();

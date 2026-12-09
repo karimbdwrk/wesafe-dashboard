@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { setUserRoleCookie } from "@/lib/supabase/user-role";
 
 // ─── Quick links par rôle ─────────────────────────────────────────────────────
 
@@ -190,10 +191,12 @@ export default function DefaultPage() {
         return;
       }
 
-      // Centre de formation : pas encore d'accueil web dédié
+      // Centre de formation : accueil dédié
       const { data: center } = await supabase.from("training_centers").select("id").eq("id", user.id).maybeSingle();
       if (center) {
-        router.replace("/dashboard/abonnement-centre");
+        // Cookie à jour, sinon le middleware renverrait ici (ancien rôle)
+        setUserRoleCookie("center");
+        router.replace("/dashboard/centre");
         return;
       }
 
