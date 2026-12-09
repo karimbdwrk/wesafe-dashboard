@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { stripe } from "@/lib/stripe/stripe";
+import { forbidUnlessOwner, jobBelongsTo } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 export async function POST(req: Request) {
@@ -10,6 +11,12 @@ export async function POST(req: Request) {
 
     if (!companyId || !jobId) {
       return NextResponse.json({ error: "companyId et jobId sont requis." }, { status: 400 });
+    }
+
+    const denied = await forbidUnlessOwner(req, companyId);
+    if (denied) return denied;
+    if (!(await jobBelongsTo(jobId, companyId))) {
+      return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
     }
 
     const { data: company, error } = await supabaseAdmin

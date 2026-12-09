@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { stripe } from "@/lib/stripe/stripe";
+import { forbidUnlessOwner } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 const CREDITS_PER_PACK = 10;
@@ -13,6 +14,9 @@ export async function POST(req: Request) {
     if (!companyId) {
       return NextResponse.json({ error: "companyId manquant." }, { status: 400 });
     }
+
+    const denied = await forbidUnlessOwner(req, companyId);
+    if (denied) return denied;
 
     const priceId = process.env.STRIPE_PRICE_LASTMINUTE_PACK;
     if (!priceId) {
