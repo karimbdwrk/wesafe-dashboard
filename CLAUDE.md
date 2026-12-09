@@ -1,0 +1,110 @@
+# CLAUDE.md — WeSafe Dashboard (site + back-office web)
+
+Site public **et** dashboard navigateur de WeSafe Recruitment (recrutement dans la sécurité privée). Il partage le **même projet Supabase** que l'app mobile (`../wesafe-app`, voir son `CLAUDE.md`, source de vérité pour le métier, les rôles et les statuts).
+
+Rôle du site :
+
+- vitrine publique (landing, offres, tarifs, blog, pages légales, pages partagées depuis l'app : offre, profil, contrat) ;
+- **seul endroit où l'on paie** (Stripe) : abonnements entreprises, crédits Last Minute — l'app ouvre le site pour acheter ;
+- back-office admin (validation des entreprises / documents, offres, messagerie support, finance, blog, newsletter) ;
+- espace entreprise web (offres, candidatures, contrats, facturation).
+
+Langue de l'UI, des commentaires et des commits : **français**. Déployé sur Vercel.
+
+## Stack
+
+- **Next.js 16** (App Router, Turbopack, React Compiler) / React 19 — base : template « studio-admin » (shadcn admin dashboard), d'où des restes (`auth/v1`, `auth/v2`, `leads`, `coming-soon`, `data/users.ts`)
+- **Supabase** via `@supabase/supabase-js` (pas `@supabase/ssr`) : client navigateur `src/lib/supabase/supabaseClient.ts` (clé anon, session en localStorage), client serveur `supabaseAdmin.ts` (service role, **uniquement** dans `src/server/` et `src/app/api/`)
+- UI : shadcn/ui (`src/components/ui/`, base-ui + Radix), Tailwind 4, `lucide-react`, `sonner`, framer-motion (landing), TanStack Table / Query, Recharts
+- Stripe : `src/lib/stripe/stripe.ts`, routes `src/app/api/stripe/*`, URL de retour via `getAppUrl()` (`NEXT_PUBLIC_APP_URL` sinon l'hôte de la requête)
+- Lint/format : **Biome** (2 espaces, guillemets doubles, virgules finales, largeur 120) + husky/lint-staged
+- Pages majoritairement en **JavaScript (`.jsx`)**, composants du template en TS
+
+## Commandes
+
+```bash
+npm run dev        # next dev -p 3030
+npm run build
+npm run check      # biome check (check:fix pour corriger)
+```
+
+Variables (`.env`, modèle dans `.env.example`) : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` (Standard+/Premium mensuel/annuel, pack Last Minute). Ne jamais committer `.env`.
+
+## Arborescence
+
+```
+src/app/page.jsx                 Landing (refonte « apple-design » en cours)
+src/app/(external)/              Pages publiques : jobs, jobs/[id], profile/[id], contracts/[uuid],
+                                 tarifs, blog, contact, a-propos, légal, reset-password, supprimer-mon-compte
+src/app/(main)/auth/login|register   Connexion / inscription (v1, v2 = restes du template)
+src/app/(main)/dashboard/        Dashboard, 1 dossier = 1 page (+ _components/ locaux)
+src/app/api/stripe/              Checkout abonnement, crédits, Last Minute, sponsoring, portail, webhook
+src/app/api/jobs/use-credit/     Consommation d'un crédit Last Minute
+src/navigation/sidebar/          Menus par rôle (companySidebarItems, candidateSidebarItems, sidebarItems = admin)
+src/components/guards/           CompanyGuard, CandidateGuard, SuperAdminGuard (côté client)
+src/server/server-actions.ts     Server actions (service role) : notifs support, checkIsSuperAdmin, préférences
+src/constants/                   Copie des référentiels de l'app (catégories, diplômes, CNAPS…)
+src/middleware.ts                Bloque les routes entreprise si le cookie user_role ≠ company
+```
+
+Alias : `@/` → `src/`.
+
+## Auth & rôles
+
+- Connexion email/mot de passe avec `supabase.auth` (`login-form.tsx`, accepte `?next=`). Rôle déterminé dans cet ordre : `profiles` → `candidate` ; `admins.role = super_admin` ; `companies` → `company` ; `training_centers` → `center` ; `admins.role = admin`. Sinon déconnexion (« aucun rôle »). Même logique factorisée dans `src/lib/supabase/user-role.ts` (`detectUserRole`). Le rôle est posé dans le cookie **`user_role`** (lu par `middleware.ts`) ; la sidebar (`app-sidebar.tsx`) le recalcule depuis les tables.
+- Les comptes avec `profile_status` / `company_status = deleted` sont refusés.
+- **Admins du site = table `admins` (`id`, `role` `admin|super_admin`)**. `is_wesafe_admin()` (RPC/RLS de la formation) lit `admins` et `wesafe_admins` (migration `20261211090000_training_admins_from_dashboard.sql` de l'app). Sidebar : super_admin = tout ; admin = groupe « Formation » seulement.
+- Les guards (`CompanyGuard`, `CenterGuard`, `AdminGuard`, `SuperAdminGuard`) sont côté client : la vraie protection, ce sont les **RLS** Supabase et les routes API.
+- **Routes API : toujours vérifier l'appelant.** Le client envoie son JWT avec `postWithAuth(url, body)` (`src/lib/supabase/auth-fetch.ts`) ; la route appelle `forbidUnlessOwner(req, companyId)` / `getRequestUser(req)` (`src/lib/supabase/request-auth.ts`) avant tout appel `supabaseAdmin`. Ne jamais faire confiance à un `companyId` du body.
+
+## Pont app ↔ site
+
+- L'app ouvre `https://wesafeapp.fr<page>#access_token=…&token_type=bearer&from=app&return=<écran>` (`wesafe-app/utils/openWebsite.js`). Les anciennes versions envoient `access_token` + `refresh_token` sans `from` : toujours supportées.
+- `src/scripts/app-handoff-boot.tsx` (dans `<head>`) redirige ces liens vers **`/auth/app?next=<page>`**, qui envoie le jeton à **`/api/auth/app-handoff`** : la route vérifie le JWT et émet un lien magique à usage unique (aucun email), échangé par `verifyOtp` contre une **session propre au site**. Ne jamais reprendre le refresh token de l'app (le site le ferait tourner et déconnecterait l'app). Échec → page « Se connecter ».
+- `/abonnements` (`?account=center`) redirige selon le rôle : entreprise → `/dashboard/billing`, centre → `/dashboard/abonnement-centre`, sinon `/tarifs`.
+- Retour vers l'app : `/auth/app` mémorise l'écran (`src/lib/app-return.ts`, sessionStorage, survit à Stripe) ; `ReturnToAppBanner` (layout du dashboard) affiche « Retourner dans l'app » → `wesafe-app://<écran>`. L'app se resynchronise seule (Realtime / AppState).
+- Stripe renvoie sur `/dashboard/billing?success=true` (ou `credits_success`, `lastminute_success`…).
+- Le webhook (`api/stripe/webhook`) met à jour `companies.subscription_status`, `companies.last_minute_credits`, `jobs` (Last Minute/sponsoring) et insère dans `transactions`. Les métadonnées Stripe portent `companyId` / `planKey` / `jobId`.
+- Domaine de production : `https://wesafeapp.fr` (`WEBSITE_URL` dans `wesafe-app/app.json`).
+
+## Données
+
+Même schéma que l'app (tables listées dans `../wesafe-app/CLAUDE.md`), plus côté site : `admins`, `newsletter_subscribers`, tables du blog. Buckets utilisés : `pro-documents` (KBIS). Edge Functions appelées par l'admin : `send-company-status-email`, `send-kbis-status-email`, `send-document-status-email`, `send-profile-status-email`.
+
+Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : migrations SQL dans `../wesafe-app/supabase/migrations/` (à lire avant de toucher à ces tables). Points utiles pour le site :
+
+- Tables : `training_centers`, `training_center_documents`, `trainers`, `center_trainers`, `trainer_invitations`, `trainer_documents`, `trainer_category_status`, `training_categories`, `trainings`, `training_sessions`, `training_trainers`, `training_bookings`, `trainer_job_offers`, `trainer_job_applications`.
+- File de validation admin : RPC `admin_training_review_queue()` ; décisions : `admin_review_center_document`, `admin_review_trainer_document`, `admin_review_trainer_category`, `admin_set_center_status` (motif obligatoire en cas de refus). Les notifications à l'intéressé sont envoyées **par trigger**, inutile de les créer côté site.
+- Justificatifs dans le bucket **privé** `training-documents` (`centers/<id>/…`, `trainers/<id>/…`) : lecture par `createSignedUrl` uniquement (policy admin = `is_wesafe_admin()`).
+- Visibilité publique d'une formation calculée en base (`can_view_training`, `is_publishable`) : ne pas la recalculer côté site.
+- ⚠️ Au 09/12/2026, seule la **phase 0** est appliquée sur le projet Supabase (tables de base) : les migrations phases 3 à 7 et le correctif admin restent à exécuter dans le SQL Editor, sinon les pages formation du site (et de l'app) échouent.
+- Back-office : `dashboard/formation/validation` (file + décisions), `formation/centres` (liste, fiche, statut), `formation/formateurs` (consultation). Helpers : `src/lib/training/training.js` (libellés, statuts, `openTrainingDocument`), composants `formation/_components/training-ui.jsx` (`ReasonDialog`, `DocumentList`…).
+- Plans centres `training_centers.subscription_status` : `center_standard` | `center_plus` | `center_premium` ; limites appliquées par triggers, usage via RPC `center_subscription_usage()`. Les messages d'erreur commencent par « Limite de votre abonnement : ».
+
+## Conventions
+
+- Composants fonctionnels, pages client (`"use client"`) qui lisent Supabase directement ; rester cohérent avec la page modifiée plutôt que refactorer.
+- Libellés, toasts, commentaires en français ; statuts en base en anglais (`pending` / `verified` / `rejected`…).
+- Référentiels métier : dans `src/constants/`, alignés sur `../wesafe-app/constants/` (copie manuelle — penser à répercuter les modifs).
+- Commits en Conventional Commits, en français : `feat(billing): …`, `fix(webhook): …`.
+- Ne pas modifier `src/components/ui/` sauf besoin réel.
+
+## Fichiers legacy / pièges
+
+- `auth/v1`, `auth/v2`, `dashboard/leads`, `dashboard/coming-soon`, `data/users.ts`, `jobs/_components/data.json` : restes du template.
+- `finance/` et `jobs/` réutilisent des copies de la data-table de `users/` (fichiers de ~2 000 lignes quasi identiques).
+- Le menu admin pointe vers `/dashboard/contracts`, qui n'existe pas. Le menu candidat est entièrement « bientôt ».
+- `src/proxy.disabled.ts` : middleware désactivé.
+- `checkIsSuperAdmin` et `server-actions.ts` contiennent `SUPERADMIN_ID` en dur.
+
+## Roadmap web — rattrapage des features de l'app
+
+| Phase | Contenu |
+| ----- | ------- |
+| ✅ W0. Pont app ↔ site | Session propre au site (`/auth/app`), `/abonnements`, retour vers l'app, domaine de production, routes API authentifiées, page abonnement centre (sans paiement) |
+| ✅ W1. Admin formation | `is_wesafe_admin()` lit `admins`, file de validation avec aperçu des justificatifs, centres (fiche + statut), formateurs |
+| W2. Abonnement centres | Price IDs Stripe centres, checkout, webhook `training_centers.subscription_status` + `transactions`, portail client, page facturation centre |
+| W3. Rôle centre sur le web | Connexion `training_centers` → rôle `center`, sidebar centre, guard, middleware ; accueil, profil et documents du centre |
+| W4. Catalogue & réservations centre | Formations, sessions, assignation de formateurs, demandes d'inscription (confirmer/refuser), formateurs rattachés et invitations, offres « Formateur … » |
+| W5. Public | Pages `/formations` et `/formations/[id]` (catalogue public, SEO, sitemap), page centre, tarifs centres sur `/tarifs`, liens vers l'app |
+| W6. Reste à faire côté entreprise/admin | Page admin `contracts`, finance incluant les centres, stats formation, liens universels (AASA / assetlinks) |
