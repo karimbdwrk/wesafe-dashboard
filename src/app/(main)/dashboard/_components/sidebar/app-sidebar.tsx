@@ -18,14 +18,20 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
 import { supabase } from "@/lib/supabase/supabaseClient";
-import { candidateSidebarItems, companySidebarItems, sidebarItems } from "@/navigation/sidebar/sidebar-items";
+import {
+  candidateSidebarItems,
+  centerSidebarItems,
+  companySidebarItems,
+  sidebarItems,
+  trainingAdminSidebarGroup,
+} from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const [role, setRole] = useState<"company" | "candidate" | "admin" | "super_admin" | null>(null);
+  const [role, setRole] = useState<"company" | "candidate" | "center" | "admin" | "super_admin" | null>(null);
   const [navUser, setNavUser] = useState({ name: "", email: "", avatar: "" });
   const [isCompanyActive, setIsCompanyActive] = useState(false);
 
@@ -47,6 +53,22 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           name: company.name ?? "",
           email: company.email ?? data.user.email ?? "",
           avatar: company.logo_url ?? "",
+        });
+        return;
+      }
+
+      const { data: center } = await supabase
+        .from("training_centers")
+        .select("name, email, logo_url")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (center) {
+        setRole("center");
+        setNavUser({
+          name: center.name ?? "",
+          email: center.email ?? data.user.email ?? "",
+          avatar: center.logo_url ?? "",
         });
         return;
       }
@@ -111,9 +133,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 ? companySidebarItems
                 : role === "candidate"
                   ? candidateSidebarItems
-                  : role === "super_admin"
-                    ? sidebarItems
-                    : []
+                  : role === "center"
+                    ? centerSidebarItems
+                    : role === "super_admin"
+                      ? [...sidebarItems, trainingAdminSidebarGroup]
+                      : role === "admin"
+                        ? [trainingAdminSidebarGroup]
+                        : []
             }
             isCompanyActive={role === "company" ? isCompanyActive : true}
             role={role}

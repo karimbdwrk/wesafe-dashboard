@@ -1,8 +1,10 @@
 import {
   Banknote,
+  BookOpenCheck,
   Briefcase,
   Building2,
   ChartColumn,
+  ClipboardCheck,
   ClipboardList,
   CreditCard,
   type LucideIcon,
@@ -10,6 +12,7 @@ import {
   MessageSquare,
   Newspaper,
   ReceiptText,
+  UserCheck,
   UserCircle,
   Users,
 } from "lucide-react";
@@ -66,6 +69,42 @@ export const companySidebarItems: NavGroup[] = [
       {
         title: "Facturation",
         url: "/dashboard/billing",
+        icon: CreditCard,
+      },
+    ],
+  },
+];
+
+/** Back-office de la feature formation (admins et super admins). */
+export const trainingAdminSidebarGroup: NavGroup = {
+  id: 10,
+  label: "Formation",
+  items: [
+    {
+      title: "Validation",
+      url: "/dashboard/formation/validation",
+      icon: ClipboardCheck,
+    },
+    {
+      title: "Centres de formation",
+      url: "/dashboard/formation/centres",
+      icon: BookOpenCheck,
+    },
+    {
+      title: "Formateurs",
+      url: "/dashboard/formation/formateurs",
+      icon: UserCheck,
+    },
+  ],
+};
+
+export const centerSidebarItems: NavGroup[] = [
+  {
+    id: 1,
+    items: [
+      {
+        title: "Abonnement",
+        url: "/dashboard/abonnement-centre",
         icon: CreditCard,
       },
     ],
