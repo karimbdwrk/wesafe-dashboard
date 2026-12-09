@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import Link from "next/link";
+
+import { ArrowRight, BookOpen, ChevronRight, CreditCard, Inbox, Smartphone, UserPlus } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { getCenterPlan } from "@/constants/centerPlans";
+import { supabase } from "@/lib/supabase/supabaseClient";
+import {
+  CENTER_DOCUMENTS,
+  centerBanner,
+  countVerifiedCenterDocuments,
+  fetchMyCenter,
+  getCurrentCenterDocument,
+} from "@/lib/training/center";
+import { DOCUMENT_STATUS } from "@/lib/training/training";
+
+import { StatusBadge } from "../formation/_components/training-ui";
+import { CenterBanner, CenterPageSkeleton } from "./_components/center-ui";
+
+const MISSING = { missing: { label: "À envoyer", className: "bg-primary/10 text-primary" } };
+
+/** Accueil d'un centre de formation : état du compte, documents, activité. */
+export default function CenterHomePage() {
+  const [center, setCenter] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [usage, setUsage] = useState(null);
+  const [pendingBookings, setPendingBookings] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      const [{ center, documents }, { data: usageRows }, { count }] = await Promise.all([
+        fetchMyCenter(),
+        supabase.rpc("center_subscription_usage"),
+        // La RLS limite aux réservations des sessions du centre
+        supabase
+          .from("training_bookings")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending"),
+      ]);
+      setCenter(center);
+      setDocuments(documents);
+      setUsage(Array.isArray(usageRows) ? usageRows[0] : usageRows);
+      setPendingBookings(count ?? 0);
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  if (loading) return <CenterPageSkeleton />;
+
+  const banner = centerBanner(center, documents);
+  const verified = countVerifiedCenterDocuments(documents);
+  const plan = getCenterPlan(usage?.plan ?? center?.subscription_status);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <p className="text-muted-foreground text-sm">Bonjour</p>
+        <h1 className="font-bold text-2xl tracking-tight">{center?.name || "Mon centre"}</h1>
+      </div>
+
+      <CenterBanner
+        banner={banner}
+        action={
+          banner.cta && (
+            <Button asChild size="sm">
+              <Link href="/dashboard/centre/documents">
+                Ajouter mes documents
+                <ArrowRight className="ml-1.5 size-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          )
+        }
+      />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Documents légaux */}
+        <section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Documents légaux</h2>
+            <span className="text-muted-foreground text-sm tabular-nums">
+              {verified}/{CENTER_DOCUMENTS.length} validés
+            </span>
+          </div>
+          <ul className="flex flex-col divide-y">
+            {CENTER_DOCUMENTS.map((def) => {
+              const doc = getCurrentCenterDocument(documents, def.code);
+              return (
+                <li key={def.code}>
+                  <Link
+                    href={`/dashboard/centre/documents#${def.code}`}
+                    className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60"
+                  >
+                    <span className="text-sm">{def.label}</span>
+                    <span className="flex items-center gap-2">
+                      <StatusBadge map={{ ...DOCUMENT_STATUS, ...MISSING }} status={doc?.status ?? "missing"} />
+                      <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        {/* Abonnement et activité */}
+        <section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
+          <h2 className="font-semibold">Votre activité</h2>
+          <Link
+            href="/dashboard/abonnement-centre"
+            className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60"
+          >
+            <CreditCard className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="flex-1 text-sm">
+              Offre {plan.label}
+              {usage && (
+                <span className="block text-muted-foreground text-xs">
+                  {usage.active_sessions}
+                  {usage.max_sessions != null ? `/${usage.max_sessions}` : ""} sessions actives ·{" "}
+                  {usage.active_trainers}
+                  {usage.max_trainers != null ? `/${usage.max_trainers}` : ""} formateurs
+                </span>
+              )}
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+          </Link>
+          <div className="-mx-2 flex items-center gap-3 px-2 py-2.5">
+            <Inbox className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="flex-1 text-sm">
+              Réservations
+              <span className="block text-muted-foreground text-xs">
+                {pendingBookings
+                  ? `${pendingBookings} demande${pendingBookings > 1 ? "s" : ""} à traiter`
+                  : "Aucune demande en attente"}
+              </span>
+            </span>
+          </div>
+          <div className="-mx-2 flex items-center gap-3 px-2 py-2.5">
+            <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="flex-1 text-sm">Formations et sessions</span>
+          </div>
+          <div className="-mx-2 flex items-center gap-3 px-2 py-2.5">
+            <UserPlus className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="flex-1 text-sm">Formateurs et recrutement</span>
+          </div>
+          <p className="mt-auto flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-muted-foreground text-xs">
+            <Smartphone className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            Les formations, les réservations et les formateurs se gèrent pour l&apos;instant dans l&apos;app WeSafe. Ils
+            arrivent bientôt sur le site.
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}
