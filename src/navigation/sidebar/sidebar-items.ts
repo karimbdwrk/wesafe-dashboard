@@ -99,6 +99,11 @@ export const trainingAdminSidebarGroup: NavGroup = {
       url: "/dashboard/formation/formateurs",
       icon: UserCheck,
     },
+    {
+      title: "Statistiques",
+      url: "/dashboard/formation/statistiques",
+      icon: ChartColumn,
+    },
   ],
 };
 

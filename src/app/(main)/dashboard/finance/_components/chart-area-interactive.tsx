@@ -9,105 +9,81 @@ import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { supabase } from "@/lib/supabase/supabaseClient";
+
+import { REVENUE_CATEGORIES, revenueCategory } from "./revenue";
 
 export const description = "Revenus journaliers des transactions";
 
 const chartConfig = {
   credits: {
-    label: "Crédits & Tokens",
+    label: "Crédits & Last Minute",
     color: "var(--chart-1)",
   },
   subscriptions: {
-    label: "Abonnements",
+    label: "Abonnements entreprises",
     color: "var(--chart-2)",
   },
   sponsorships: {
     label: "Annonces sponsorisées",
     color: "var(--chart-3)",
   },
+  centers: {
+    label: "Centres de formation",
+    color: "var(--chart-4)",
+  },
 } satisfies ChartConfig;
 
-export function ChartAreaInteractive() {
+type Category = keyof typeof REVENUE_CATEGORIES;
+type DayTotals = Record<Category, number>;
+const emptyDay = (): DayTotals => ({ credits: 0, subscriptions: 0, sponsorships: 0, centers: 0 });
+
+interface Transaction {
+  created_at: string;
+  amount?: number | null;
+  transaction_type?: string;
+  event_type?: string | null;
+  _source?: string;
+}
+
+const rangeDays = (range: string) =>
+  range === "7d" ? 7 : range === "30d" ? 30 : range === "90d" ? 90 : range === "180d" ? 180 : 365;
+
+export function ChartAreaInteractive({ transactions = [] }: { transactions?: Transaction[] }) {
   const isMobile = useIsMobile();
   const [timeRange, setTimeRange] = React.useState("90d");
-  const [rawData, setRawData] = React.useState<
-    Record<string, { credits: number; subscriptions: number; sponsorships: number }>
-  >({});
 
   React.useEffect(() => {
     if (isMobile) setTimeRange("7d");
   }, [isMobile]);
 
-  React.useEffect(() => {
-    const daysToSubtract =
-      timeRange === "7d" ? 7 : timeRange === "30d" ? 30 : timeRange === "90d" ? 90 : timeRange === "180d" ? 180 : 365;
-    const from = new Date();
-    from.setDate(from.getDate() - daysToSubtract);
-    from.setHours(0, 0, 0, 0);
-
-    supabase
-      .from("transactions")
-      .select("created_at, amount, transaction_type")
-      .gte("created_at", from.toISOString())
-      .then(({ data, error }) => {
-        if (error) {
-          console.error("[transactions] erreur:", error);
-          return;
-        }
-        const byDay: Record<string, { credits: number; subscriptions: number; sponsorships: number }> = {};
-        for (const row of data ?? []) {
-          const day = row.created_at.slice(0, 10);
-          if (!byDay[day]) byDay[day] = { credits: 0, subscriptions: 0, sponsorships: 0 };
-          const type = row.transaction_type;
-          if (type === "credit_purchase" || type === "job_post_oneshot") {
-            byDay[day].credits += row.amount ?? 0;
-          } else if (
-            type === "subscription_standard_plus_monthly" ||
-            type === "subscription_premium_monthly" ||
-            type === "subscription_standard_plus_annual" ||
-            type === "subscription_premium_annual"
-          ) {
-            byDay[day].subscriptions += row.amount ?? 0;
-          } else if (
-            type === "sponsorhip_purchase_one_week" ||
-            type === "sponsorhip_purchase_two_week" ||
-            type === "sponsorhip_purchase_one_month"
-          ) {
-            byDay[day].sponsorships += row.amount ?? 0;
-          }
-        }
-        setRawData(byDay);
-      });
-  }, [timeRange]);
-
   const filteredData = React.useMemo(() => {
-    const daysToSubtract =
-      timeRange === "7d" ? 7 : timeRange === "30d" ? 30 : timeRange === "90d" ? 90 : timeRange === "180d" ? 180 : 365;
+    const byDay: Record<string, DayTotals> = {};
+    for (const row of transactions) {
+      const category = revenueCategory(row) as Category | null;
+      if (!category) continue;
+      const day = row.created_at.slice(0, 10);
+      byDay[day] ??= emptyDay();
+      byDay[day][category] += Number(row.amount) || 0;
+    }
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const days: { date: string; credits: number; subscriptions: number; sponsorships: number }[] = [];
-    for (let i = daysToSubtract - 1; i >= 0; i--) {
+    const days: ({ date: string } & DayTotals)[] = [];
+    for (let i = rangeDays(timeRange) - 1; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
       const key = d.toISOString().slice(0, 10);
-      days.push({
-        date: key,
-        credits: rawData[key]?.credits ?? 0,
-        subscriptions: rawData[key]?.subscriptions ?? 0,
-        sponsorships: rawData[key]?.sponsorships ?? 0,
-      });
+      days.push({ date: key, ...(byDay[key] ?? emptyDay()) });
     }
     return days;
-  }, [timeRange, rawData]);
+  }, [timeRange, transactions]);
 
   return (
     <Card className="@container/card">
       <CardHeader>
         <CardTitle>Revenus des transactions</CardTitle>
         <CardDescription>
-          <span className="@[540px]/card:block hidden">Crédits & Tokens vs Abonnements (en €)</span>
-          <span className="@[540px]/card:hidden">Crédits vs Abonnements</span>
+          <span className="@[540px]/card:block hidden">Entreprises et centres de formation, par jour (en €)</span>
+          <span className="@[540px]/card:hidden">Revenus par jour</span>
         </CardDescription>
         <CardAction>
           <ToggleGroup
@@ -163,6 +139,10 @@ export function ChartAreaInteractive() {
                 <stop offset="5%" stopColor="var(--color-subscriptions)" stopOpacity={0.8} />
                 <stop offset="95%" stopColor="var(--color-subscriptions)" stopOpacity={0.1} />
               </linearGradient>
+              <linearGradient id="fillCenters" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="var(--color-centers)" stopOpacity={0.8} />
+                <stop offset="95%" stopColor="var(--color-centers)" stopOpacity={0.1} />
+              </linearGradient>
               <linearGradient id="fillSponsorships" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="var(--color-sponsorships)" stopOpacity={0.8} />
                 <stop offset="95%" stopColor="var(--color-sponsorships)" stopOpacity={0.1} />
@@ -187,15 +167,18 @@ export function ChartAreaInteractive() {
                   }
                   formatter={(value, name) => [
                     `${Number(value).toFixed(2)} €`,
-                    name === "credits"
-                      ? "Crédits & Tokens"
-                      : name === "subscriptions"
-                        ? "Abonnements"
-                        : "Annonces sponsorisées",
+                    REVENUE_CATEGORIES[name as Category] ?? name,
                   ]}
                   indicator="dot"
                 />
               }
+            />
+            <Area
+              dataKey="centers"
+              type="monotone"
+              fill="url(#fillCenters)"
+              stroke="var(--color-centers)"
+              stackId="a"
             />
             <Area
               dataKey="sponsorships"

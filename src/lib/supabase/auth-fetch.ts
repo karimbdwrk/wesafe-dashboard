@@ -18,3 +18,15 @@ export async function postWithAuth(url: string, body: unknown): Promise<Response
     body: JSON.stringify(body),
   });
 }
+
+/** GET vers une route API du site avec le JWT de la session. */
+export async function getWithAuth(url: string): Promise<Response> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  return fetch(url, {
+    headers: session ? { Authorization: `Bearer ${session.access_token}` } : {},
+    cache: "no-store",
+  });
+}

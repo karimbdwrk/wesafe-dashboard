@@ -138,6 +138,35 @@ export async function recordCenterCheckout(session: Stripe.Checkout.Session, cen
   if (error) console.error("[center-billing] journal des paiements:", error);
 }
 
+/**
+ * Paiements suivants d'un abonnement centre (renouvellement, changement
+ * d'offre) : événement invoice.paid. La première facture est déjà journalisée
+ * par recordCenterCheckout (session Checkout) : on l'ignore ici.
+ */
+export async function recordCenterInvoice(invoice: Stripe.Invoice, centerId: string) {
+  if (invoice.billing_reason === "subscription_create" || !invoice.amount_paid) return;
+
+  const line = invoice.lines.data.find((l) => l.pricing?.price_details?.price) ?? invoice.lines.data[0];
+  const priceRef = line?.pricing?.price_details?.price;
+  const match = centerPlanFromPrice(typeof priceRef === "string" ? priceRef : priceRef?.id);
+  const reason = invoice.billing_reason === "subscription_cycle" ? "renouvellement" : "changement d'offre";
+
+  const { error } = await supabaseAdmin.from("training_center_transactions").upsert(
+    {
+      center_id: centerId,
+      amount: invoice.amount_paid / 100,
+      currency: invoice.currency.toUpperCase(),
+      plan: match?.plan ?? null,
+      billing_cycle: match?.cycle ?? null,
+      description: `Abonnement ${match ? CENTER_PLAN_LABELS[match.plan] : "centre"} (${reason})`,
+      stripe_customer_id: typeof invoice.customer === "string" ? invoice.customer : (invoice.customer?.id ?? null),
+      stripe_object_id: invoice.id,
+    },
+    { onConflict: "stripe_object_id", ignoreDuplicates: true },
+  );
+  if (error) console.error("[center-billing] journal des paiements (facture):", error);
+}
+
 let portalConfigId: string | null = null;
 
 /**

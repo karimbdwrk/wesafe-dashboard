@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 import type Stripe from "stripe";
 
-import { recordCenterCheckout, syncCenterSubscription } from "@/lib/stripe/center-billing";
+import { recordCenterCheckout, recordCenterInvoice, syncCenterSubscription } from "@/lib/stripe/center-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -174,6 +174,14 @@ export async function POST(req: Request) {
       if (companyId) {
         await supabaseAdmin.from("companies").update({ subscription_status: "standard" }).eq("id", companyId);
       }
+      break;
+    }
+
+    case "invoice.paid": {
+      // Renouvellements et changements d'offre des centres (journal finance).
+      const invoice = event.data.object as Stripe.Invoice;
+      const centerId = invoice.parent?.subscription_details?.metadata?.center_id;
+      if (centerId) await recordCenterInvoice(invoice, centerId);
       break;
     }
 

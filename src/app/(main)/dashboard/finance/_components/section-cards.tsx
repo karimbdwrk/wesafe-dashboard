@@ -7,27 +7,14 @@ import { TrendingDown, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
-const CREDIT_TYPES = ["credit_purchase", "job_post_oneshot"];
-const SUBSCRIPTION_TYPES = [
-  "subscription_standard_plus_monthly",
-  "subscription_premium_monthly",
-  "subscription_standard_plus_annual",
-  "subscription_premium_annual",
-];
-const SPONSORSHIP_TYPES = [
-  "sponsorhip_purchase_one_week",
-  "sponsorhip_purchase_two_week",
-  "sponsorhip_purchase_one_month",
-];
+import { REVENUE_CATEGORIES, sumRevenue } from "./revenue";
 
 interface Transaction {
   transaction_type: string;
+  event_type?: string | null;
   amount?: number | null;
   created_at: string;
-}
-
-function sumByTypes(rows: Transaction[], types: string[]) {
-  return rows.filter((r) => types.includes(r.transaction_type)).reduce((acc, r) => acc + (r.amount ?? 0), 0);
+  _source?: string;
 }
 
 function formatEur(val: number) {
@@ -62,35 +49,35 @@ export function SectionCards({ transactions = [] }: SectionCardsProps) {
     [transactions, startOfLastMonth, startOfThisMonth],
   );
 
-  const kpis = useMemo(() => {
-    const allTypes = [...CREDIT_TYPES, ...SUBSCRIPTION_TYPES, ...SPONSORSHIP_TYPES];
-    return [
+  const kpis = useMemo(
+    () => [
       {
         label: "Revenus totaux (mois)",
-        curr: sumByTypes(thisMonth, allTypes),
-        prev: sumByTypes(lastMonth, allTypes),
-        sub: "Crédits + Abonnements + Sponsoring",
+        curr: sumRevenue(thisMonth),
+        prev: sumRevenue(lastMonth),
+        sub: "Entreprises + centres de formation",
       },
       {
-        label: "Crédits & Tokens",
-        curr: sumByTypes(thisMonth, CREDIT_TYPES),
-        prev: sumByTypes(lastMonth, CREDIT_TYPES),
-        sub: "credit_purchase + job_post_oneshot",
-      },
-      {
-        label: "Abonnements",
-        curr: sumByTypes(thisMonth, SUBSCRIPTION_TYPES),
-        prev: sumByTypes(lastMonth, SUBSCRIPTION_TYPES),
+        label: REVENUE_CATEGORIES.subscriptions,
+        curr: sumRevenue(thisMonth, "subscriptions"),
+        prev: sumRevenue(lastMonth, "subscriptions"),
         sub: "Standard+ & Premium",
       },
       {
-        label: "Annonces sponsorisées",
-        curr: sumByTypes(thisMonth, SPONSORSHIP_TYPES),
-        prev: sumByTypes(lastMonth, SPONSORSHIP_TYPES),
-        sub: "1 sem / 2 sem / 1 mois",
+        label: "Crédits, Last Minute & sponsoring",
+        curr: sumRevenue(thisMonth, "credits") + sumRevenue(thisMonth, "sponsorships"),
+        prev: sumRevenue(lastMonth, "credits") + sumRevenue(lastMonth, "sponsorships"),
+        sub: "Packs de crédits, offres unitaires, sponsoring",
       },
-    ];
-  }, [thisMonth, lastMonth]);
+      {
+        label: REVENUE_CATEGORIES.centers,
+        curr: sumRevenue(thisMonth, "centers"),
+        prev: sumRevenue(lastMonth, "centers"),
+        sub: "Abonnements Plus & Premium",
+      },
+    ],
+    [thisMonth, lastMonth],
+  );
 
   return (
     <div className="grid grid-cols-1 gap-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs sm:grid-cols-2 lg:grid-cols-4 dark:*:data-[slot=card]:from-secondary/60">

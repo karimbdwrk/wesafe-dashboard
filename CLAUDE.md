@@ -78,8 +78,8 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 - File de validation admin : RPC `admin_training_review_queue()` ; décisions : `admin_review_center_document`, `admin_review_trainer_document`, `admin_review_trainer_category`, `admin_set_center_status` (motif obligatoire en cas de refus). Les notifications à l'intéressé sont envoyées **par trigger**, inutile de les créer côté site.
 - Justificatifs dans le bucket **privé** `training-documents` (`centers/<id>/…`, `trainers/<id>/…`) : lecture par `createSignedUrl` uniquement (policy admin = `is_wesafe_admin()`).
 - Visibilité publique d'une formation calculée en base (`can_view_training`, `is_publishable`) : ne pas la recalculer côté site.
-- ⚠️ Au 09/12/2026, seule la **phase 0** est appliquée sur le projet Supabase (tables de base) : les migrations phases 3 à 7, le correctif admin et la facturation centres (`20261212090000`) restent à exécuter dans le SQL Editor, sinon les pages formation du site (et de l'app) échouent.
-- Back-office : `dashboard/formation/validation` (file + décisions), `formation/centres` (liste, fiche, statut), `formation/formateurs` (consultation). Helpers : `src/lib/training/training.js` (libellés, statuts, `openTrainingDocument`), composants `formation/_components/training-ui.jsx` (`ReasonDialog`, `DocumentList`…).
+- Toutes les migrations formation de l'app (phases 0 à 7, correctif admin, facturation centres `20261212090000`) sont appliquées sur le projet Supabase (au 10/12/2026).
+- Back-office : `dashboard/formation/validation` (file + décisions), `formation/centres` (liste, fiche, statut), `formation/formateurs` (consultation), `formation/statistiques` (centres, formateurs, catalogue, réservations par mois et par catégorie). Helpers : `src/lib/training/training.js` (libellés, statuts, `openTrainingDocument`), composants `formation/_components/training-ui.jsx` (`ReasonDialog`, `DocumentList`…).
 - Plans centres `training_centers.subscription_status` : `center_standard` | `center_plus` | `center_premium` ; limites appliquées par triggers, usage via RPC `center_subscription_usage()`. Les messages d'erreur commencent par « Limite de votre abonnement : ».
 
 ## Conventions
@@ -94,7 +94,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 
 - `auth/v1`, `auth/v2`, `dashboard/leads`, `dashboard/coming-soon`, `data/users.ts`, `jobs/_components/data.json` : restes du template.
 - `finance/` et `jobs/` réutilisent des copies de la data-table de `users/` (fichiers de ~2 000 lignes quasi identiques).
-- Le menu admin pointe vers `/dashboard/contracts`, qui n'existe pas. Le menu candidat est entièrement « bientôt ».
+- Le menu candidat est entièrement « bientôt ».
 - `src/proxy.disabled.ts` : middleware désactivé.
 - `checkIsSuperAdmin` et `server-actions.ts` contiennent `SUPERADMIN_ID` en dur.
 
@@ -108,7 +108,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 | ✅ W3. Rôle centre sur le web | Accueil `/dashboard/centre`, fiche `/dashboard/centre/profil` (SIRET/NDA figés une fois vérifié), documents légaux `/dashboard/centre/documents` (envoi, remplacement, renouvellement), sidebar centre, middleware ; cookie `user_role` effacé à la déconnexion et recalculé par `CenterGuard` |
 | ✅ W4. Catalogue & réservations centre | Formations (création, publication, archivage), sessions, assignation des formateurs rattachés, réservations (confirmer/refuser/annuler), formateurs et invitations, offres « Formateur … » et candidatures — pages `/dashboard/centre/{formations,reservations,formateurs,recrutement}` |
 | ✅ W5. Public | Pages `/formations` (filtres catégorie/département) et `/formations/[id]` (JSON-LD `Course`), page centre `/centres/[id]` (JSON-LD `EducationalOrganization`), formules centres sur `/tarifs#centres`, sitemap (revalidé toutes les heures), liens Formations dans l'en-tête et le pied de page, badges App Store / Google Play |
-| W6. Reste à faire côté entreprise/admin | Page admin `contracts`, finance incluant les centres, stats formation, liens universels (AASA / assetlinks) |
+| ✅ W6. Admin, finance, liens universels | Page admin `/dashboard/contracts` (via `/api/admin/contracts`, super admin), finance incluant les abonnements des centres (renouvellements journalisés via `invoice.paid`), `/dashboard/formation/statistiques`, liens universels `/.well-known/apple-app-site-association` et `assetlinks.json` |
 
 ## Espace centre de formation (W3)
 
@@ -117,4 +117,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 - Le cookie `user_role` n'est qu'un aiguillage : s'il est périmé, `CenterGuard` et `/dashboard/default` le recalculent pour éviter une boucle de redirection avec le middleware.
 - **Catalogue (W4)** : référentiel dans `src/lib/training/catalog.js` (statuts, financements, lieux, documents exigés des formateurs par catégorie — copie de `wesafe-app/constants/trainingCatalog.js` et `trainingRequirements.js`, garder aligné). Toutes les règles (limites d'abonnement, transitions de réservation, places, publication) sont appliquées **en base** : l'interface ne fait que prévenir. `toastError()` reconnaît les messages « Limite de votre abonnement : … » (lien vers les offres) et les erreurs métier `P0001`.
 - **Catalogue public (W5)** : pages serveur sous `src/app/(external)/{formations,centres}`, données via `src/lib/training/public.js` (client anonyme, miroir de `wesafe-app/utils/publicTrainings.js`) : formations `published` + `is_publishable` (règle appliquée en base par la RLS) avec au moins une session ouverte, centres Premium en tête. La réservation se fait uniquement dans l'app (badges `src/components/app-store-badges.jsx`) ; l'inscription d'un centre aussi (le formulaire web ne gère que candidats et entreprises). Recherches filtrées en `noindex`.
+- **Contrats (W6)** : lus côté serveur par `/api/admin/contracts` (`forbidUnlessSuperAdmin`) avec une liste de colonnes fermée : `candidate_snapshot` / `company_snapshot` contiennent le numéro de sécurité sociale et les pièces d'identité, ne jamais les renvoyer au navigateur. Aperçu du texte dans une iframe `sandbox=""`.
+- **Finance (W6)** : `finance/_components/revenue.js` fusionne `transactions` (entreprises) et `training_center_transactions` (centres) et classe chaque ligne (`revenueCategory`). Le webhook écrit `transaction_type` `subscription` / `payment` + `event_type`, les anciens paiements in-app des types détaillés (`subscription_premium_monthly`, `sponsorhip_purchase_…`) : les deux sont reconnus. Paiements des centres : 1er paiement via `checkout.session.completed`, suivants via `invoice.paid` (l'événement doit être coché sur le webhook Stripe).
+- **Liens universels (W6)** : `src/app/.well-known/*/route.ts`, générés au build depuis `APPLE_TEAM_ID` et `ANDROID_SHA256_CERT_FINGERPRINTS` (404 si vides). Chemins ouverts dans l'app : `/jobs/*`, `/formations`, `/formations/*` (traduction dans `wesafe-app/app/+native-intent.tsx`). Servis sur `wesafeapp.fr` sans redirection.
 - Composants partagés de l'espace centre dans `centre/_components/` : `AddressField` (api-adresse, renseigne département et coordonnées), `useConfirm()` (confirmation avant action), `CenterBanner`. Menus d'actions en `DropdownMenu modal={false}` : un menu modal bloquerait les clics après l'ouverture d'une confirmation.

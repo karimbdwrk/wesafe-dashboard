@@ -44,3 +44,19 @@ export async function jobBelongsTo(jobId: string, companyId: string): Promise<bo
     .maybeSingle();
   return !!data;
 }
+
+/**
+ * Vérifie que l'appelant est un super admin du site (table `admins`).
+ * Renvoie la réponse d'erreur à retourner, sinon null.
+ */
+export async function forbidUnlessSuperAdmin(req: Request): Promise<NextResponse | null> {
+  const user = await getRequestUser(req);
+  if (!user) {
+    return NextResponse.json({ error: "Session expirée, reconnectez-vous." }, { status: 401 });
+  }
+  const { data } = await supabaseAdmin.from("admins").select("role").eq("id", user.id).maybeSingle();
+  if (data?.role !== "super_admin") {
+    return NextResponse.json({ error: "Action non autorisée." }, { status: 403 });
+  }
+  return null;
+}
