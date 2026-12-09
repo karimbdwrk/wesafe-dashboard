@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { CheckCircle2, Mail } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+
+import { CheckCircle2, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -10,9 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { CENTER_PLANS, getCenterPlan, yearlyDiscount } from "@/constants/centerPlans";
+import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
-
-const SUPPORT_EMAIL = "support@wesafeapp.fr";
 
 /** Ligne d'utilisation : « 2 / 3 sessions actives ». max null = illimité. */
 function UsageRow({ label, used, max }) {
@@ -31,39 +32,96 @@ function UsageRow({ label, used, max }) {
   );
 }
 
+const formatDate = (iso) =>
+  new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
 /**
  * Abonnement d'un centre de formation. Les limites sont appliquées en base ;
- * l'achat en ligne arrive avec la phase W2 (Stripe).
+ * le paiement passe par Stripe (routes /api/stripe/center-*), le webhook met à
+ * jour training_centers.subscription_status.
  */
 export default function CenterSubscriptionPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [center, setCenter] = useState(null);
   const [usage, setUsage] = useState(null);
+  const [billing, setBilling] = useState(null);
   const [loading, setLoading] = useState(true);
   const [yearly, setYearly] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(null);
+  const [portalLoading, setPortalLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return setLoading(false);
+
+    const [{ data: centerRow }, { data: usageRows, error }, { data: billingRow }] = await Promise.all([
+      supabase.from("training_centers").select("id, name, status, subscription_status").eq("id", user.id).maybeSingle(),
+      supabase.rpc("center_subscription_usage"),
+      // Absente tant que la migration de facturation n'est pas appliquée : on ignore l'erreur.
+      supabase
+        .from("training_center_billing")
+        .select("stripe_subscription_id, billing_cycle, current_period_end, cancel_at_period_end")
+        .eq("center_id", user.id)
+        .maybeSingle(),
+    ]);
+    if (error) toast.error("Impossible de charger l'utilisation de votre abonnement.");
+
+    setCenter(centerRow);
+    setUsage(Array.isArray(usageRows) ? usageRows[0] : usageRows);
+    setBilling(billingRow ?? null);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    async function load() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return setLoading(false);
-
-      const [{ data: centerRow }, { data: usageRows, error }] = await Promise.all([
-        supabase
-          .from("training_centers")
-          .select("id, name, status, subscription_status")
-          .eq("id", user.id)
-          .maybeSingle(),
-        supabase.rpc("center_subscription_usage"),
-      ]);
-      if (error) toast.error("Impossible de charger l'utilisation de votre abonnement.");
-
-      setCenter(centerRow);
-      setUsage(Array.isArray(usageRows) ? usageRows[0] : usageRows);
-      setLoading(false);
-    }
     load();
-  }, []);
+  }, [load]);
+
+  // Retour de Stripe Checkout
+  useEffect(() => {
+    if (searchParams.get("success") === "true") {
+      toast.success("Paiement reçu ! Votre offre s'active dans quelques instants.");
+      router.replace("/dashboard/abonnement-centre");
+      // Le webhook Stripe peut arriver après la redirection
+      const timer = setTimeout(load, 4000);
+      return () => clearTimeout(timer);
+    }
+    if (searchParams.get("cancelled") === "true") {
+      toast.info("Paiement annulé.");
+      router.replace("/dashboard/abonnement-centre");
+    }
+  }, [searchParams, router, load]);
+
+  async function redirectTo(url, body) {
+    const res = await postWithAuth(url, body);
+    const data = await res.json().catch(() => ({}));
+    if (data.url) {
+      window.location.href = data.url;
+      return true;
+    }
+    toast.error(data.error ?? "Une erreur est survenue, réessayez.");
+    return false;
+  }
+
+  async function handleCheckout(planKey) {
+    if (!center?.id) return;
+    setCheckoutLoading(planKey);
+    const ok = await redirectTo("/api/stripe/center-checkout", {
+      centerId: center.id,
+      planKey,
+      cycle: yearly ? "yearly" : "monthly",
+    });
+    if (!ok) setCheckoutLoading(null);
+  }
+
+  async function handlePortal() {
+    if (!center?.id) return;
+    setPortalLoading(true);
+    const ok = await redirectTo("/api/stripe/center-portal", { centerId: center.id });
+    if (!ok) setPortalLoading(false);
+  }
 
   if (loading) {
     return (
@@ -81,6 +139,7 @@ export default function CenterSubscriptionPage() {
 
   const currentKey = usage?.plan ?? center?.subscription_status ?? "center_standard";
   const current = getCenterPlan(currentKey);
+  const hasSubscription = !!billing?.stripe_subscription_id;
 
   return (
     <div className="flex flex-col gap-8">
@@ -94,16 +153,41 @@ export default function CenterSubscriptionPage() {
 
       {/* Offre actuelle et utilisation */}
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-muted-foreground text-sm">Offre actuelle</p>
-            <p className="font-bold text-xl">{current.label}</p>
+            <p className="font-bold text-xl">
+              {current.label}
+              {hasSubscription && billing.billing_cycle && (
+                <span className="ml-2 font-normal text-muted-foreground text-sm">
+                  {billing.billing_cycle === "yearly" ? "annuel" : "mensuel"}
+                </span>
+              )}
+            </p>
+            {hasSubscription && billing.current_period_end && (
+              <p className="text-muted-foreground text-xs">
+                {billing.cancel_at_period_end ? "Se termine le " : "Renouvellement le "}
+                {formatDate(billing.current_period_end)}
+              </p>
+            )}
           </div>
-          {center?.status && center.status !== "verified" && (
-            <Badge variant="outline">
-              {center.status === "pending" ? "Centre en cours de vérification" : "Centre non vérifié"}
-            </Badge>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {center?.status && center.status !== "verified" && (
+              <Badge variant="outline">
+                {center.status === "pending" ? "Centre en cours de vérification" : "Centre non vérifié"}
+              </Badge>
+            )}
+            {billing && (
+              <Button variant="outline" size="sm" onClick={handlePortal} disabled={portalLoading}>
+                {portalLoading ? (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <CreditCard className="mr-1.5 size-3.5" aria-hidden="true" />
+                )}
+                {hasSubscription ? "Gérer mon abonnement" : "Mes factures"}
+              </Button>
+            )}
+          </div>
         </div>
         {usage && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -176,12 +260,27 @@ export default function CenterSubscriptionPage() {
                     <Button variant="outline" className="w-full" disabled>
                       Offre actuelle
                     </Button>
-                  ) : isFree ? null : (
-                    <Button variant="outline" className="w-full" asChild>
-                      <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Offre ${plan.label} centre`)}`}>
-                        <Mail className="mr-1.5 size-3.5" aria-hidden="true" />
-                        Nous contacter
-                      </a>
+                  ) : isFree ? (
+                    hasSubscription && (
+                      <Button variant="outline" className="w-full" onClick={handlePortal} disabled={portalLoading}>
+                        Résilier mon abonnement
+                      </Button>
+                    )
+                  ) : hasSubscription ? (
+                    <Button variant="outline" className="w-full" onClick={handlePortal} disabled={portalLoading}>
+                      Changer d&apos;offre
+                    </Button>
+                  ) : (
+                    <Button
+                      className="w-full"
+                      variant={plan.highlight ? "default" : "outline"}
+                      onClick={() => handleCheckout(plan.key)}
+                      disabled={checkoutLoading !== null}
+                    >
+                      {checkoutLoading === plan.key && (
+                        <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+                      )}
+                      Choisir {plan.label}
                     </Button>
                   )}
                 </div>
@@ -190,8 +289,8 @@ export default function CenterSubscriptionPage() {
           })}
         </div>
         <p className="text-muted-foreground text-xs">
-          Le paiement en ligne des offres centres arrive bientôt. En attendant, contactez-nous pour changer
-          d&apos;offre.
+          Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment, l&apos;offre reste active
+          jusqu&apos;à la fin de la période payée.
         </p>
       </section>
     </div>
