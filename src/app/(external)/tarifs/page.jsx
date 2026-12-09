@@ -1,13 +1,15 @@
 import Link from "next/link";
 
-import { ArrowRight, Building2, CheckCircle2, Info, Star, UserCheck, XCircle } from "lucide-react";
+import { ArrowRight, Building2, CheckCircle2, GraduationCap, Info, Star, UserCheck, XCircle } from "lucide-react";
 
+import { AppStoreBadges } from "@/components/app-store-badges";
 import { Button } from "@/components/ui/button";
+import { CENTER_PLANS, yearlyDiscount } from "@/constants/centerPlans";
 import { ADD_ONS, FAQ, PLANS } from "@/lib/pricing-data";
 
 const TITLE = "Tarifs";
 const DESCRIPTION =
-  "Des formules simples et transparentes pour les entreprises de sécurité privée. Les candidats accèdent à toutes les fonctionnalités gratuitement, sans conditions.";
+  "Des formules simples et transparentes pour les entreprises de sécurité privée et les centres de formation. Les candidats accèdent à toutes les fonctionnalités gratuitement, sans conditions.";
 
 export const metadata = {
   title: TITLE,
@@ -221,6 +223,92 @@ export default function TarifsPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* Centres de formation */}
+        <section id="centres" aria-labelledby="centers-heading" className="scroll-mt-24">
+          <div className="mb-10 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+              <GraduationCap className="h-6 w-6 text-primary" aria-hidden="true" />
+            </div>
+            <h2
+              id="centers-heading"
+              className="font-(family-name:--font-heading) mb-2 font-bold text-3xl text-foreground"
+            >
+              Formules Centres de formation
+            </h2>
+            <p className="mx-auto max-w-2xl text-muted-foreground">
+              Publiez vos sessions dans le catalogue WeSafe. Les limites portent sur les sessions publiées en même
+              temps, jamais sur les réservations : le règlement des formations se fait directement auprès de votre
+              centre.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-3">
+            {CENTER_PLANS.map((plan) => {
+              const discount = yearlyDiscount(plan);
+              return (
+                <div
+                  key={plan.key}
+                  className={`relative flex flex-col gap-5 rounded-2xl p-7 ${
+                    plan.highlight ? "border-2 border-primary bg-card shadow-lg" : "border border-border bg-card"
+                  }`}
+                >
+                  {plan.highlight && (
+                    <div className="-top-3 -translate-x-1/2 absolute left-1/2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-0.5 font-bold text-primary-foreground text-xs">
+                        <Star className="h-3 w-3" aria-hidden="true" />
+                        Le plus choisi
+                      </span>
+                    </div>
+                  )}
+                  <div>
+                    <p className="mb-2 font-semibold text-muted-foreground text-sm uppercase tracking-wider">
+                      {plan.label}
+                    </p>
+                    <div className="mb-1 flex items-end gap-1">
+                      <span className="font-(family-name:--font-heading) font-bold text-4xl text-foreground">
+                        {plan.priceMonthly ? `${plan.priceMonthly} €` : "Gratuit"}
+                      </span>
+                      {plan.priceMonthly && <span className="mb-1.5 text-muted-foreground text-sm">/mois</span>}
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                      {plan.priceYearly ? `ou ${plan.priceYearly} €/an (−${discount} %)` : plan.subtitle}
+                    </p>
+                  </div>
+
+                  <ul className="flex-1 space-y-2.5" aria-label={`Fonctionnalités de la formule ${plan.label}`}>
+                    {plan.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2 text-muted-foreground text-sm">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Link href={plan.priceMonthly ? "/auth/login?next=%2Fdashboard%2Fabonnement-centre" : "#centres-app"}>
+                    <Button variant={plan.highlight ? "default" : "outline"} className="w-full">
+                      {plan.priceMonthly ? `Passer à ${plan.label}` : "Créer mon centre"}
+                    </Button>
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+
+          <div
+            id="centres-app"
+            className="mt-6 flex scroll-mt-24 flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 md:flex-row md:items-center md:justify-between"
+          >
+            <p className="text-muted-foreground text-sm leading-6">
+              L&apos;inscription d&apos;un centre se fait dans l&apos;app WeSafe (choix « Centre de formation »). Votre
+              abonnement se gère ensuite depuis l&apos;app ou votre espace web.{" "}
+              <Link href="/formations" className="font-medium text-foreground underline underline-offset-2">
+                Voir le catalogue des formations
+              </Link>
+            </p>
+            <AppStoreBadges height={40} className="shrink-0" />
           </div>
         </section>
 

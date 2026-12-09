@@ -28,6 +28,7 @@ const PLAYSTORE_URL = "https://play.google.com/store/apps/details?id=com.aizense
 
 const navLinks = [
   { label: "Offres", href: "/jobs" },
+  { label: "Formations", href: "/formations" },
   { label: "Tarifs", href: "/tarifs" },
   { label: "Blog", href: "/blog" },
   { label: "Contact", href: "/contact" },
