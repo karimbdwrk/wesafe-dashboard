@@ -44,7 +44,7 @@ src/navigation/sidebar/          Menus par rôle (companySidebarItems, candidate
 src/components/guards/           CompanyGuard, CandidateGuard, SuperAdminGuard (côté client)
 src/server/server-actions.ts     Server actions (service role) : notifs support, checkIsSuperAdmin, préférences
 src/constants/                   Copie des référentiels de l'app (catégories, diplômes, CNAPS…)
-src/middleware.ts                Bloque les routes entreprise si le cookie user_role ≠ company
+src/middleware.ts                Aiguillage par cookie user_role : un centre est limité à /dashboard/centre* et /dashboard/abonnement-centre, les autres rôles en sont exclus, routes entreprise réservées à company
 ```
 
 Alias : `@/` → `src/`.
@@ -105,7 +105,14 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 | ✅ W0. Pont app ↔ site | Session propre au site (`/auth/app`), `/abonnements`, retour vers l'app, domaine de production, routes API authentifiées, page abonnement centre (sans paiement) |
 | ✅ W1. Admin formation | `is_wesafe_admin()` lit `admins`, file de validation avec aperçu des justificatifs, centres (fiche + statut), formateurs |
 | ✅ W2. Abonnement centres | Checkout, webhook `training_centers.subscription_status`, `training_center_billing` / `training_center_transactions`, portail dédié, paiement sur `/dashboard/abonnement-centre` (Price IDs test ; live à configurer sur Vercel) |
-| W3. Rôle centre sur le web | Connexion `training_centers` → rôle `center`, sidebar centre, guard, middleware ; accueil, profil et documents du centre |
+| ✅ W3. Rôle centre sur le web | Accueil `/dashboard/centre`, fiche `/dashboard/centre/profil` (SIRET/NDA figés une fois vérifié), documents légaux `/dashboard/centre/documents` (envoi, remplacement, renouvellement), sidebar centre, middleware ; cookie `user_role` effacé à la déconnexion et recalculé par `CenterGuard` |
 | W4. Catalogue & réservations centre | Formations, sessions, assignation de formateurs, demandes d'inscription (confirmer/refuser), formateurs rattachés et invitations, offres « Formateur … » |
 | W5. Public | Pages `/formations` et `/formations/[id]` (catalogue public, SEO, sitemap), page centre, tarifs centres sur `/tarifs`, liens vers l'app |
 | W6. Reste à faire côté entreprise/admin | Page admin `contracts`, finance incluant les centres, stats formation, liens universels (AASA / assetlinks) |
+
+## Espace centre de formation (W3)
+
+- Pages sous `src/app/(main)/dashboard/centre/` (layout `CenterGuard`), logique dans `src/lib/training/center.js` : référentiel des 4 documents (copie de `wesafe-app/constants/trainingRequirements.js`, garder aligné), document « courant », bandeau d'état, envoi dans `training-documents/centers/<id>/` puis ligne `training_center_documents` (statut `pending` forcé en base).
+- Remplacer un document en attente : nouveau fichier envoyé **avant** la suppression de l'ancien (index unique : un seul `pending` par type).
+- Le cookie `user_role` n'est qu'un aiguillage : s'il est périmé, `CenterGuard` et `/dashboard/default` le recalculent pour éviter une boucle de redirection avec le middleware.
+- Formations, sessions, réservations et formateurs : encore dans l'app seulement (W4).
