@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Loader2, MapPin } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,87 +14,8 @@ import { fetchMyCenter, formatNda, formatSiret } from "@/lib/training/center";
 import { CENTER_STATUS, errorMessage } from "@/lib/training/training";
 
 import { StatusBadge } from "../../formation/_components/training-ui";
+import { AddressField } from "../_components/address-field";
 import { CenterPageSkeleton } from "../_components/center-ui";
-
-const addressLabel = (a) =>
-  a ? [a.street, [a.postcode, a.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
-
-/**
- * Adresse avec suggestions (api-adresse.data.gouv.fr), comme le champ de l'app :
- * renseigne aussi le département et les coordonnées (recherche par lieu).
- */
-function AddressField({ value, onChange }) {
-  const [query, setQuery] = useState(addressLabel(value));
-  const [suggestions, setSuggestions] = useState([]);
-  const [open, setOpen] = useState(false);
-  const timer = useRef(null);
-
-  function search(text) {
-    setQuery(text);
-    onChange(null); // tant qu'aucune suggestion n'est choisie
-    clearTimeout(timer.current);
-    if (text.trim().length < 4) return setSuggestions([]);
-    timer.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(text)}&limit=5`);
-        const json = await res.json();
-        setSuggestions(
-          (json.features ?? []).map((item) => {
-            const ctx = (item.properties.context || "").split(", ");
-            return {
-              label: item.properties.label,
-              street: item.properties.name,
-              postcode: item.properties.postcode,
-              city: item.properties.city,
-              department_code: ctx[0] || null,
-              latitude: item.geometry?.coordinates?.[1] ?? null,
-              longitude: item.geometry?.coordinates?.[0] ?? null,
-            };
-          }),
-        );
-        setOpen(true);
-      } catch {
-        setSuggestions([]);
-      }
-    }, 300);
-  }
-
-  return (
-    <div className="relative flex flex-col gap-1.5">
-      <Label htmlFor="address">Adresse</Label>
-      <Input
-        id="address"
-        autoComplete="off"
-        value={query}
-        onChange={(e) => search(e.target.value)}
-        onFocus={() => suggestions.length && setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder="Numéro, rue, ville"
-      />
-      {open && suggestions.length > 0 && (
-        <ul className="absolute top-full z-20 mt-1 w-full overflow-hidden rounded-lg border bg-popover shadow-md">
-          {suggestions.map((s) => (
-            <li key={s.label}>
-              <button
-                type="button"
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onChange(s);
-                  setQuery(s.label);
-                  setOpen(false);
-                }}
-              >
-                <MapPin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                {s.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 /** Fiche du centre : coordonnées modifiables, SIRET/NDA figés une fois le centre vérifié. */
 export default function CenterProfilePage() {
