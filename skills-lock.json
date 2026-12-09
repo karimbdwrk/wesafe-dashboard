@@ -1,16 +1,23 @@
 {
-  "version": 1,
   "skills": {
     "apple-design": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "163ba8b42c7d9d5ccb08674266d4727c9ec610b9d876c906b1f29ce5e0d933da",
       "skillPath": "skills/apple-design/SKILL.md",
-      "computedHash": "0190417d092a0df447b000154e39733ea6d97efad6d3bec8a6ce3845aeb88914"
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "design-taste-frontend": {
+      "computedHash": "bd5046fbf50f6622d48f39686e0e4ab81929bb60ed23d3f9a2eb7ac61e3a46da",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
     },
     "impeccable": {
+      "computedHash": "f4dab265aca0cbf6759b05f0cc424ea92981db607bd3ab69b35846ff09030bc9",
       "source": "pbakaus/impeccable",
-      "sourceType": "github",
-      "computedHash": "a26b3dd377c4572b1c34c68f82ab9a1cb806f21c7157060327fe60e9b6d2e277"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
