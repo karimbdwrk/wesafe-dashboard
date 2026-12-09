@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { ArrowRight, BookOpen, ChevronRight, CreditCard, Inbox, Smartphone, UserPlus } from "lucide-react";
+import { ArrowRight, BookOpen, Briefcase, ChevronRight, CreditCard, Inbox, UserPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getCenterPlan } from "@/constants/centerPlans";
@@ -129,30 +129,51 @@ export default function CenterHomePage() {
             </span>
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
           </Link>
-          <div className="-mx-2 flex items-center gap-3 px-2 py-2.5">
-            <Inbox className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="flex-1 text-sm">
-              Réservations
-              <span className="block text-muted-foreground text-xs">
-                {pendingBookings
-                  ? `${pendingBookings} demande${pendingBookings > 1 ? "s" : ""} à traiter`
-                  : "Aucune demande en attente"}
+          {[
+            {
+              href: "/dashboard/centre/reservations",
+              icon: Inbox,
+              title: "Réservations",
+              subtitle: pendingBookings
+                ? `${pendingBookings} demande${pendingBookings > 1 ? "s" : ""} à traiter`
+                : "Aucune demande en attente",
+              highlight: pendingBookings > 0,
+            },
+            {
+              href: "/dashboard/centre/formations",
+              icon: BookOpen,
+              title: "Mes formations",
+              subtitle: "Créez vos formations et programmez vos sessions",
+            },
+            {
+              href: "/dashboard/centre/formateurs",
+              icon: UserPlus,
+              title: "Vos formateurs",
+              subtitle: "Invitez vos formateurs et suivez leur vérification",
+            },
+            {
+              href: "/dashboard/centre/recrutement",
+              icon: Briefcase,
+              title: "Recruter des formateurs",
+              subtitle: usage?.can_recruit ? "Publiez une offre et recevez des candidatures" : "Avec l'offre Premium",
+            },
+          ].map((row) => (
+            <Link
+              key={row.href}
+              href={row.href}
+              className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60"
+            >
+              <row.icon
+                className={`size-4 ${row.highlight ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}
+                aria-hidden="true"
+              />
+              <span className="flex-1 text-sm">
+                {row.title}
+                <span className="block text-muted-foreground text-xs">{row.subtitle}</span>
               </span>
-            </span>
-          </div>
-          <div className="-mx-2 flex items-center gap-3 px-2 py-2.5">
-            <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="flex-1 text-sm">Formations et sessions</span>
-          </div>
-          <div className="-mx-2 flex items-center gap-3 px-2 py-2.5">
-            <UserPlus className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="flex-1 text-sm">Formateurs et recrutement</span>
-          </div>
-          <p className="mt-auto flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-muted-foreground text-xs">
-            <Smartphone className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            Les formations, les réservations et les formateurs se gèrent pour l&apos;instant dans l&apos;app WeSafe. Ils
-            arrivent bientôt sur le site.
-          </p>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          ))}
         </section>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import {
   Banknote,
+  BookOpen,
   BookOpenCheck,
   Briefcase,
   Building2,
@@ -9,6 +10,7 @@ import {
   CreditCard,
   FileText,
   House,
+  Inbox,
   type LucideIcon,
   Mail,
   MessageSquare,
@@ -118,6 +120,32 @@ export const centerSidebarItems: NavGroup[] = [
         title: "Documents légaux",
         url: "/dashboard/centre/documents",
         icon: FileText,
+      },
+    ],
+  },
+  {
+    id: 2,
+    label: "Activité",
+    items: [
+      {
+        title: "Formations",
+        url: "/dashboard/centre/formations",
+        icon: BookOpen,
+      },
+      {
+        title: "Réservations",
+        url: "/dashboard/centre/reservations",
+        icon: Inbox,
+      },
+      {
+        title: "Formateurs",
+        url: "/dashboard/centre/formateurs",
+        icon: Users,
+      },
+      {
+        title: "Recrutement",
+        url: "/dashboard/centre/recrutement",
+        icon: Briefcase,
       },
       {
         title: "Abonnement",
