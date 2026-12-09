@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { getPreference } from "@/server/server-actions";
 
 import { NotificationProvider } from "./_components/notification-context";
+import { ReturnToAppBanner } from "./_components/return-to-app-banner";
 import { NotificationsDrawer } from "./_components/sidebar/notifications-drawer";
 import { ThemeSwitcher } from "./_components/sidebar/theme-switcher";
 // import LogoutButton from "@/app/(main)/dashboard/_components/LogoutButton";
@@ -60,7 +61,12 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               </div>
             </div>
           </header>
-          <div className="h-full p-4 md:p-6">{children}</div>
+          <div className="h-full p-4 md:p-6">
+            <Suspense fallback={null}>
+              <ReturnToAppBanner />
+            </Suspense>
+            {children}
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </NotificationProvider>

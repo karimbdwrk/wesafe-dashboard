@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { currentNext } from "@/lib/safe-next";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -66,7 +67,7 @@ export function LoginForm() {
       document.cookie = `user_role=candidate; ${cookieOptions}`;
       logActivity(userId, "login", { role: "candidate" });
       toast.success("Connexion réussie", { description: "Bienvenue !" });
-      router.push("/dashboard/default");
+      router.push(currentNext() ?? "/dashboard/default");
       return;
     }
 
@@ -76,7 +77,7 @@ export function LoginForm() {
       document.cookie = `user_role=super_admin; ${cookieOptions}`;
       logActivity(userId, "login", { role: "super_admin" });
       toast.success("Connexion réussie", { description: "Bienvenue, super admin !" });
-      router.push("/dashboard/default");
+      router.push(currentNext() ?? "/dashboard/default");
       return;
     }
 
@@ -98,16 +99,26 @@ export function LoginForm() {
       document.cookie = `user_role=company; ${cookieOptions}`;
       logActivity(userId, "login", { role: "company" });
       toast.success("Connexion réussie", { description: "Bienvenue !" });
-      router.push("/dashboard/default");
+      router.push(currentNext() ?? "/dashboard/default");
       return;
     }
 
-    // 4. Admin simple
+    // 4. Centre de formation → table training_centers
+    const { data: centerData } = await supabase.from("training_centers").select("id").eq("id", userId).maybeSingle();
+    if (centerData) {
+      document.cookie = `user_role=center; ${cookieOptions}`;
+      logActivity(userId, "login", { role: "center" });
+      toast.success("Connexion réussie", { description: "Bienvenue !" });
+      router.push(currentNext() ?? "/dashboard/abonnement-centre");
+      return;
+    }
+
+    // 5. Admin simple
     if (adminData?.role === "admin") {
       document.cookie = `user_role=admin; ${cookieOptions}`;
       logActivity(userId, "login", { role: "admin" });
       toast.success("Connexion réussie", { description: "Bienvenue, admin !" });
-      router.push("/dashboard/default");
+      router.push(currentNext() ?? "/dashboard/default");
       return;
     }
 

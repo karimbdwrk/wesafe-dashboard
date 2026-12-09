@@ -1,0 +1,43 @@
+/**
+ * Retour vers l'app mobile après un passage sur le site (achat d'abonnement,
+ * de crédits…). L'écran de l'app à rouvrir est gardé dans le sessionStorage de
+ * l'onglet : il survit à l'aller-retour Stripe.
+ */
+
+const STORAGE_KEY = "wesafe_app_return";
+const APP_SCHEME = "wesafe-app://";
+
+/** Route expo-router de l'app (ex. "subscription"), "" = accueil de l'app. */
+export function sanitizeAppRoute(route: string | null | undefined): string {
+  if (!route) return "";
+  return /^[a-z0-9/_-]{1,64}$/i.test(route) ? route.replace(/^\/+/, "") : "";
+}
+
+export function rememberAppReturn(route: string | null | undefined) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, sanitizeAppRoute(route));
+  } catch {
+    // Navigation privée : pas de bouton retour, sans gravité
+  }
+}
+
+/** null si l'utilisateur n'arrive pas de l'app. */
+export function getAppReturn(): string | null {
+  try {
+    return sessionStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearAppReturn() {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignoré
+  }
+}
+
+export function appDeepLink(route: string): string {
+  return `${APP_SCHEME}${sanitizeAppRoute(route)}`;
+}
