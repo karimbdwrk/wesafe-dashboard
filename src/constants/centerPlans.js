@@ -1,0 +1,52 @@
+/**
+ * Offres d'abonnement des centres de formation (training_centers.subscription_status).
+ * Copie de wesafe-app/constants/centerPlans.js : garder les deux alignés.
+ * Les limites sont appliquées en base (migration phase 7 de l'app) : ces
+ * valeurs ne servent qu'à l'affichage. Les limites portent sur les sessions
+ * publiées simultanément et les formateurs rattachés, jamais sur les réservations.
+ */
+
+export const CENTER_PLANS = [
+  {
+    key: "center_standard",
+    label: "Standard",
+    subtitle: "Pour démarrer sur WeSafe",
+    priceMonthly: null,
+    priceYearly: null,
+    features: ["3 sessions actives", "3 formateurs rattachés", "Réservations illimitées"],
+  },
+  {
+    key: "center_plus",
+    label: "Plus",
+    subtitle: "Pour les centres en croissance",
+    priceMonthly: 39,
+    priceYearly: 390,
+    highlight: true,
+    features: [
+      "15 sessions actives",
+      "15 formateurs rattachés",
+      "Badge « Centre vérifié »",
+      "Rappels J-7 et J-1 aux inscrits",
+    ],
+  },
+  {
+    key: "center_premium",
+    label: "Premium",
+    subtitle: "Pour les centres qui veulent tout",
+    priceMonthly: 79,
+    priceYearly: 790,
+    features: [
+      "Sessions et formateurs illimités",
+      "Recrutement de formateurs",
+      "Mise en avant dans le catalogue",
+      "Tous les avantages Plus",
+    ],
+  },
+];
+
+/** Offre d'un centre (Standard par défaut). */
+export const getCenterPlan = (key) => CENTER_PLANS.find((p) => p.key === key) || CENTER_PLANS[0];
+
+/** Remise de l'abonnement annuel par rapport à 12 mensualités. */
+export const yearlyDiscount = (plan) =>
+  plan.priceMonthly ? Math.round((1 - plan.priceYearly / (plan.priceMonthly * 12)) * 100) : 0;

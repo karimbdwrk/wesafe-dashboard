@@ -190,6 +190,13 @@ export default function DefaultPage() {
         return;
       }
 
+      // Centre de formation : pas encore d'accueil web dédié
+      const { data: center } = await supabase.from("training_centers").select("id").eq("id", user.id).maybeSingle();
+      if (center) {
+        router.replace("/dashboard/abonnement-centre");
+        return;
+      }
+
       const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
 
       if (admin) {
@@ -215,7 +222,7 @@ export default function DefaultPage() {
       setLoading(false);
     }
     detectRole();
-  }, []);
+  }, [router]);
 
   const isCompany = role === "company";
   const isCandidate = role === "candidate";
