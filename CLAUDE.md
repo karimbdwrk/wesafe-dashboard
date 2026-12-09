@@ -5,7 +5,7 @@ Site public **et** dashboard navigateur de WeSafe Recruitment (recrutement dans 
 Rôle du site :
 
 - vitrine publique (landing, offres, tarifs, blog, pages légales, pages partagées depuis l'app : offre, profil, contrat) ;
-- **seul endroit où l'on paie** (Stripe) : abonnements entreprises, crédits Last Minute — l'app ouvre le site pour acheter ;
+- **seul endroit où l'on paie** (Stripe) : abonnements entreprises et centres, crédits Last Minute — l'app ouvre le site pour acheter ;
 - back-office admin (validation des entreprises / documents, offres, messagerie support, finance, blog, newsletter) ;
 - espace entreprise web (offres, candidatures, contrats, facturation).
 
@@ -28,7 +28,7 @@ npm run build
 npm run check      # biome check (check:fix pour corriger)
 ```
 
-Variables (`.env`, modèle dans `.env.example`) : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` (Standard+/Premium mensuel/annuel, pack Last Minute). Ne jamais committer `.env`.
+Variables (`.env`, modèle dans `.env.example`) : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` (Standard+/Premium et `CENTER_PLUS`/`CENTER_PREMIUM` mensuel/annuel, pack Last Minute). Ne jamais committer `.env`.
 
 ## Arborescence
 
@@ -65,6 +65,7 @@ Alias : `@/` → `src/`.
 - Retour vers l'app : `/auth/app` mémorise l'écran (`src/lib/app-return.ts`, sessionStorage, survit à Stripe) ; `ReturnToAppBanner` (layout du dashboard) affiche « Retourner dans l'app » → `wesafe-app://<écran>`. L'app se resynchronise seule (Realtime / AppState).
 - Stripe renvoie sur `/dashboard/billing?success=true` (ou `credits_success`, `lastminute_success`…).
 - Le webhook (`api/stripe/webhook`) met à jour `companies.subscription_status`, `companies.last_minute_credits`, `jobs` (Last Minute/sponsoring) et insère dans `transactions`. Les métadonnées Stripe portent `companyId` / `planKey` / `jobId`.
+- **Abonnements centres** (`src/lib/stripe/center-billing.ts`, routes `api/stripe/center-checkout` et `center-portal`) : métadonnées `account_type: "center"` + `center_id` ; le webhook traite ces événements avant ceux des entreprises. L'offre se déduit du **prix** de l'abonnement (pas des métadonnées, figées lors d'un changement via le portail) → `training_centers.subscription_status`. Client/abonnement Stripe dans `training_center_billing` et paiements dans `training_center_transactions` (migration `20261212090000_training_center_billing.sql` de l'app, écriture service role uniquement) — `transactions` reste réservée aux entreprises (`company_id` obligatoire). Un seul abonnement par centre : le changement d'offre passe par une **configuration de portail dédiée** (créée par le code, retrouvée par `metadata.wesafe_account = "center"`), limitée aux 4 prix centres.
 - Domaine de production : `https://wesafeapp.fr` (`WEBSITE_URL` dans `wesafe-app/app.json`).
 
 ## Données
@@ -77,7 +78,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 - File de validation admin : RPC `admin_training_review_queue()` ; décisions : `admin_review_center_document`, `admin_review_trainer_document`, `admin_review_trainer_category`, `admin_set_center_status` (motif obligatoire en cas de refus). Les notifications à l'intéressé sont envoyées **par trigger**, inutile de les créer côté site.
 - Justificatifs dans le bucket **privé** `training-documents` (`centers/<id>/…`, `trainers/<id>/…`) : lecture par `createSignedUrl` uniquement (policy admin = `is_wesafe_admin()`).
 - Visibilité publique d'une formation calculée en base (`can_view_training`, `is_publishable`) : ne pas la recalculer côté site.
-- ⚠️ Au 09/12/2026, seule la **phase 0** est appliquée sur le projet Supabase (tables de base) : les migrations phases 3 à 7 et le correctif admin restent à exécuter dans le SQL Editor, sinon les pages formation du site (et de l'app) échouent.
+- ⚠️ Au 09/12/2026, seule la **phase 0** est appliquée sur le projet Supabase (tables de base) : les migrations phases 3 à 7, le correctif admin et la facturation centres (`20261212090000`) restent à exécuter dans le SQL Editor, sinon les pages formation du site (et de l'app) échouent.
 - Back-office : `dashboard/formation/validation` (file + décisions), `formation/centres` (liste, fiche, statut), `formation/formateurs` (consultation). Helpers : `src/lib/training/training.js` (libellés, statuts, `openTrainingDocument`), composants `formation/_components/training-ui.jsx` (`ReasonDialog`, `DocumentList`…).
 - Plans centres `training_centers.subscription_status` : `center_standard` | `center_plus` | `center_premium` ; limites appliquées par triggers, usage via RPC `center_subscription_usage()`. Les messages d'erreur commencent par « Limite de votre abonnement : ».
 
@@ -103,7 +104,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 | ----- | ------- |
 | ✅ W0. Pont app ↔ site | Session propre au site (`/auth/app`), `/abonnements`, retour vers l'app, domaine de production, routes API authentifiées, page abonnement centre (sans paiement) |
 | ✅ W1. Admin formation | `is_wesafe_admin()` lit `admins`, file de validation avec aperçu des justificatifs, centres (fiche + statut), formateurs |
-| W2. Abonnement centres | Price IDs Stripe centres, checkout, webhook `training_centers.subscription_status` + `transactions`, portail client, page facturation centre |
+| ✅ W2. Abonnement centres | Checkout, webhook `training_centers.subscription_status`, `training_center_billing` / `training_center_transactions`, portail dédié, paiement sur `/dashboard/abonnement-centre` (Price IDs test ; live à configurer sur Vercel) |
 | W3. Rôle centre sur le web | Connexion `training_centers` → rôle `center`, sidebar centre, guard, middleware ; accueil, profil et documents du centre |
 | W4. Catalogue & réservations centre | Formations, sessions, assignation de formateurs, demandes d'inscription (confirmer/refuser), formateurs rattachés et invitations, offres « Formateur … » |
 | W5. Public | Pages `/formations` et `/formations/[id]` (catalogue public, SEO, sitemap), page centre, tarifs centres sur `/tarifs`, liens vers l'app |
