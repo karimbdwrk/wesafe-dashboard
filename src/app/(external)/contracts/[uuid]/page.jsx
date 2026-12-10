@@ -334,9 +334,34 @@ function isContractParty(uid, contractData) {
   return uid === contractData.company_id || uid === contractData.candidate_id;
 }
 
+/**
+ * Charge le contrat pour un utilisateur connecté, jamais avant la connexion.
+ * L'accès est d'abord vérifié sur les seuls identifiants des parties : le contrat
+ * complet (identité, n° de sécurité sociale…) n'est demandé que pour une partie
+ * ou un admin. La vraie barrière reste la RLS de `contracts`.
+ */
+async function loadContract(uuid, user) {
+  const { data: parties, error } = await supabase
+    .from("contracts")
+    .select("id, company_id, candidate_id")
+    .eq("id", uuid)
+    .maybeSingle();
+  if (error || !parties) return { status: "not_found" };
+  if (!isContractParty(user.id, parties) && !(await isSuperAdmin(user.id))) return { status: "unauthorized" };
+
+  const { data: contract } = await supabase
+    .from("contracts")
+    .select("*, companies(*), profiles(*)")
+    .eq("id", uuid)
+    .maybeSingle();
+  if (!contract) return { status: "not_found" };
+  logActivity(user.id, "contract_view", { contractId: contract.id });
+  return { status: "authorized", contract };
+}
+
 // ─── Login dialog ─────────────────────────────────────────────────────────────
 
-function LoginDialog({ open, contractData, onSuccess }) {
+function LoginDialog({ open, onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -353,14 +378,12 @@ function LoginDialog({ open, contractData, onSuccess }) {
         setError("Identifiants invalides. Vérifiez votre email et mot de passe.");
         return;
       }
-      const uid = authData.user.id;
-      if (isContractParty(uid, contractData) || (await isSuperAdmin(uid))) {
-        logActivity(uid, "login", { context: "contract_view" });
-        logActivity(uid, "contract_view", { contractId: contractData.id });
-        onSuccess(authData.user);
-      } else {
+      const status = await onLogin(authData.user);
+      if (status === "unauthorized") {
         await supabase.auth.signOut();
         setError("Ce contrat ne vous appartient pas. Connectez-vous avec le bon compte.");
+      } else {
+        logActivity(authData.user.id, "login", { context: "contract_view" });
       }
     } catch {
       setError("Une erreur est survenue. Réessayez.");
@@ -649,30 +672,33 @@ export default function ContractPage() {
   const [authState, setAuthState] = useState("loading");
   const [currentUser, setCurrentUser] = useState(null);
   const [signDialogOpen, setSignDialogOpen] = useState(false);
+  /**
+   * Charge le contrat pour `user` et met la page dans l'état correspondant.
+   * Depuis la connexion, un mauvais compte reste sur le formulaire (message d'erreur).
+   */
+  async function openFor(user, { fromLogin = false } = {}) {
+    const result = await loadContract(uuid, user);
+    if (result.status === "not_found") {
+      setNotFound(true);
+      setAuthState("authorized");
+    } else if (result.status === "unauthorized") {
+      if (!fromLogin) setAuthState("unauthorized");
+    } else {
+      setContract(result.contract);
+      setCurrentUser({ id: user.id, email: user.email });
+      setAuthState("authorized");
+    }
+    return result.status;
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ne relancer que si l'identifiant change
   useEffect(() => {
     if (!uuid) return;
     (async () => {
-      const [{ data: contractData, error: contractError }, { data: authData }] = await Promise.all([
-        supabase.from("contracts").select("*, companies(*), profiles(*)").eq("id", uuid).single(),
-        supabase.auth.getUser(),
-      ]);
-      if (contractError || !contractData) {
-        setNotFound(true);
-        setAuthState("authorized");
-        return;
-      }
-      setContract(contractData);
-      const user = authData?.user;
-      if (!user) {
-        setAuthState("unauthenticated");
-        return;
-      }
-      const allowed = isContractParty(user.id, contractData) || (await isSuperAdmin(user.id));
-      if (allowed) {
-        logActivity(user.id, "contract_view", { contractId: contractData.id });
-        setCurrentUser({ id: user.id, email: user.email });
-      }
-      setAuthState(allowed ? "authorized" : "unauthorized");
+      const { data: authData } = await supabase.auth.getUser();
+      // Sans session, rien n'est lu : la page affiche la connexion
+      if (!authData?.user) return setAuthState("unauthenticated");
+      await openFor(authData.user);
     })();
   }, [uuid]);
 
@@ -680,6 +706,25 @@ export default function ContractPage() {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-muted/30" aria-busy="true">
         <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Chargement du contrat" />
+      </div>
+    );
+  }
+
+  if (authState === "unauthenticated") {
+    return (
+      <div className="min-h-dvh bg-muted/30 px-4 pt-24 pb-16 sm:px-6" aria-hidden="true">
+        {/* Silhouette du document, sans aucune donnée du contrat */}
+        <div className="mx-auto flex max-w-5xl flex-col gap-6 opacity-60">
+          <div className="flex flex-col gap-3">
+            <div className="h-4 w-48 rounded-full bg-muted" />
+            <div className="h-8 w-80 max-w-full rounded-full bg-muted" />
+          </div>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+            <div className="h-[32rem] rounded-2xl border border-border/60 bg-card lg:order-1" />
+            <div className="h-48 rounded-2xl border border-border/60 bg-card lg:order-2" />
+          </div>
+        </div>
+        <LoginDialog open onLogin={(user) => openFor(user, { fromLogin: true })} />
       </div>
     );
   }
@@ -1244,14 +1289,6 @@ export default function ContractPage() {
 
   return (
     <>
-      <LoginDialog
-        open={authState === "unauthenticated"}
-        contractData={contract}
-        onSuccess={(user) => {
-          setCurrentUser({ id: user.id, email: user.email });
-          setAuthState("authorized");
-        }}
-      />
       <SignContractDialog
         open={signDialogOpen}
         onOpenChange={setSignDialogOpen}
@@ -1263,12 +1300,7 @@ export default function ContractPage() {
         currentUser={currentUser}
         onSigned={(signedAt) => setContract((c) => ({ ...c, isProSigned: true, signed_at_company: signedAt }))}
       />
-      <div
-        className={cn(
-          "min-h-dvh bg-muted/30 px-4 pt-24 pb-16 transition-[filter] duration-300 sm:px-6",
-          authState === "unauthenticated" && "pointer-events-none select-none blur-sm",
-        )}
-      >
+      <div className="min-h-dvh bg-muted/30 px-4 pt-24 pb-16 sm:px-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
           {/* ── En-tête ─────────────────────────────────────────────────── */}
           <header className="flex flex-col gap-2">
