@@ -109,6 +109,14 @@ export const FAQ = [
     a: "Aucun engagement pour les abonnements mensuels. L'abonnement annuel est payé en une fois et non remboursable, sauf dans les 14 jours (droit de rétractation légal). Les détails complets sont dans nos CGV.",
   },
   {
+    q: "Comment réserver une formation ?",
+    a: "Parcourez le catalogue des formations sur le site ou dans l'application, puis réservez votre place depuis l'application WeSafe. Le centre confirme votre réservation et vous réglez la formation directement auprès de lui, avec le financement de votre choix s'il l'accepte (CPF, France Travail, OPCO).",
+  },
+  {
+    q: "Je suis un centre de formation ou un formateur, comment rejoindre WeSafe ?",
+    a: "L'inscription se fait dans l'application WeSafe. Un centre choisit « Centre de formation » et fait vérifier ses documents (NDA, K-bis, URSSAF, RC pro) ; la formule Standard est gratuite. Un formateur fait vérifier ses spécialités, puis rejoint un centre sur invitation ou postule à ses offres.",
+  },
+  {
     q: "Comment est géré le paiement ?",
     a: "Les paiements sont traités de manière sécurisée par Stripe (certifié PCI-DSS niveau 1). WeSafe ne stocke aucune donnée bancaire. Vous recevez une facture pour chaque transaction.",
   },

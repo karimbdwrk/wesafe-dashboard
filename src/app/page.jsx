@@ -11,6 +11,7 @@ import { NewsletterSection } from "@/components/newsletter-section";
 import { OffersSection } from "@/components/offers-section";
 import { PricingSection } from "@/components/pricing-section";
 import { ProcessSection } from "@/components/process-section";
+import { TrainingSection } from "@/components/training-section";
 
 // import { StatsSection } from "@/components/stats-section"; // désactivé : chiffres faux/trop faibles, à rétablir plus tard
 
@@ -49,6 +50,7 @@ export default function Home() {
         <MobilePreviewSection />
         <ProcessSection />
         <OffersSection />
+        <TrainingSection />
         <PricingSection />
         <FaqSection />
         <CtaSection />

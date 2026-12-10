@@ -304,9 +304,9 @@ html {
 
 /* ─── Landing : matériaux translucides ─── */
 @utility material-chrome {
-  background-color: color-mix(in oklab, var(--background) 72%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  background-color: color-mix(in oklab, var(--background) 88%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
 
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--background);
