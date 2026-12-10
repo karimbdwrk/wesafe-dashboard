@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import { ChevronRight, PlusCircleIcon } from "lucide-react";
+import { ChevronRight, Lock, PlusCircleIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { centerLockMessage, isCenterPathLocked } from "@/lib/training/center";
 import type { NavGroup, NavMainItem } from "@/navigation/sidebar/sidebar-items";
 
 import { useNotifications } from "../notification-context";
@@ -33,11 +34,31 @@ import { useNotifications } from "../notification-context";
 interface NavMainProps {
   readonly items: readonly NavGroup[];
   readonly isCompanyActive?: boolean;
+  /** Centre validé : sinon les pages hors validation (formations, formateurs…) sont verrouillées. */
+  readonly isCenterVerified?: boolean;
   readonly role?: "company" | "candidate" | "center" | "admin" | "super_admin" | null;
 }
 
 const IsComingSoon = () => (
   <span className="ml-auto rounded-md bg-gray-200 px-2 py-1 text-xs dark:text-gray-800">Soon</span>
+);
+
+/** Entrée de menu d'un centre non validé : visible mais inactive, un clic explique pourquoi. */
+const LockedNavItem = ({ item }: { item: NavMainItem }) => (
+  <SidebarMenuItem>
+    <SidebarMenuButton
+      aria-disabled
+      tooltip={`${item.title} · après validation`}
+      className="cursor-not-allowed opacity-50 hover:bg-transparent active:bg-transparent"
+      onClick={() =>
+        toast("Disponible après la validation de votre centre", { description: centerLockMessage("pending") })
+      }
+    >
+      {item.icon && <item.icon />}
+      <span>{item.title}</span>
+      <Lock className="ml-auto size-3.5" aria-label="Verrouillé" />
+    </SidebarMenuButton>
+  </SidebarMenuItem>
 );
 
 const NavItemExpanded = ({
@@ -149,7 +170,7 @@ const NavItemCollapsed = ({
   );
 };
 
-export function NavMain({ items, isCompanyActive = true, role }: NavMainProps) {
+export function NavMain({ items, isCompanyActive = true, isCenterVerified = true, role }: NavMainProps) {
   const path = usePathname();
   const router = useRouter();
   const { state, isMobile } = useSidebar();
@@ -203,6 +224,9 @@ export function NavMain({ items, isCompanyActive = true, role }: NavMainProps) {
           <SidebarGroupContent className="flex flex-col gap-2">
             <SidebarMenu>
               {group.items.map((item) => {
+                if (role === "center" && isCenterPathLocked(item.url, isCenterVerified)) {
+                  return <LockedNavItem key={item.title} item={item} />;
+                }
                 if (state === "collapsed" && !isMobile) {
                   // If no subItems, just render the button as a link
                   if (!item.subItems) {

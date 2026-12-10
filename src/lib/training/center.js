@@ -82,6 +82,29 @@ export const countVerifiedCenterDocuments = (documents = []) =>
 export const countPendingCenterDocuments = (documents = []) =>
   CENTER_DOCUMENTS.filter((d) => getCurrentCenterDocument(documents, d.code)?.status === "pending").length;
 
+// ─── Accès tant que le centre n'est pas validé ──────────────────────────────
+
+/** Pages ouvertes avant validation : celles qui servent à faire valider le centre, et l'abonnement. */
+const CENTER_OPEN_PATHS = ["/dashboard/centre/profil", "/dashboard/centre/documents", "/dashboard/abonnement-centre"];
+
+export const isCenterVerified = (center) => center?.status === "verified";
+
+/**
+ * Page réservée aux centres validés ? (formations, réservations, formateurs,
+ * recrutement). Source unique pour le menu, l'accueil et CenterGuard.
+ */
+export function isCenterPathLocked(path, verified) {
+  if (verified || path === "/dashboard/centre") return false;
+  return !CENTER_OPEN_PATHS.some((open) => path === open || path.startsWith(`${open}/`));
+}
+
+/** Pourquoi c'est verrouillé, selon le statut du centre. */
+export function centerLockMessage(status) {
+  if (status === "rejected") return "Votre dossier a été refusé. Consultez le motif sur l'accueil de votre espace.";
+  if (status === "suspended") return "Votre centre est suspendu. Contactez le support WeSafe pour le réactiver.";
+  return "Cette section s'ouvrira dès que l'équipe WeSafe aura validé votre centre. En attendant, complétez votre fiche et envoyez vos documents légaux.";
+}
+
 /** État du compte : ce qui se passe et quoi faire (même logique que l'accueil de l'app). */
 export function centerBanner(center, documents = []) {
   const total = CENTER_DOCUMENTS.length;

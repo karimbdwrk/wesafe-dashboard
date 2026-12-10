@@ -34,6 +34,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [role, setRole] = useState<"company" | "candidate" | "center" | "admin" | "super_admin" | null>(null);
   const [navUser, setNavUser] = useState({ name: "", email: "", avatar: "" });
   const [isCompanyActive, setIsCompanyActive] = useState(false);
+  const [isCenterVerified, setIsCenterVerified] = useState(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -59,11 +60,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
       const { data: center } = await supabase
         .from("training_centers")
-        .select("name, email, logo_url")
+        .select("name, email, logo_url, status")
         .eq("id", userId)
         .maybeSingle();
 
       if (center) {
+        setIsCenterVerified(center.status === "verified");
         setRole("center");
         setNavUser({
           name: center.name ?? "",
@@ -142,6 +144,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         : []
             }
             isCompanyActive={role === "company" ? isCompanyActive : true}
+            isCenterVerified={isCenterVerified}
             role={role}
           />
         )}

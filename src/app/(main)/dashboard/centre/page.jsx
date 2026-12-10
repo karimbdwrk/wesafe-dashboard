@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { ArrowRight, BookOpen, Briefcase, ChevronRight, CreditCard, Inbox, UserPlus } from "lucide-react";
+import { ArrowRight, BookOpen, Briefcase, ChevronRight, CreditCard, Inbox, Lock, UserPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getCenterPlan } from "@/constants/centerPlans";
@@ -15,6 +15,8 @@ import {
   countVerifiedCenterDocuments,
   fetchMyCenter,
   getCurrentCenterDocument,
+  isCenterPathLocked,
+  isCenterVerified,
 } from "@/lib/training/center";
 import { DOCUMENT_STATUS } from "@/lib/training/training";
 
@@ -22,6 +24,44 @@ import { StatusBadge } from "../formation/_components/training-ui";
 import { CenterBanner, CenterPageSkeleton } from "./_components/center-ui";
 
 const MISSING = { missing: { label: "À envoyer", className: "bg-primary/10 text-primary" } };
+
+const ROW = "-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5";
+
+/** Ligne d'activité : lien, ou ligne grisée avec cadenas tant que le centre n'est pas validé. */
+function ActivityRow({ href, icon: Icon, title, subtitle, highlight, locked }) {
+  const content = (
+    <>
+      <Icon
+        className={`size-4 ${highlight && !locked ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}
+        aria-hidden="true"
+      />
+      <span className="flex-1 text-sm">
+        {title}
+        <span className="block text-muted-foreground text-xs">
+          {locked ? "Après la validation de votre centre" : subtitle}
+        </span>
+      </span>
+      {locked ? (
+        <Lock className="size-3.5 text-muted-foreground" aria-label="Verrouillé" />
+      ) : (
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+      )}
+    </>
+  );
+
+  if (locked) {
+    return (
+      <div className={`${ROW} cursor-not-allowed opacity-60`} aria-disabled="true">
+        {content}
+      </div>
+    );
+  }
+  return (
+    <Link href={href} className={`${ROW} hover:bg-muted/60`}>
+      {content}
+    </Link>
+  );
+}
 
 /** Accueil d'un centre de formation : état du compte, documents, activité. */
 export default function CenterHomePage() {
@@ -56,6 +96,8 @@ export default function CenterHomePage() {
   const banner = centerBanner(center, documents);
   const verified = countVerifiedCenterDocuments(documents);
   const plan = getCenterPlan(usage?.plan ?? center?.subscription_status);
+  // Formations, formateurs, réservations, abonnement : ouverts une fois le centre validé
+  const verifiedCenter = isCenterVerified(center);
 
   return (
     <div className="flex flex-col gap-8">
@@ -111,24 +153,16 @@ export default function CenterHomePage() {
         {/* Abonnement et activité */}
         <section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
           <h2 className="font-semibold">Votre activité</h2>
-          <Link
+          <ActivityRow
             href="/dashboard/abonnement-centre"
-            className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60"
-          >
-            <CreditCard className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="flex-1 text-sm">
-              Offre {plan.label}
-              {usage && (
-                <span className="block text-muted-foreground text-xs">
-                  {usage.active_sessions}
-                  {usage.max_sessions != null ? `/${usage.max_sessions}` : ""} sessions actives ·{" "}
-                  {usage.active_trainers}
-                  {usage.max_trainers != null ? `/${usage.max_trainers}` : ""} formateurs
-                </span>
-              )}
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-          </Link>
+            icon={CreditCard}
+            title={`Offre ${plan.label}`}
+            locked={isCenterPathLocked("/dashboard/abonnement-centre", verifiedCenter)}
+            subtitle={
+              usage &&
+              `${usage.active_sessions}${usage.max_sessions != null ? `/${usage.max_sessions}` : ""} sessions actives · ${usage.active_trainers}${usage.max_trainers != null ? `/${usage.max_trainers}` : ""} formateurs`
+            }
+          />
           {[
             {
               href: "/dashboard/centre/reservations",
@@ -158,21 +192,7 @@ export default function CenterHomePage() {
               subtitle: usage?.can_recruit ? "Publiez une offre et recevez des candidatures" : "Avec l'offre Premium",
             },
           ].map((row) => (
-            <Link
-              key={row.href}
-              href={row.href}
-              className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/60"
-            >
-              <row.icon
-                className={`size-4 ${row.highlight ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}
-                aria-hidden="true"
-              />
-              <span className="flex-1 text-sm">
-                {row.title}
-                <span className="block text-muted-foreground text-xs">{row.subtitle}</span>
-              </span>
-              <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-            </Link>
+            <ActivityRow key={row.href} {...row} locked={isCenterPathLocked(row.href, verifiedCenter)} />
           ))}
         </section>
       </div>
