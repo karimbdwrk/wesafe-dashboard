@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { stripe } from "@/lib/stripe/stripe";
+import { forbidUnlessOwner, jobBelongsTo } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 const SPONSORSHIP_PRICES: Record<string, { amount: number; label: string }> = {
@@ -16,6 +17,12 @@ export async function POST(req: Request) {
 
     if (!companyId || !jobId || !duration) {
       return NextResponse.json({ error: "companyId, jobId et duration sont requis." }, { status: 400 });
+    }
+
+    const denied = await forbidUnlessOwner(req, companyId);
+    if (denied) return denied;
+    if (!(await jobBelongsTo(jobId, companyId))) {
+      return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
     }
 
     const priceInfo = SPONSORSHIP_PRICES[duration];

@@ -33,7 +33,7 @@ import { useNotifications } from "../notification-context";
 interface NavMainProps {
   readonly items: readonly NavGroup[];
   readonly isCompanyActive?: boolean;
-  readonly role?: "company" | "candidate" | "admin" | "super_admin" | null;
+  readonly role?: "company" | "candidate" | "center" | "admin" | "super_admin" | null;
 }
 
 const IsComingSoon = () => (

@@ -1246,6 +1246,15 @@ const transactionTypeLabel = {
   sponsorhip_purchase_one_week: "Sponsoring 1 semaine",
   sponsorhip_purchase_two_week: "Sponsoring 2 semaines",
   sponsorhip_purchase_one_month: "Sponsoring 1 mois",
+  subscription: "Abonnement",
+  credit_usage: "Crédit utilisé",
+  center_subscription: "Abonnement centre",
+};
+
+/** Libellés des paiements enregistrés par le webhook (transaction_type "payment"). */
+const paymentEventLabel = {
+  sponsored_job_payment: "Sponsoring",
+  last_minute_oneshot_payment: "Last Minute unitaire",
 };
 
 const transactionTypeBadgeVariant = {
@@ -1258,6 +1267,10 @@ const transactionTypeBadgeVariant = {
   sponsorhip_purchase_one_week: "secondary",
   sponsorhip_purchase_two_week: "secondary",
   sponsorhip_purchase_one_month: "secondary",
+  subscription: "default",
+  payment: "secondary",
+  credit_usage: "outline",
+  center_subscription: "default",
 };
 
 function formatTransactionDate(iso) {
@@ -1302,7 +1315,7 @@ function UserCell({ user }) {
 export const transactionColumns = [
   {
     id: "_company",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Entreprise" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Client" />,
     cell: ({ row }) => <UserCell user={row.original._company} />,
     enableSorting: false,
   },
@@ -1318,7 +1331,10 @@ export const transactionColumns = [
       const type = row.original.transaction_type;
       return (
         <Badge variant={transactionTypeBadgeVariant[type] ?? "outline"}>
-          {transactionTypeLabel[type] ?? type ?? "—"}
+          {(type === "payment" ? paymentEventLabel[row.original.event_type] : undefined) ??
+            transactionTypeLabel[type] ??
+            type ??
+            "—"}
         </Badge>
       );
     },

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CATEGORY } from "@/constants/categories";
 import { logActivity } from "@/lib/supabase/activity";
+import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 import { JobForm } from "./_components/job-form";
@@ -530,10 +531,10 @@ export default function CompanyJobsPage() {
       jobTitle: sponsoringJob.title,
       duration: sponsorDuration,
     });
-    const res = await fetch("/api/stripe/create-sponsorship-session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ companyId, jobId: sponsoringJob.id, duration: sponsorDuration }),
+    const res = await postWithAuth("/api/stripe/create-sponsorship-session", {
+      companyId,
+      jobId: sponsoringJob.id,
+      duration: sponsorDuration,
     });
     const data = await res.json();
     if (data.url) window.location.href = data.url;

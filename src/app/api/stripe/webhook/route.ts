@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 
 import type Stripe from "stripe";
 
+import { recordCenterCheckout, recordCenterInvoice, syncCenterSubscription } from "@/lib/stripe/center-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -34,6 +35,14 @@ export async function POST(req: Request) {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
+
+      // Abonnement d'un centre de formation (route /api/stripe/center-checkout)
+      const centerId = session.metadata?.center_id;
+      if (centerId && session.mode === "subscription") {
+        await recordCenterCheckout(session, centerId);
+        break;
+      }
+
       const companyId = session.metadata?.company_id;
 
       if (!companyId) break;
@@ -140,6 +149,10 @@ export async function POST(req: Request) {
 
     case "customer.subscription.updated": {
       const sub = event.data.object as Stripe.Subscription;
+      if (sub.metadata?.center_id) {
+        await syncCenterSubscription(sub, sub.metadata.center_id);
+        break;
+      }
       const companyId = sub.metadata?.company_id;
       const planKey = sub.metadata?.plan_key ?? null;
       if (companyId) {
@@ -153,10 +166,22 @@ export async function POST(req: Request) {
 
     case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
+      if (sub.metadata?.center_id) {
+        await syncCenterSubscription(sub, sub.metadata.center_id);
+        break;
+      }
       const companyId = sub.metadata?.company_id;
       if (companyId) {
         await supabaseAdmin.from("companies").update({ subscription_status: "standard" }).eq("id", companyId);
       }
+      break;
+    }
+
+    case "invoice.paid": {
+      // Renouvellements et changements d'offre des centres (journal finance).
+      const invoice = event.data.object as Stripe.Invoice;
+      const centerId = invoice.parent?.subscription_details?.metadata?.center_id;
+      if (centerId) await recordCenterInvoice(invoice, centerId);
       break;
     }
 

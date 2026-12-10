@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
+import { clearUserRoleCookie } from "@/lib/supabase/user-role";
 import { getInitials } from "@/lib/utils";
 
 import { supabase } from "../../../../../lib/supabase/supabaseClient";
@@ -33,6 +34,7 @@ export function NavUser({
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    clearUserRoleCookie();
     router.push("/");
   };
 

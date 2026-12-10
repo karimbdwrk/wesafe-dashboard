@@ -1,15 +1,22 @@
 import {
   Banknote,
+  BookOpen,
+  BookOpenCheck,
   Briefcase,
   Building2,
   ChartColumn,
+  ClipboardCheck,
   ClipboardList,
   CreditCard,
+  FileText,
+  House,
+  Inbox,
   type LucideIcon,
   Mail,
   MessageSquare,
   Newspaper,
   ReceiptText,
+  UserCheck,
   UserCircle,
   Users,
 } from "lucide-react";
@@ -66,6 +73,88 @@ export const companySidebarItems: NavGroup[] = [
       {
         title: "Facturation",
         url: "/dashboard/billing",
+        icon: CreditCard,
+      },
+    ],
+  },
+];
+
+/** Back-office de la feature formation (admins et super admins). */
+export const trainingAdminSidebarGroup: NavGroup = {
+  id: 10,
+  label: "Formation",
+  items: [
+    {
+      title: "Validation",
+      url: "/dashboard/formation/validation",
+      icon: ClipboardCheck,
+    },
+    {
+      title: "Centres de formation",
+      url: "/dashboard/formation/centres",
+      icon: BookOpenCheck,
+    },
+    {
+      title: "Formateurs",
+      url: "/dashboard/formation/formateurs",
+      icon: UserCheck,
+    },
+    {
+      title: "Statistiques",
+      url: "/dashboard/formation/statistiques",
+      icon: ChartColumn,
+    },
+  ],
+};
+
+export const centerSidebarItems: NavGroup[] = [
+  {
+    id: 1,
+    items: [
+      {
+        title: "Accueil",
+        url: "/dashboard/centre",
+        icon: House,
+      },
+      {
+        title: "Mon centre",
+        url: "/dashboard/centre/profil",
+        icon: Building2,
+      },
+      {
+        title: "Documents légaux",
+        url: "/dashboard/centre/documents",
+        icon: FileText,
+      },
+    ],
+  },
+  {
+    id: 2,
+    label: "Activité",
+    items: [
+      {
+        title: "Formations",
+        url: "/dashboard/centre/formations",
+        icon: BookOpen,
+      },
+      {
+        title: "Réservations",
+        url: "/dashboard/centre/reservations",
+        icon: Inbox,
+      },
+      {
+        title: "Formateurs",
+        url: "/dashboard/centre/formateurs",
+        icon: Users,
+      },
+      {
+        title: "Recrutement",
+        url: "/dashboard/centre/recrutement",
+        icon: Briefcase,
+      },
+      {
+        title: "Abonnement",
+        url: "/dashboard/abonnement-centre",
         icon: CreditCard,
       },
     ],

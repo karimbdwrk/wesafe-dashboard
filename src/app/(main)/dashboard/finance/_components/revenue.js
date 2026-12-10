@@ -1,0 +1,93 @@
+/**
+ * Revenus du site : transactions des entreprises (table transactions) et
+ * abonnements des centres de formation (table training_center_transactions).
+ *
+ * Le webhook Stripe écrit transaction_type "subscription" / "payment" (avec
+ * event_type) alors que les anciens paiements in-app utilisaient des types
+ * détaillés ("subscription_premium_monthly", "sponsorhip_purchase_one_week"…) :
+ * les deux formats sont reconnus.
+ */
+import { supabase } from "@/lib/supabase/supabaseClient";
+
+export const REVENUE_CATEGORIES = {
+  subscriptions: "Abonnements entreprises",
+  credits: "Crédits & Last Minute",
+  sponsorships: "Annonces sponsorisées",
+  centers: "Centres de formation",
+};
+
+/** Catégorie de revenu d'une transaction, null si ce n'est pas un encaissement. */
+export function revenueCategory(t) {
+  if (t._source === "center") return "centers";
+  const type = t.transaction_type ?? "";
+  if (type === "subscription" || type.startsWith("subscription_")) return "subscriptions";
+  if (type.startsWith("sponsorhip_purchase") || t.event_type === "sponsored_job_payment") return "sponsorships";
+  if (type === "credit_purchase" || type === "job_post_oneshot" || t.event_type === "last_minute_oneshot_payment") {
+    return "credits";
+  }
+  return null;
+}
+
+export const sumRevenue = (rows, category) =>
+  rows
+    .filter((r) => (category ? revenueCategory(r) === category : revenueCategory(r) !== null))
+    .reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+
+async function fetchAll(table, columns) {
+  const PAGE_SIZE = 1000;
+  let rows = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(table)
+      .select(columns)
+      .order("created_at", { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) {
+      console.error(`[finance] ${table} :`, error);
+      break;
+    }
+    rows = rows.concat(data ?? []);
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+/** Toutes les transactions (entreprises + centres), avec le nom du client, triées par date. */
+export async function loadFinanceTransactions() {
+  const [companyRows, centerRows] = await Promise.all([
+    fetchAll(
+      "transactions",
+      "id, created_at, amount, credits_added, currency, transaction_type, event_type, description, company_id",
+    ),
+    fetchAll(
+      "training_center_transactions",
+      "id, created_at, amount, currency, plan, billing_cycle, description, center_id",
+    ),
+  ]);
+
+  const companyIds = [...new Set(companyRows.map((r) => r.company_id).filter(Boolean))];
+  const centerIds = [...new Set(centerRows.map((r) => r.center_id).filter(Boolean))];
+  const [{ data: companies }, { data: centers }] = await Promise.all([
+    companyIds.length
+      ? supabase.from("companies").select("id, name, logo_url").in("id", companyIds)
+      : Promise.resolve({ data: [] }),
+    centerIds.length
+      ? supabase.from("training_centers").select("id, name, logo_url").in("id", centerIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const client = (list) =>
+    Object.fromEntries((list ?? []).map((c) => [c.id, { name: c.name || "—", avatar: c.logo_url }]));
+  const companyById = client(companies);
+  const centerById = client(centers);
+
+  return [
+    ...companyRows.map((t) => ({ ...t, _source: "company", _company: companyById[t.company_id] ?? null })),
+    ...centerRows.map((t) => ({
+      ...t,
+      _source: "center",
+      transaction_type: "center_subscription",
+      credits_added: 0,
+      _company: centerById[t.center_id] ?? null,
+    })),
+  ].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}

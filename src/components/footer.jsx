@@ -29,6 +29,14 @@ export function Footer() {
                   Offres d'emploi
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/formations"
+                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
+                >
+                  Formations
+                </Link>
+              </li>
             </ul>
           </div>
 

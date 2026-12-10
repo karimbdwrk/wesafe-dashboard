@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { logActivity } from "@/lib/supabase/activity";
+import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 const PLANS = {
@@ -108,14 +109,10 @@ export default function BillingPage() {
     if (!company?.id) return;
     setCheckoutLoading(planKey);
     logActivity(company.id, "subscription_checkout_start", { planKey, cycle: yearly ? "yearly" : "monthly" });
-    const res = await fetch("/api/stripe/create-checkout-session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        companyId: company.id,
-        planKey,
-        cycle: yearly ? "yearly" : "monthly",
-      }),
+    const res = await postWithAuth("/api/stripe/create-checkout-session", {
+      companyId: company.id,
+      planKey,
+      cycle: yearly ? "yearly" : "monthly",
     });
     const data = await res.json();
     if (data.url) {
@@ -130,11 +127,7 @@ export default function BillingPage() {
     if (!company?.id) return;
     setCreditsLoading(true);
     logActivity(company.id, "credits_purchase_start");
-    const res = await fetch("/api/stripe/buy-credits", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ companyId: company.id }),
-    });
+    const res = await postWithAuth("/api/stripe/buy-credits", { companyId: company.id });
     const data = await res.json();
     if (data.url) {
       window.location.href = data.url;
@@ -148,11 +141,7 @@ export default function BillingPage() {
     if (!company?.id) return;
     setPortalLoading(true);
     logActivity(company.id, "billing_portal_open");
-    const res = await fetch("/api/stripe/create-portal-session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ companyId: company.id }),
-    });
+    const res = await postWithAuth("/api/stripe/create-portal-session", { companyId: company.id });
     const data = await res.json();
     if (data.url) {
       window.location.href = data.url;

@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
 
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { fetchSitemapTrainings } from "@/lib/training/public";
 
 const BASE_URL = "https://wesafeapp.fr";
+
+// Régénéré toutes les heures : nouvelles offres, formations et articles sans redéploiement.
+export const revalidate = 3600;
 
 const STATIC_ROUTES: {
   path: string;
@@ -12,6 +16,7 @@ const STATIC_ROUTES: {
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/tarifs", changeFrequency: "monthly", priority: 0.9 },
   { path: "/jobs", changeFrequency: "daily", priority: 0.9 },
+  { path: "/formations", changeFrequency: "daily", priority: 0.9 },
   { path: "/blog", changeFrequency: "daily", priority: 0.7 },
   { path: "/contact", changeFrequency: "yearly", priority: 0.5 },
   { path: "/mentions-legales", changeFrequency: "yearly", priority: 0.2 },
@@ -27,9 +32,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: route.priority,
   }));
 
-  const [{ data: articles }, { data: jobs }] = await Promise.all([
+  const [{ data: articles }, { data: jobs }, { trainings, centerIds }] = await Promise.all([
     supabase.from("articles").select("slug, published_at").eq("published", true),
     supabase.from("jobs").select("id, created_at").eq("status", "published"),
+    fetchSitemapTrainings(),
   ]);
 
   const articleEntries: MetadataRoute.Sitemap = (articles ?? []).map((article) => ({
@@ -46,5 +52,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...staticEntries, ...articleEntries, ...jobEntries];
+  // Formations avec au moins une session ouverte, et les centres qui les proposent.
+  const trainingEntries: MetadataRoute.Sitemap = trainings.map((training: { id: string; updated_at?: string }) => ({
+    url: `${BASE_URL}/formations/${training.id}`,
+    lastModified: training.updated_at ? new Date(training.updated_at) : undefined,
+    changeFrequency: "weekly",
+    priority: 0.8,
+  }));
+
+  const centerEntries: MetadataRoute.Sitemap = centerIds.map((id: string) => ({
+    url: `${BASE_URL}/centres/${id}`,
+    changeFrequency: "weekly",
+    priority: 0.6,
+  }));
+
+  return [...staticEntries, ...articleEntries, ...jobEntries, ...trainingEntries, ...centerEntries];
 }

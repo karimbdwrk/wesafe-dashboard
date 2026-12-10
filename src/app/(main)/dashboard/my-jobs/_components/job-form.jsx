@@ -18,6 +18,7 @@ import { DRIVING_LICENSES } from "@/constants/drivinglicences";
 import { languages as LANGUAGES } from "@/constants/languages";
 import { regions } from "@/constants/regions";
 import { logActivity } from "@/lib/supabase/activity";
+import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -557,22 +558,14 @@ export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCredi
 
     // Last Minute: use a credit if available
     if (!isEdit && form.isLastMinute && lastMinuteCredits > 0) {
-      await fetch("/api/jobs/use-credit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId, jobTitle: form.title }),
-      });
+      await postWithAuth("/api/jobs/use-credit", { companyId, jobTitle: form.title });
       logActivity(companyId, "job_credit_used", { jobId: savedJob.id, jobTitle: savedJob.title });
       onCreditsUsed?.();
     }
 
     // Last Minute one-shot: redirect to Stripe
     if (!isEdit && form.isLastMinute && lastMinuteCredits === 0) {
-      const res = await fetch("/api/stripe/create-lastminute-oneshot", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId, jobId: savedJob.id }),
-      });
+      const res = await postWithAuth("/api/stripe/create-lastminute-oneshot", { companyId, jobId: savedJob.id });
       const data = await res.json();
       if (data.url) {
         window.location.href = data.url;
@@ -587,10 +580,10 @@ export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCredi
         jobTitle: savedJob.title,
         duration: sponsorshipDuration,
       });
-      const res = await fetch("/api/stripe/create-sponsorship-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId, jobId: savedJob.id, duration: sponsorshipDuration }),
+      const res = await postWithAuth("/api/stripe/create-sponsorship-session", {
+        companyId,
+        jobId: savedJob.id,
+        duration: sponsorshipDuration,
       });
       const data = await res.json();
       if (data.url) {

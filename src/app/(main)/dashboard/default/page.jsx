@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { setUserRoleCookie } from "@/lib/supabase/user-role";
 
 // ─── Quick links par rôle ─────────────────────────────────────────────────────
 
@@ -190,6 +191,15 @@ export default function DefaultPage() {
         return;
       }
 
+      // Centre de formation : accueil dédié
+      const { data: center } = await supabase.from("training_centers").select("id").eq("id", user.id).maybeSingle();
+      if (center) {
+        // Cookie à jour, sinon le middleware renverrait ici (ancien rôle)
+        setUserRoleCookie("center");
+        router.replace("/dashboard/centre");
+        return;
+      }
+
       const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
 
       if (admin) {
@@ -215,7 +225,7 @@ export default function DefaultPage() {
       setLoading(false);
     }
     detectRole();
-  }, []);
+  }, [router]);
 
   const isCompany = role === "company";
   const isCandidate = role === "candidate";

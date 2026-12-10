@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { clearUserRoleCookie } from "@/lib/supabase/user-role";
 
 import { supabase } from "../../../../lib/supabase/supabaseClient";
 
@@ -11,6 +12,7 @@ export default function LogoutButton() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    clearUserRoleCookie();
     router.push("/");
   };
 
