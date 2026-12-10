@@ -24,7 +24,8 @@ const audiences = [
       "Recrutez de nouveaux formateurs avec des offres dédiées",
     ],
     note: "Formule Standard gratuite, Plus et Premium à partir de 39 €/mois.",
-    cta: { label: "Voir les formules centres", href: "/tarifs#centres" },
+    noteLink: { label: "Voir les formules", href: "/tarifs#centres" },
+    cta: { label: "Inscrire mon centre", href: "/auth/register?role=center" },
   },
   {
     id: "formateurs",
@@ -130,7 +131,20 @@ export function TrainingSection() {
                 </ul>
 
                 <div className="mt-8 flex flex-col gap-4 border-border/70 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-muted-foreground text-sm">{a.note}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {a.note}
+                    {a.noteLink && (
+                      <>
+                        {" "}
+                        <Link
+                          href={a.noteLink.href}
+                          className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                        >
+                          {a.noteLink.label}
+                        </Link>
+                      </>
+                    )}
+                  </p>
                   <Press className="shrink-0">
                     <Link
                       href={a.cta.href}
