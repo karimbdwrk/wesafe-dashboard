@@ -287,7 +287,13 @@ export default function TarifsPage() {
                     ))}
                   </ul>
 
-                  <Link href={plan.priceMonthly ? "/auth/login?next=%2Fdashboard%2Fabonnement-centre" : "#centres-app"}>
+                  <Link
+                    href={
+                      plan.priceMonthly
+                        ? "/auth/login?next=%2Fdashboard%2Fabonnement-centre"
+                        : "/auth/register?role=center"
+                    }
+                  >
                     <Button variant={plan.highlight ? "default" : "outline"} className="w-full">
                       {plan.priceMonthly ? `Passer à ${plan.label}` : "Créer mon centre"}
                     </Button>
@@ -302,8 +308,15 @@ export default function TarifsPage() {
             className="mt-6 flex scroll-mt-24 flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 md:flex-row md:items-center md:justify-between"
           >
             <p className="text-muted-foreground text-sm leading-6">
-              L&apos;inscription d&apos;un centre se fait dans l&apos;app WeSafe (choix « Centre de formation »). Votre
-              abonnement se gère ensuite depuis l&apos;app ou votre espace web.{" "}
+              Inscrivez votre centre{" "}
+              <Link
+                href="/auth/register?role=center"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                sur le site
+              </Link>{" "}
+              ou dans l&apos;app WeSafe (choix « Centre de formation »). Votre abonnement se gère ensuite depuis
+              l&apos;app ou votre espace web.{" "}
               <Link href="/formations" className="font-medium text-foreground underline underline-offset-2">
                 Voir le catalogue des formations
               </Link>

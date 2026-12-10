@@ -1,12 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
-import { ArrowLeft, Briefcase, Eye, EyeOff, Loader2, Shield, Smartphone, Star, TrendingUp, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Briefcase,
+  ChevronRight,
+  GraduationCap,
+  Loader2,
+  Shield,
+  Smartphone,
+  Star,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,10 +26,28 @@ import { Label } from "@/components/ui/label";
 import { WesafeLogo } from "@/components/wesafe-logo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
+import { CenterRegistration } from "./_components/center-registration";
+import {
+  BackButton,
+  EmailStep,
+  LoginHint,
+  OtpStep,
+  PasswordFields,
+  passwordError,
+  StepHeader,
+  useSignupOtp,
+} from "./_components/signup-steps";
+
 const APPSTORE_URL = "https://apps.apple.com/fr/app/wesafe-recruitment/id6737527469";
 const PLAYSTORE_URL = "https://play.google.com/store/apps/details?id=com.aizensecu.wesafe";
 
 // ─── Sélection du rôle ────────────────────────────────────────────────────────
+
+const ROLES = [
+  { key: "pro", icon: Briefcase, title: "Professionnel", description: "Entreprise, agence de sécurité" },
+  { key: "center", icon: GraduationCap, title: "Centre de formation", description: "Organisme de formation sécurité" },
+  { key: "candidate", icon: Shield, title: "Candidat", description: "Agent de sécurité, SSIAP…" },
+];
 
 function RoleSelection({ onSelect }) {
   return (
@@ -28,42 +57,27 @@ function RoleSelection({ onSelect }) {
         <p className="text-muted-foreground">Vous êtes...</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <button
-          type="button"
-          onClick={() => onSelect("pro")}
-          className="group flex flex-col items-center gap-4 rounded-2xl border bg-card p-6 transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <div className="flex size-14 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            <Briefcase className="size-7" />
-          </div>
-          <div className="text-center">
-            <p className="font-semibold">Professionnel</p>
-            <p className="mt-0.5 text-muted-foreground text-xs">Entreprise, agence de sécurité</p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelect("candidate")}
-          className="group flex flex-col items-center gap-4 rounded-2xl border bg-card p-6 transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <div className="flex size-14 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            <Shield className="size-7" />
-          </div>
-          <div className="text-center">
-            <p className="font-semibold">Candidat</p>
-            <p className="mt-0.5 text-muted-foreground text-xs">Agent de sécurité, SSIAP…</p>
-          </div>
-        </button>
+      <div className="space-y-3">
+        {ROLES.map(({ key, icon: Icon, title, description }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onSelect(key)}
+            className="group flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <Icon className="size-6" />
+            </div>
+            <div className="flex-1">
+              <p className="font-semibold">{title}</p>
+              <p className="mt-0.5 text-muted-foreground text-xs">{description}</p>
+            </div>
+            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          </button>
+        ))}
       </div>
 
-      <p className="text-center text-muted-foreground text-sm">
-        Déjà un compte ?{" "}
-        <Link prefetch={false} href="login" className="font-medium text-primary hover:underline">
-          Se connecter
-        </Link>
-      </p>
+      <LoginHint />
     </div>
   );
 }
@@ -72,79 +86,24 @@ function RoleSelection({ onSelect }) {
 
 function ProRegistration({ onBack }) {
   const router = useRouter();
+  const signup = useSignupOtp();
   const [step, setStep] = useState(1);
-  const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [emailError, setEmailError] = useState("");
-
-  async function handleSendOtp(e) {
-    e.preventDefault();
-    if (!email) return;
-    setEmailError("");
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("send-signup-otp", {
-        body: { email },
-      });
-      if (error?.context?.status === 409 || data?.error?.includes("existe déjà")) {
-        setEmailError("Un compte existe déjà avec cet email.");
-        return;
-      }
-      if (error) throw error;
-      toast.success("Code envoyé ! Vérifiez votre boîte mail.");
-      setStep(2);
-    } catch {
-      toast.error("Impossible d'envoyer le code. Réessayez.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleVerifyOtp(e) {
-    e.preventDefault();
-    if (otp.length !== 6) return;
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("verify-signup-otp", {
-        body: { email, otp },
-      });
-      if (error) throw error;
-      if (!data?.success) {
-        const msg =
-          data?.attemptsLeft !== undefined
-            ? `Code incorrect — ${data.attemptsLeft} tentative${data.attemptsLeft > 1 ? "s" : ""} restante${data.attemptsLeft > 1 ? "s" : ""}.`
-            : (data?.error ?? "Code invalide.");
-        toast.error(msg);
-        return;
-      }
-      setStep(3);
-    } catch {
-      toast.error("Erreur lors de la vérification. Réessayez.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function handleCreateAccount(e) {
     e.preventDefault();
-    if (password !== confirmPassword) {
-      toast.error("Les mots de passe ne correspondent pas.");
-      return;
-    }
-    if (password.length < 8) {
-      toast.error("Le mot de passe doit contenir au moins 8 caractères.");
+    const pwdError = passwordError(password, confirmPassword);
+    if (pwdError) {
+      toast.error(pwdError);
       return;
     }
     setLoading(true);
     try {
       const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
+        email: signup.email,
         password,
         options: {
           data: { company_name: companyName, role: "company" },
@@ -157,7 +116,7 @@ function ProRegistration({ onBack }) {
         const { error: companyError } = await supabase.from("companies").insert({
           id: userId,
           name: companyName,
-          email,
+          email: signup.email,
           updated_at: new Date().toISOString(),
           subscription_status: "standard",
           company_status: "pending",
@@ -177,118 +136,25 @@ function ProRegistration({ onBack }) {
 
   return (
     <div className="w-full max-w-md space-y-6">
-      {/* Back */}
-      <button
-        type="button"
-        onClick={step === 1 ? onBack : () => setStep((s) => s - 1)}
-        className="flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Retour
-      </button>
+      <BackButton onClick={step === 1 ? onBack : () => setStep((s) => s - 1)} />
 
       {/* Étape 1 — Email */}
       {step === 1 && (
-        <>
-          <div className="space-y-1">
-            <h1 className="font-bold text-2xl tracking-tight">Votre adresse e-mail</h1>
-            <p className="text-muted-foreground text-sm">Nous vous enverrons un code de vérification à 6 chiffres.</p>
-          </div>
-
-          <form onSubmit={handleSendOtp} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="email">E-mail professionnel</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="contact@votre-entreprise.fr"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setEmailError("");
-                }}
-                className={emailError ? "border-destructive focus-visible:ring-destructive" : ""}
-                required
-              />
-              {emailError && (
-                <p className="text-destructive text-xs">
-                  {emailError}{" "}
-                  <Link href="/auth/login" className="underline">
-                    Se connecter
-                  </Link>
-                </p>
-              )}
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Envoyer le code
-            </Button>
-          </form>
-
-          <p className="text-center text-muted-foreground text-sm">
-            Déjà un compte ?{" "}
-            <Link prefetch={false} href="login" className="font-medium text-primary hover:underline">
-              Se connecter
-            </Link>
-          </p>
-        </>
+        <EmailStep
+          signup={signup}
+          label="E-mail professionnel"
+          placeholder="contact@votre-entreprise.fr"
+          onDone={() => setStep(2)}
+        />
       )}
 
       {/* Étape 2 — OTP */}
-      {step === 2 && (
-        <>
-          <div className="space-y-1">
-            <h1 className="font-bold text-2xl tracking-tight">Vérification de l'e-mail</h1>
-            <p className="text-muted-foreground text-sm">
-              Entrez le code à 6 chiffres envoyé à <span className="font-medium text-foreground">{email}</span>.
-            </p>
-          </div>
-
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="otp">Code de vérification</Label>
-              <Input
-                id="otp"
-                type="text"
-                inputMode="numeric"
-                placeholder="123456"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                className="text-center font-mono text-xl tracking-[0.5em]"
-                required
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading || otp.length !== 6}>
-              {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Vérifier le code
-            </Button>
-          </form>
-
-          <p className="text-center text-muted-foreground text-sm">
-            Code non reçu ?{" "}
-            <button
-              type="button"
-              className="font-medium text-primary hover:underline"
-              onClick={() => {
-                setOtp("");
-                setStep(1);
-              }}
-            >
-              Renvoyer
-            </button>
-          </p>
-        </>
-      )}
+      {step === 2 && <OtpStep signup={signup} onDone={() => setStep(3)} onResend={() => setStep(1)} />}
 
       {/* Étape 3 — Mot de passe */}
       {step === 3 && (
         <>
-          <div className="space-y-1">
-            <h1 className="font-bold text-2xl tracking-tight">Créer votre compte</h1>
-            <p className="text-muted-foreground text-sm">Plus qu'une étape pour rejoindre WeSafe.</p>
-          </div>
+          <StepHeader title="Créer votre compte">Plus qu'une étape pour rejoindre WeSafe.</StepHeader>
 
           <form onSubmit={handleCreateAccount} className="space-y-4">
             <div className="space-y-1.5">
@@ -303,49 +169,12 @@ function ProRegistration({ onBack }) {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Mot de passe</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="8 caractères minimum"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="confirm">Confirmer le mot de passe</Label>
-              <div className="relative">
-                <Input
-                  id="confirm"
-                  type={showConfirm ? "text" : "password"}
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirm((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
+            <PasswordFields
+              password={password}
+              setPassword={setPassword}
+              confirm={confirmPassword}
+              setConfirm={setConfirmPassword}
+            />
 
             <Button type="submit" className="w-full" disabled={loading}>
               {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
@@ -447,9 +276,24 @@ function CandidateMessage({ onBack }) {
 
 // ─── Page principale ──────────────────────────────────────────────────────────
 
-export default function RegisterPage() {
-  const [role, setRole] = useState(null);
+const ROLE_PARAMS = new Set(["pro", "center", "candidate"]);
 
+/** Formulaire selon le rôle ; `?role=center` (ou pro, candidate) ouvre directement le bon parcours. */
+function RegisterFlow() {
+  const param = useSearchParams().get("role");
+  const [role, setRole] = useState(ROLE_PARAMS.has(param) ? param : null);
+
+  return (
+    <>
+      {role === null && <RoleSelection onSelect={setRole} />}
+      {role === "pro" && <ProRegistration onBack={() => setRole(null)} />}
+      {role === "center" && <CenterRegistration onBack={() => setRole(null)} />}
+      {role === "candidate" && <CandidateMessage onBack={() => setRole(null)} />}
+    </>
+  );
+}
+
+export default function RegisterPage() {
   return (
     <div className="flex h-dvh">
       {/* Bouton retour */}
@@ -466,9 +310,10 @@ export default function RegisterPage() {
           <Link href="/" className="mb-8 flex justify-center">
             <WesafeLogo width={116} height={39} className="h-8 w-auto" priority />
           </Link>
-          {role === null && <RoleSelection onSelect={setRole} />}
-          {role === "pro" && <ProRegistration onBack={() => setRole(null)} />}
-          {role === "candidate" && <CandidateMessage onBack={() => setRole(null)} />}
+          {/* useSearchParams exige une frontière Suspense pour le rendu statique */}
+          <Suspense fallback={null}>
+            <RegisterFlow />
+          </Suspense>
         </div>
       </div>
 
@@ -482,7 +327,7 @@ export default function RegisterPage() {
             du recrutement en sécurité
           </h1>
           <p className="text-primary-foreground/80 text-lg">
-            Candidats ou entreprises, créez votre compte en quelques minutes.
+            Candidats, entreprises ou centres de formation : créez votre compte en quelques minutes.
           </p>
         </div>
 

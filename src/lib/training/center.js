@@ -7,7 +7,7 @@
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { TRAINING_DOCUMENTS_BUCKET } from "@/lib/training/training";
 
-/** Compte qui reçoit la notification « nouveau document à vérifier » (comme dans l'app). */
+/** Compte qui reçoit les notifications « nouveau centre / document à vérifier » (comme dans l'app). */
 const SUPERADMIN_ID = "c5f72d6f-7ab4-4e19-8b3b-12714740efad";
 
 /**
@@ -212,6 +212,43 @@ export async function submitCenterDocument({ center, def, file, issuedAt, expire
       entity_id: center.id,
     })
     .then(({ error }) => error && console.warn("Notification admin non envoyée :", error));
+}
+
+/**
+ * Crée la fiche du centre pour le compte connecté (miroir de
+ * wesafe-app/app/createtrainingcenter.jsx). Statut « pending » et offre
+ * Standard forcés en base ; un compte candidat ou entreprise est refusé par trigger.
+ */
+export async function createMyCenter({ userId, email, name, phone, siret, nda, address }) {
+  const { error } = await supabase.from("training_centers").insert({
+    id: userId,
+    name: name.trim(),
+    email,
+    phone: phone?.trim() || null,
+    siret,
+    nda_number: nda,
+    street: address.street,
+    postcode: address.postcode,
+    city: address.city,
+    department_code: address.department_code,
+    latitude: address.latitude,
+    longitude: address.longitude,
+  });
+  if (error) throw error;
+
+  // Prévenir l'admin d'un nouveau centre à vérifier (non bloquant)
+  await supabase
+    .from("notifications")
+    .insert({
+      recipient_id: SUPERADMIN_ID,
+      actor_id: userId,
+      type: "training_center_created",
+      title: "Nouveau centre de formation à vérifier",
+      body: name.trim(),
+      entity_type: "training_center",
+      entity_id: userId,
+    })
+    .then(({ error: notifError }) => notifError && console.warn("Notification admin non envoyée :", notifError));
 }
 
 export const formatSiret = (s = "") =>
