@@ -13,6 +13,7 @@ export const CENTER_PLANS = [
     subtitle: "Pour démarrer sur WeSafe",
     priceMonthly: null,
     priceYearly: null,
+    hasStats: false,
     features: ["3 sessions actives", "3 formateurs rattachés", "Réservations illimitées"],
   },
   {
@@ -22,6 +23,7 @@ export const CENTER_PLANS = [
     priceMonthly: 39,
     priceYearly: 390,
     highlight: true,
+    hasStats: true,
     features: [
       "15 sessions actives",
       "15 formateurs rattachés",
@@ -36,6 +38,7 @@ export const CENTER_PLANS = [
     subtitle: "Pour les centres qui veulent tout",
     priceMonthly: 79,
     priceYearly: 790,
+    hasStats: true,
     features: [
       "Sessions et formateurs illimités",
       "Recrutement de formateurs",
@@ -47,6 +50,9 @@ export const CENTER_PLANS = [
 
 /** Offre d'un centre (Standard par défaut). */
 export const getCenterPlan = (key) => CENTER_PLANS.find((p) => p.key === key) || CENTER_PLANS[0];
+
+/** Statistiques d'activité de l'accueil centre : offres Plus et Premium. */
+export const centerHasStats = (key) => getCenterPlan(key).hasStats;
 
 /** Remise de l'abonnement annuel par rapport à 12 mensualités. */
 export const yearlyDiscount = (plan) =>
