@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { Moon, Smartphone, Sun, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform } from "motion/react";
 
+import { AccountMenu, AccountMobile, useAccountIdentity } from "@/components/header-account";
 import { MenuToggle } from "@/components/landing/menu-toggle";
 import { Press } from "@/components/landing/motion/press";
 import { spring } from "@/components/landing/motion/springs";
@@ -39,7 +40,9 @@ const navLinks = [
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [session, setSession] = useState(null);
+  const isAuthenticated = !!session;
+  const identity = useAccountIdentity(session);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const pathname = usePathname();
   const themeMode = usePreferencesStore((s) => s.themeMode);
@@ -60,11 +63,11 @@ export function Header() {
   useEffect(() => {
     const checkSession = async () => {
       const { data } = await supabase.auth.getSession();
-      setIsAuthenticated(!!data.session);
+      setSession(data.session);
     };
     checkSession();
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthenticated(!!session);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
     });
     return () => {
       listener.subscription.unsubscribe();
@@ -137,21 +140,17 @@ export function Header() {
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
-            <Press>
-              {isAuthenticated ? (
-                <Link href="/dashboard/default">
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                    Dashboard
-                  </Button>
-                </Link>
-              ) : (
+            {isAuthenticated ? (
+              <AccountMenu identity={identity} />
+            ) : (
+              <Press>
                 <Link href="/auth/login">
                   <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
                     Se connecter
                   </Button>
                 </Link>
-              )}
-            </Press>
+              </Press>
+            )}
             <Press>
               <Button
                 size="sm"
@@ -202,21 +201,17 @@ export function Header() {
                   </Press>
                 ))}
                 <div className="mt-3 flex flex-col gap-2 border-border/50 border-t px-1 pt-4">
-                  <Press className="flex">
-                    {isAuthenticated ? (
-                      <Link href="/dashboard/default" className="w-full">
-                        <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground">
-                          Dashboard
-                        </Button>
-                      </Link>
-                    ) : (
+                  {isAuthenticated ? (
+                    <AccountMobile identity={identity} onNavigate={() => setMobileOpen(false)} />
+                  ) : (
+                    <Press className="flex">
                       <Link href="/auth/login" className="w-full">
                         <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground">
                           Se connecter
                         </Button>
                       </Link>
-                    )}
-                  </Press>
+                    </Press>
+                  )}
                   <Press className="flex">
                     <Button
                       size="sm"
