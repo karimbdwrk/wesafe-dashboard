@@ -3,17 +3,21 @@
 import { useEffect, useState } from "react";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import { CheckCircle2, Download, Eye, EyeOff, FileText, Lock, ShieldCheck } from "lucide-react";
+import { Check, Download, Eye, EyeOff, FileText, Loader2, Lock, PenLine, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
+import { Pill } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { buildCddHtml, buildCdiHtml, buildVacationsHtml, DAY_FR as PDF_DAY_FR } from "@/lib/contract-pdf-templates";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { toneClass } from "@/lib/training/catalog";
+import { cn } from "@/lib/utils";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -34,6 +38,14 @@ function fr(iso) {
   }
 }
 
+/** « lun. 4 janv. 2027 » pour une date AAAA-MM-JJ (lue en heure locale). */
+function frDay(date) {
+  if (!date) return "—";
+  const d = new Date(date.length === 10 ? `${date}T00:00:00` : date);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+
 function fmt2(n) {
   if (n == null) return "—";
   return n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -41,7 +53,7 @@ function fmt2(n) {
 
 function fmtH(n) {
   if (n == null) return "—";
-  return n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return Number(n).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 function calcAmplitude(start, end) {
@@ -57,87 +69,121 @@ function calcAmplitude(start, end) {
   return "—";
 }
 
-const DAY_FR = {
-  Lundi: "Lundi",
-  Mardi: "Mardi",
-  Mercredi: "Mercredi",
-  Jeudi: "Jeudi",
-  Vendredi: "Vendredi",
-  Samedi: "Samedi",
-  Dimanche: "Dimanche",
-};
+// ─── Briques du document ──────────────────────────────────────────────────────
 
-// ─── Components ───────────────────────────────────────────────────────────────
-
-function Section({ number, title, children }) {
+/** Article du contrat : numéro discret, titre, contenu. */
+function Article({ id, number, title, children }) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-      <div className="flex items-center gap-3 border-b bg-muted/50 px-5 py-3">
-        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1B3A6B] font-bold text-white text-xs">
-          {number}
-        </div>
-        <p className="font-bold text-foreground text-xs uppercase tracking-widest">{title}</p>
-      </div>
-      <div className="space-y-3 px-5 py-4">{children}</div>
-    </div>
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-24 border-border/60 border-t px-5 py-7 first:border-t-0 sm:px-8"
+    >
+      {number != null && (
+        <p className="mb-1 font-medium text-muted-foreground text-xs tabular-nums tracking-[0.01em]">
+          Article {number}
+        </p>
+      )}
+      <h2 id={`${id}-title`} className="mb-4 font-semibold text-[1.0625rem] leading-snug tracking-[-0.01em]">
+        {title}
+      </h2>
+      <div className="flex flex-col gap-4">{children}</div>
+    </section>
   );
 }
 
-function DataRow({ label, value }) {
-  if (value == null || value === "") return null;
+/** Liste groupée « libellé — valeur », lignes vides ignorées. */
+function Fields({ rows }) {
+  const list = rows.filter((r) => r && r[1] != null && r[1] !== "" && r[1] !== "—");
+  if (!list.length) return null;
   return (
-    <div className="flex gap-4 border-border/50 border-b py-1.5 last:border-0">
-      <span className="w-2/5 shrink-0 text-muted-foreground text-xs leading-snug">{label}</span>
-      <span className="font-medium text-sm leading-snug">{value}</span>
-    </div>
+    <dl className="divide-y divide-border/60 overflow-hidden rounded-xl bg-muted/50">
+      {list.map(([label, value]) => (
+        <div
+          key={label}
+          className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+        >
+          <dt className="shrink-0 text-muted-foreground text-sm">{label}</dt>
+          <dd className="font-medium text-sm sm:text-right">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 function LegalText({ children }) {
-  return <p className="text-justify text-muted-foreground text-sm leading-relaxed">{children}</p>;
+  return <p className="text-pretty text-[0.9375rem] text-foreground/80 leading-7">{children}</p>;
 }
 
-function InfoBox({ children, variant }) {
-  const base = "rounded-lg border px-4 py-3 text-sm leading-relaxed";
-  if (variant === "danger")
-    return <div className={`${base} border-destructive/20 bg-destructive/5 text-destructive/80`}>{children}</div>;
-  if (variant === "warning")
-    return (
-      <div
-        className={`${base} border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-300`}
-      >
-        {children}
-      </div>
-    );
-  return <div className={`${base} border-border bg-muted/50`}>{children}</div>;
-}
-
-function PartyCard({ role, name, rows, accent }) {
+function Callout({ label, tone, children }) {
   return (
     <div
-      className={`rounded-xl border bg-card p-4 ${accent ? "border-t-[3px] border-t-[#1B3A6B]" : "border-t-[3px] border-t-amber-500"}`}
+      className={cn(
+        "rounded-xl px-4 py-3 text-sm leading-relaxed",
+        tone === "warning" ? "bg-amber-500/10 text-amber-900 dark:text-amber-200" : "bg-muted/50",
+      )}
     >
-      <p className="mb-3 font-semibold text-muted-foreground text-[10px] uppercase tracking-widest">{role}</p>
-      <p className="mb-3 font-bold text-base">{name}</p>
-      <div className="space-y-0">{rows}</div>
+      {label && <p className="mb-1 font-medium text-muted-foreground text-xs">{label}</p>}
+      {children}
     </div>
   );
 }
 
-function SigBlock({ role, name, sub, signed, signedAt, sigUrl, stampUrl, mention }) {
+function Figure({ label, value, highlight }) {
   return (
-    <div className="rounded-xl border bg-card p-4 space-y-3">
-      <p className="font-semibold text-muted-foreground text-[10px] uppercase tracking-widest">{role}</p>
-      <p className="font-bold text-sm">{name}</p>
-      {sub && <p className="text-muted-foreground text-xs">{sub}</p>}
-      <div className="relative flex min-h-[72px] items-center justify-center overflow-hidden rounded-lg border border-dashed bg-white">
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-3 rounded-xl px-4 py-3 sm:flex-col sm:items-start sm:gap-1",
+        highlight ? "bg-primary/10" : "bg-muted/50",
+      )}
+    >
+      <span className="text-muted-foreground text-sm">{label}</span>
+      <span
+        className={cn(
+          "font-semibold text-lg tabular-nums tracking-[-0.01em]",
+          highlight && "text-primary dark:text-primary-foreground",
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function Party({ label, name, rows }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="font-medium text-muted-foreground text-xs">{label}</p>
+        <p className="font-semibold text-base tracking-[-0.005em]">{name}</p>
+      </div>
+      <Fields rows={rows} />
+    </div>
+  );
+}
+
+/** Bloc de signature : l'image n'existe que si la partie a signé (voir sigUrl). */
+function SigBlock({ label, name, sub, signed, signedAt, sigUrl, stampUrl, mention }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="min-w-0">
+        <p className="font-medium text-muted-foreground text-xs">{label}</p>
+        <p className="truncate font-semibold text-sm">{name}</p>
+        <p className="min-h-4 truncate text-muted-foreground text-xs">{sub}</p>
+      </div>
+      <div
+        className={cn(
+          "relative flex h-24 items-center justify-center overflow-hidden rounded-xl",
+          signed ? "border border-border/60 bg-white" : "border border-border border-dashed bg-muted/30",
+        )}
+      >
         {stampUrl && (
           <Image
             src={stampUrl}
-            alt="Tampon"
-            width={64}
-            height={64}
-            className="absolute inset-0 m-auto h-16 w-16 object-contain opacity-20 pointer-events-none"
+            alt="Tampon de l'entreprise"
+            width={72}
+            height={72}
+            className="pointer-events-none absolute inset-0 m-auto size-[4.5rem] object-contain opacity-25"
           />
         )}
         {sigUrl ? (
@@ -146,20 +192,133 @@ function SigBlock({ role, name, sub, signed, signedAt, sigUrl, stampUrl, mention
             alt="Signature"
             width={160}
             height={56}
-            className="relative z-10 max-h-14 max-w-40 object-contain"
+            className="relative max-h-14 max-w-40 object-contain"
           />
         ) : signed ? (
-          <div className="space-y-1 text-center">
-            <CheckCircle2 className="mx-auto h-6 w-6 text-green-500" />
-            <p className="font-medium text-green-600 text-xs">Signé numériquement</p>
-          </div>
+          <span className="flex items-center gap-1.5 font-medium text-green-700 text-sm">
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            Signé électroniquement
+          </span>
         ) : (
-          <p className="text-muted-foreground text-xs italic">Signature à apposer</p>
+          <span className="text-muted-foreground text-sm">En attente de signature</span>
         )}
       </div>
-      {signed && signedAt && <p className="text-green-600 text-xs">✓ Signé le {fr(signedAt)}</p>}
-      {!signed && <p className="text-muted-foreground text-xs italic">Date et lieu : ________________________</p>}
-      {mention && <p className="text-muted-foreground text-[10px] italic">{mention}</p>}
+      <p className={cn("text-xs", signed ? "text-green-700 dark:text-green-400" : "text-muted-foreground")}>
+        {signed ? `Signé le ${fr(signedAt)}` : "Non signé"}
+        {mention && signed ? ` · ${mention}` : ""}
+      </p>
+    </div>
+  );
+}
+
+/** Étapes de signature : le salarié signe d'abord (dans l'app), puis l'entreprise. */
+function SignatureSteps({ steps }) {
+  return (
+    <ol className="flex flex-col">
+      {steps.map((s, i) => (
+        <li key={s.label} className="relative flex gap-3 pb-4 last:pb-0">
+          {i < steps.length - 1 && (
+            <span
+              className={cn(
+                "absolute top-7 bottom-0 left-[0.8125rem] w-px",
+                s.signed ? "bg-green-500/50" : "bg-border",
+              )}
+              aria-hidden="true"
+            />
+          )}
+          <span
+            className={cn(
+              "flex size-7 shrink-0 items-center justify-center rounded-full font-medium text-xs",
+              s.signed ? "bg-green-600 text-white" : "border border-border bg-background text-muted-foreground",
+            )}
+            aria-hidden="true"
+          >
+            {s.signed ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+          </span>
+          <div className="min-w-0 pt-0.5">
+            <p className="truncate font-medium text-sm leading-tight">{s.label}</p>
+            <p className="mt-0.5 truncate text-muted-foreground text-xs">{s.name}</p>
+            <p className={cn("text-xs", s.signed ? "text-green-700 dark:text-green-400" : "text-muted-foreground")}>
+              {s.signed ? `Signé le ${fr(s.at)}` : "En attente"}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Sommaire qui suit la lecture. */
+function Toc({ items }) {
+  const ids = items.map((i) => i.id).join(",");
+  const [active, setActive] = useState(items[0]?.id);
+
+  useEffect(() => {
+    const els = ids
+      .split(",")
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActive(visible[0].target.id);
+      },
+      { rootMargin: "-96px 0px -60% 0px" },
+    );
+    for (const el of els) observer.observe(el);
+    return () => observer.disconnect();
+  }, [ids]);
+
+  return (
+    <nav aria-label="Sommaire du contrat" className="flex min-h-0 flex-col">
+      <p className="mb-2 px-2 font-medium text-muted-foreground text-xs">Sommaire</p>
+      <ul className="-mr-2 min-h-0 overflow-y-auto pr-2">
+        {items.map((item) => (
+          <li key={item.id}>
+            <a
+              href={`#${item.id}`}
+              aria-current={active === item.id ? "location" : undefined}
+              className={cn(
+                "flex gap-2 rounded-lg px-2 py-1.5 text-[0.8125rem] leading-snug transition-colors duration-150 active:bg-muted active:duration-0",
+                active === item.id
+                  ? "bg-muted font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span className="w-4 shrink-0 text-right tabular-nums opacity-60">{item.number ?? ""}</span>
+              <span className="min-w-0">{item.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function IconTile({ icon: Icon, tone = "primary" }) {
+  return (
+    <span
+      className={cn(
+        "mx-auto mb-2 flex size-12 items-center justify-center rounded-2xl",
+        tone === "danger" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary",
+      )}
+    >
+      <Icon className="size-5" aria-hidden="true" />
+    </span>
+  );
+}
+
+function CenteredState({ icon, tone, title, children, action }) {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-muted/30 px-4 pt-16">
+      <div className="flex max-w-sm flex-col items-center gap-2 text-center">
+        <IconTile icon={icon} tone={tone} />
+        <h1 className="font-semibold text-xl tracking-[-0.01em]">{title}</h1>
+        <p className="text-muted-foreground text-sm leading-relaxed">{children}</p>
+        {action && <div className="mt-3">{action}</div>}
+      </div>
     </div>
   );
 }
@@ -212,32 +371,34 @@ function LoginDialog({ open, contractData, onSuccess }) {
 
   return (
     <Dialog open={open}>
-      <DialogContent className="sm:max-w-sm" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent
+        className="rounded-2xl sm:max-w-sm"
+        showCloseButton={false}
+        onPointerDownOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader>
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#1B3A6B]/10">
-            <Lock className="h-5 w-5 text-[#1B3A6B]" />
-          </div>
-          <DialogTitle className="text-center">Accès restreint</DialogTitle>
+          <IconTile icon={Lock} />
+          <DialogTitle className="text-center">Contrat confidentiel</DialogTitle>
           <DialogDescription className="text-center">
-            Ce contrat est confidentiel. Connectez-vous avec le compte entreprise ou candidat concerné.
+            Connectez-vous avec le compte de l&apos;entreprise ou du salarié concerné.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleLogin} className="space-y-3 pt-1">
-          <div className="space-y-1.5">
+        <form onSubmit={handleLogin} className="flex flex-col gap-3 pt-1">
+          <div className="flex flex-col gap-1.5">
             <label className="font-medium text-sm" htmlFor="login-email">
               Adresse email
             </label>
             <Input
               id="login-email"
               type="email"
-              placeholder="you@example.com"
+              placeholder="vous@exemple.fr"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <label className="font-medium text-sm" htmlFor="login-password">
               Mot de passe
             </label>
@@ -245,7 +406,6 @@ function LoginDialog({ open, contractData, onSuccess }) {
               <Input
                 id="login-password"
                 type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -255,15 +415,21 @@ function LoginDialog({ open, contractData, onSuccess }) {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="-translate-y-1/2 absolute top-1/2 right-3 text-muted-foreground hover:text-foreground"
+                aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                className="-translate-y-1/2 absolute top-1/2 right-1.5 flex size-7 items-center justify-center rounded-full text-muted-foreground hover:text-foreground active:bg-muted"
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
           </div>
-          {error && <p className="text-destructive text-xs">{error}</p>}
-          <Button type="submit" className="w-full bg-[#1B3A6B] hover:bg-[#1B3A6B]/90" disabled={submitting}>
-            {submitting ? "Connexion…" : "Se connecter"}
+          {error && (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="mt-1 w-full rounded-full" disabled={submitting}>
+            {submitting && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+            Se connecter
           </Button>
         </form>
       </DialogContent>
@@ -384,7 +550,7 @@ function SignContractDialog({
       }
 
       logActivity(currentUser.id, "contract_sign", { contractId: contract.id, role: "pro" });
-      toast.success("Contrat signé et tamponné !");
+      toast.success("Contrat signé et tamponné");
       onSigned(signedAt);
       onOpenChange(false);
       reset();
@@ -404,56 +570,68 @@ function SignContractDialog({
         if (!v) reset();
       }}
     >
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="rounded-2xl sm:max-w-sm">
         {step === "confirm" && (
           <>
             <DialogHeader>
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#1B3A6B]/10">
-                <ShieldCheck className="h-5 w-5 text-[#1B3A6B]" />
-              </div>
-              <DialogTitle className="text-center">Signer ce contrat</DialogTitle>
+              <IconTile icon={PenLine} />
+              <DialogTitle className="text-center">Signer le contrat</DialogTitle>
               <DialogDescription className="text-center">
-                Un code de vérification à 6 chiffres va être envoyé à <strong>{currentUser?.email}</strong> pour
-                confirmer la signature électronique et le tampon de {dc?.name ?? "votre entreprise"}.
+                Nous envoyons un code à 6 chiffres à <strong className="text-foreground">{currentUser?.email}</strong>{" "}
+                pour confirmer la signature et le tampon de {dc?.name ?? "votre entreprise"}.
               </DialogDescription>
             </DialogHeader>
-            {error && <p className="text-destructive text-xs">{error}</p>}
-            <Button onClick={handleSendOtp} className="w-full bg-[#1B3A6B] hover:bg-[#1B3A6B]/90" disabled={submitting}>
-              {submitting ? "Envoi…" : "Recevoir le code"}
+            {error && (
+              <p role="alert" className="text-center text-destructive text-sm">
+                {error}
+              </p>
+            )}
+            <Button onClick={handleSendOtp} className="w-full rounded-full" disabled={submitting}>
+              {submitting && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+              Recevoir le code
             </Button>
           </>
         )}
         {step === "otp" && (
           <>
             <DialogHeader>
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#1B3A6B]/10">
-                <ShieldCheck className="h-5 w-5 text-[#1B3A6B]" />
-              </div>
+              <IconTile icon={ShieldCheck} />
               <DialogTitle className="text-center">Code de signature</DialogTitle>
               <DialogDescription className="text-center">
-                Entrez le code à 6 chiffres envoyé à {currentUser?.email}.
+                Saisissez le code reçu à l&apos;adresse {currentUser?.email}.
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleVerifyOtp} className="space-y-3 pt-1">
+            <form onSubmit={handleVerifyOtp} className="flex flex-col gap-3 pt-1">
               <Input
                 type="text"
                 inputMode="numeric"
-                placeholder="123456"
+                autoComplete="one-time-code"
+                aria-label="Code à 6 chiffres"
+                placeholder="000000"
                 maxLength={6}
                 value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                className="text-center font-mono text-xl tracking-[0.5em]"
+                className="h-12 text-center font-mono text-xl tracking-[0.5em]"
                 autoFocus
                 required
               />
-              {error && <p className="text-destructive text-xs">{error}</p>}
-              <Button
-                type="submit"
-                className="w-full bg-[#1B3A6B] hover:bg-[#1B3A6B]/90"
-                disabled={submitting || otp.length !== 6}
-              >
-                {submitting ? "Vérification…" : "Confirmer la signature"}
+              {error && (
+                <p role="alert" className="text-center text-destructive text-sm">
+                  {error}
+                </p>
+              )}
+              <Button type="submit" className="w-full rounded-full" disabled={submitting || otp.length !== 6}>
+                {submitting && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+                Confirmer la signature
               </Button>
+              <button
+                type="button"
+                onClick={handleSendOtp}
+                disabled={submitting}
+                className="text-muted-foreground text-sm hover:text-foreground disabled:opacity-50"
+              >
+                Renvoyer le code
+              </button>
             </form>
           </>
         )}
@@ -471,8 +649,6 @@ export default function ContractPage() {
   const [authState, setAuthState] = useState("loading");
   const [currentUser, setCurrentUser] = useState(null);
   const [signDialogOpen, setSignDialogOpen] = useState(false);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional — only re-run when uuid changes
   useEffect(() => {
     if (!uuid) return;
     (async () => {
@@ -502,34 +678,49 @@ export default function ContractPage() {
 
   if (authState === "loading") {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#1B3A6B] border-t-transparent" />
+      <div className="flex min-h-dvh items-center justify-center bg-muted/30" aria-busy="true">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" aria-label="Chargement du contrat" />
       </div>
     );
   }
 
   if (notFound) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4 text-center">
-        <FileText className="h-12 w-12 text-muted-foreground/30" />
-        <h1 className="font-semibold text-xl">Contrat introuvable</h1>
-        <p className="text-muted-foreground text-sm">Ce contrat n&apos;existe pas ou a été supprimé.</p>
-      </div>
+      <CenteredState
+        icon={FileText}
+        title="Contrat introuvable"
+        action={
+          <Button asChild variant="outline" className="rounded-full">
+            <Link href="/">Retour à l&apos;accueil</Link>
+          </Button>
+        }
+      >
+        Ce contrat n&apos;existe pas ou a été supprimé.
+      </CenteredState>
     );
   }
 
   if (authState === "unauthorized") {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
-          <Lock className="h-6 w-6 text-destructive" />
-        </div>
-        <h1 className="font-semibold text-xl">Accès refusé</h1>
-        <p className="max-w-xs text-muted-foreground text-sm">
-          Vous n&apos;êtes pas autorisé à consulter ce contrat. Seuls l&apos;entreprise et le candidat concernés peuvent
-          y accéder.
-        </p>
-      </div>
+      <CenteredState
+        icon={Lock}
+        tone="danger"
+        title="Accès refusé"
+        action={
+          <Button
+            variant="outline"
+            className="rounded-full"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              setAuthState("unauthenticated");
+            }}
+          >
+            Changer de compte
+          </Button>
+        }
+      >
+        Seuls l&apos;entreprise et le salarié concernés peuvent consulter ce contrat.
+      </CenteredState>
     );
   }
 
@@ -557,6 +748,7 @@ export default function ContractPage() {
     [dd?.street, [dd?.postcode, dd?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || dd?.address || "—";
   const candidateName = `${dd?.firstname || ""} ${dd?.lastname || ""}`.trim() || "—";
   const candidateBirthday = dd?.birthday || dd?.birth_date;
+  const companyName = dc?.name || "—";
 
   // Rémunération
   const monthlyHours = contract.total_hours ? parseFloat(contract.total_hours) : 151.67;
@@ -585,15 +777,13 @@ export default function ContractPage() {
   const collective = contract.collective_agreement || "CCN Sécurité privée — IDCC 1351";
   const ref = (contract.apply_id || contract.id || "").substring(0, 8).toUpperCase() || "—";
 
-  // Signature status
-  const sigStatus =
-    contract.isSigned && contract.isProSigned
-      ? "Signé par les deux parties"
-      : contract.isSigned
-        ? "Signé par le candidat"
-        : contract.isProSigned
-          ? "Signé par l'entreprise"
-          : "En attente de signature";
+  // État des signatures
+  const fullySigned = contract.isSigned && contract.isProSigned;
+  const sigStatus = fullySigned
+    ? { label: "Signé", tone: "success" }
+    : contract.isSigned || contract.isProSigned
+      ? { label: "Signature en cours", tone: "warning" }
+      : { label: "En attente de signature", tone: "muted" };
 
   // Images de signature (fiches à jour, sinon instantané) : affichées seulement une
   // fois que la partie a signé, sur la page comme dans le PDF.
@@ -601,22 +791,26 @@ export default function ContractPage() {
   const companyStampUrl = contract.isProSigned ? contract.companies?.stamp_url || dc?.stamp_url : null;
   const candidateSigUrl = contract.isSigned ? contract.profiles?.signature_url || dd?.signature_url : null;
 
+  // Rôle de la personne connectée
+  const isCompany = currentUser?.id === contract.company_id;
+  const isCandidate = currentUser?.id === contract.candidate_id;
+  const canSign = isCompany && contract.isSigned && !contract.isProSigned;
+
   // Horaires
   const enabledDays = Object.entries(ws).filter(([, v]) => v?.enabled);
 
   // Majorations
-  const hasBonuses = contract.is_night || contract.is_sunday || contract.is_holiday;
+  const bonuses = [
+    contract.is_night && contract.night_bonus != null && ["Nuit", `+${fmtH(contract.night_bonus)} €/h`],
+    contract.is_sunday && contract.sunday_bonus != null && ["Dimanche", `+${fmtH(contract.sunday_bonus)} €/h`],
+    contract.is_holiday && contract.holiday_bonus != null && ["Jours fériés", `+${fmtH(contract.holiday_bonus)} €/h`],
+  ].filter(Boolean);
 
-  // Article counter
-  let n = 0;
-  const nn = () => ++n;
-
-  // Contract subtitle
-  const contractSubtitle = isVacations
-    ? "CDD Vacations – Contrat à durée déterminée"
+  const contractLabel = isVacations
+    ? "CDD Vacations"
     : isCDD
-      ? "CDD – Contrat à durée déterminée"
-      : "CDI – Contrat à durée indéterminée";
+      ? "Contrat à durée déterminée"
+      : "Contrat à durée indéterminée";
 
   // Téléchargement PDF — même template HTML que l'app (contract-pdf-templates.js),
   // rendu dans un nouvel onglet puis imprimé (l'utilisateur choisit "Enregistrer en PDF").
@@ -646,6 +840,408 @@ export default function ContractPage() {
     };
   }
 
+  // ── Articles (numérotés dans l'ordre d'affichage) ────────────────────────────
+
+  const articleList = [
+    {
+      title: "Parties au contrat",
+      content: (
+        <div className="flex flex-col gap-6">
+          <Party
+            label="Employeur"
+            name={companyName}
+            rows={[
+              ["Forme juridique", dc?.legal_form],
+              ["SIRET", dc?.siret ? formatSiret(dc.siret) : null],
+              ["Code NAF / APE", dc?.naf_code],
+              ["Siège social", compAddr],
+              ["Représentant légal", legalRepName],
+              ["Qualité", legalRepRole],
+            ]}
+          />
+          <Party
+            label="Salarié"
+            name={candidateName}
+            rows={[
+              ["Date de naissance", candidateBirthday ? fr(candidateBirthday) : null],
+              ["Lieu de naissance", dd?.birth_place],
+              ["Nationalité", dd?.nationality],
+              ["N° de sécurité sociale", dd?.social_security_number],
+              ["Adresse", candAddr],
+            ]}
+          />
+        </div>
+      ),
+    },
+    {
+      title: "Engagement et nature du contrat",
+      content: (
+        <>
+          <Fields
+            rows={[
+              [
+                "Type de contrat",
+                isVacations ? "CDD Vacations" : isCDD ? "Durée déterminée (CDD)" : "Durée indéterminée (CDI)",
+              ],
+              ["Intitulé du poste", contract.job_title],
+              ["Classification", contract.category],
+              ["Convention collective", collective],
+              ["Code IDCC", "1351"],
+              ["Prise d'effet", fr(contract.start_date)],
+              isCDD && ["Fin du contrat", contract.end_date ? fr(contract.end_date) : null],
+            ]}
+          />
+          {contract.cnaps_required && (
+            <p className="flex items-center gap-2 text-sm">
+              <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              Carte professionnelle CNAPS requise pour ce poste
+            </p>
+          )}
+          {contract.job_description && (
+            <Callout label="Description de la mission">
+              <span className="whitespace-pre-line">{contract.job_description}</span>
+            </Callout>
+          )}
+          {isCDD && contract.contract_reason && (
+            <Callout label="Motif de recours au CDD (art. L. 1242-2 C. trav.)">
+              {contract.contract_reason}
+              {contract.cdd_reason_code && (
+                <span className="text-muted-foreground"> · code {contract.cdd_reason_code}</span>
+              )}
+            </Callout>
+          )}
+          {isCDD && (
+            <LegalText>
+              {isVacations
+                ? "Le présent contrat est conclu sous la forme CDD Vacations pour l'accomplissement de missions ponctuelles. À l'issue, le salarié percevra une indemnité de fin de contrat égale à 10 % de la rémunération totale brute (art. L. 1243-8 C. trav.)."
+                : "À l'issue du présent contrat, le salarié percevra une indemnité de fin de contrat égale à 10 % de la rémunération totale brute (art. L. 1243-8 C. trav.), sauf renouvellement ou embauche en CDI."}
+            </LegalText>
+          )}
+        </>
+      ),
+    },
+    contract.trial_period && {
+      title: "Période d'essai",
+      content: (
+        <LegalText>
+          Le présent contrat est soumis à une{" "}
+          <strong className="font-semibold text-foreground">période d&apos;essai de {contract.trial_period}</strong>,
+          renouvelable une fois par accord exprès des parties, dans la limite autorisée par la convention collective et
+          l&apos;art. L.&nbsp;1221-19 du Code du travail.
+        </LegalText>
+      ),
+    },
+    {
+      title: "Lieu de travail",
+      content: (
+        <>
+          <Callout label={contract.work_location_name || undefined}>
+            {wLocType === "multiple" && contract.work_location ? (
+              <ul className="list-inside list-disc space-y-0.5">
+                {(() => {
+                  try {
+                    const locs = JSON.parse(contract.work_location);
+                    return (Array.isArray(locs) ? locs : []).map((l) => <li key={l}>{l}</li>);
+                  } catch {
+                    return <li>{contract.work_location}</li>;
+                  }
+                })()}
+              </ul>
+            ) : (
+              contract.work_location || "—"
+            )}
+          </Callout>
+          <LegalText>
+            {wLocType === "multiple"
+              ? "Le salarié est amené à intervenir sur les différents sites listés ci-dessus. Ce déplacement ne constitue pas une modification du contrat de travail."
+              : wLocType === "zone"
+                ? "Le salarié est susceptible d'exercer ses fonctions dans l'ensemble de la zone géographique définie ci-dessus."
+                : "Le lieu de travail habituel est défini ci-dessus. Toute modification substantielle nécessiterait l'accord du salarié."}
+          </LegalText>
+        </>
+      ),
+    },
+    {
+      title: "Durée du travail et horaires",
+      content: (
+        <>
+          {isVacations ? (
+            <>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Figure label="Vacations" value={String(vacs.length)} />
+                <Figure label="Volume total" value={vacTotals.label} />
+                <Figure label="Première vacation" value={vacs.length > 0 ? fr(vacs[0].date) : "—"} />
+              </div>
+              <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-muted/50">
+                {vacs.map((v, i) => (
+                  <li
+                    // biome-ignore lint/suspicious/noArrayIndexKey: no stable id
+                    key={i}
+                    className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-sm"
+                  >
+                    <span className="first-letter:uppercase">{frDay(v.date)}</span>
+                    <span className="text-right tabular-nums">
+                      {v.start_time} – {v.end_time}
+                      <span className="ml-2 inline-block w-12 text-muted-foreground">
+                        {calcAmplitude(v.start_time, v.end_time)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+                <li className="flex items-baseline justify-between gap-4 px-4 py-2.5 font-semibold text-sm">
+                  <span>Total</span>
+                  <span className="tabular-nums">{vacTotals.label}</span>
+                </li>
+              </ul>
+              <LegalText>
+                L&apos;employeur se réserve le droit de modifier les horaires de chaque vacation avec un délai de
+                prévenance raisonnable, dans le respect des dispositions légales.
+              </LegalText>
+            </>
+          ) : schedKnown && enabledDays.length > 0 ? (
+            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-muted/50">
+              {enabledDays.map(([day, h]) => (
+                <li key={day} className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-sm">
+                  <span>{day}</span>
+                  <span className="text-right tabular-nums">
+                    {h.start || "—"} – {h.end || "—"}
+                    <span className="ml-2 inline-block w-12 text-muted-foreground">
+                      {calcAmplitude(h.start || "", h.end || "")}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <LegalText>
+              La durée mensuelle de travail est fixée à{" "}
+              <strong className="font-semibold text-foreground">{fmtH(monthlyHours)} heures par mois</strong>. Les
+              horaires précis seront communiqués par l&apos;employeur. Toute heure effectuée au-delà de la durée légale
+              de 35 h par semaine constitue une heure supplémentaire ouvrant droit à majoration (art. L. 3121-28 C.
+              trav.).
+            </LegalText>
+          )}
+          {bonuses.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="font-medium text-muted-foreground text-xs">Majorations de salaire</p>
+              <Fields rows={bonuses} />
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: "Rémunération",
+      content: (
+        <>
+          {monthlySalary != null ? (
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Figure label="Salaire brut mensuel" value={`${fmt2(monthlySalary)} €`} highlight />
+              <Figure label="Taux horaire brut" value={`${fmt2(hourlyRate)} €/h`} />
+              <Figure label="Heures par mois" value={`${fmtH(monthlyHours)} h`} />
+            </div>
+          ) : (
+            <Fields
+              rows={[
+                ["Taux horaire brut", contract.hourly_rate ? `${contract.hourly_rate} €/h` : null],
+                ["Volume horaire mensuel", `${fmtH(monthlyHours)} h par mois`],
+              ]}
+            />
+          )}
+          {contract.overtime_rate && <Fields rows={[["Heures supplémentaires", `${contract.overtime_rate} €/h`]]} />}
+          <LegalText>
+            La rémunération versée est au moins égale au SMIC en vigueur (art. L. 3231-2 C. trav.) ou au salaire minimum
+            conventionnel si plus favorable. Le bulletin de paie est remis mensuellement (art. L. 3243-2 C. trav.).
+          </LegalText>
+        </>
+      ),
+    },
+    (contract.meal_bonus || contract.transport_bonus) && {
+      title: "Avantages et primes",
+      content: (
+        <Fields
+          rows={[
+            ["Prime de repas", contract.meal_bonus ? `${contract.meal_bonus} €` : null],
+            ["Prime de transport", contract.transport_bonus ? `${contract.transport_bonus} €` : null],
+          ]}
+        />
+      ),
+    },
+    {
+      title: "Congés payés",
+      content: (
+        <LegalText>
+          Le salarié bénéficie de 2,5 jours ouvrables de congés payés par mois de travail effectif, soit 30 jours
+          ouvrables par année complète (art. L. 3141-3 C. trav.).{" "}
+          {isCDD
+            ? "À l'issue du contrat, une indemnité compensatrice de congés payés égale à 10 % de la rémunération totale brute sera versée (art. L. 3141-26 C. trav.)."
+            : "Les dates de congés sont fixées par l'employeur après consultation du salarié, en respectant un délai de prévenance d'un mois."}
+        </LegalText>
+      ),
+    },
+    {
+      title: "Mutuelle et prévoyance collective",
+      content: (
+        <LegalText>
+          Le salarié bénéficie du régime collectif et obligatoire de frais de santé en vigueur dans l&apos;entreprise,
+          conformément à la loi n° 2013-504 du 14 juin 2013. La cotisation patronale représente au minimum 50 % du
+          montant de la cotisation totale. Un régime de prévoyance collective (incapacité, invalidité, décès) est
+          également applicable selon les dispositions conventionnelles en vigueur.
+        </LegalText>
+      ),
+    },
+    {
+      title: "Maladie, accident du travail et maintien de salaire",
+      content: (
+        <LegalText>
+          En cas d&apos;absence pour maladie ou accident dûment justifié par un certificat médical transmis dans les 48
+          heures, le salarié bénéficiera du maintien de tout ou partie de sa rémunération dans les conditions prévues
+          par la convention collective et les art. L. 1226-1 et suivants du Code du travail.
+        </LegalText>
+      ),
+    },
+    {
+      title: "Formation professionnelle et CPF",
+      content: (
+        <LegalText>
+          Le salarié bénéficie du droit à la formation professionnelle continue conformément aux art. L. 6311-1 et
+          suivants du Code du travail. Il dispose d&apos;un Compte Personnel de Formation (CPF) alimenté à raison de 500
+          € par an (plafonné à 5 000 €) ou 800 € pour les salariés peu qualifiés (plafonné à 8 000 €).
+        </LegalText>
+      ),
+    },
+    {
+      title: "Obligations du salarié – Loyauté, discrétion et confidentialité",
+      content: (
+        <LegalText>
+          Le salarié s&apos;engage à observer une obligation de loyauté envers l&apos;employeur, à exécuter de bonne foi
+          les tâches confiées et à respecter les règles internes de l&apos;entreprise. Il est tenu à une obligation de
+          discrétion concernant toutes les informations confidentielles auxquelles il aurait accès dans le cadre de ses
+          fonctions, pendant et après l&apos;exécution du contrat.
+        </LegalText>
+      ),
+    },
+    !isCDD && {
+      title: "Rupture du contrat de travail",
+      content: (
+        <>
+          <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-muted/50">
+            {[
+              ["Démission", "Préavis selon la convention collective", "Art. L. 1237-1"],
+              ["Licenciement", "Préavis selon l'ancienneté et la convention", "Art. L. 1234-1"],
+              ["Rupture conventionnelle", "15 jours de rétractation", "Art. L. 1237-11"],
+            ].map(([mode, preavis, article]) => (
+              <li key={mode} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                <span className="min-w-0">
+                  <span className="block font-medium text-sm">{mode}</span>
+                  <span className="block text-muted-foreground text-xs">{preavis}</span>
+                </span>
+                <span className="shrink-0 text-muted-foreground text-xs">{article}</span>
+              </li>
+            ))}
+          </ul>
+          <LegalText>
+            En cas de licenciement sans faute grave, le salarié ayant au moins 8 mois d&apos;ancienneté bénéficiera
+            d&apos;une indemnité légale conformément à l&apos;art. L. 1234-9 C. trav.
+          </LegalText>
+        </>
+      ),
+    },
+    isCDD && {
+      title: "Rupture anticipée du contrat",
+      content: (
+        <>
+          <Callout>
+            Le présent CDD ne peut être rompu avant son terme qu&apos;en cas d&apos;accord amiable écrit, faute grave,
+            force majeure, inaptitude constatée par le médecin du travail, ou embauche en CDI (art. L. 1243-1 C. trav.).
+          </Callout>
+          <LegalText>
+            Toute rupture anticipée en dehors de ces cas ouvre droit à des dommages-intérêts correspondant au minimum
+            aux salaires restant dus jusqu&apos;au terme.
+          </LegalText>
+        </>
+      ),
+    },
+    contract.equipment_provided && {
+      title: "Équipements fournis",
+      content: (
+        <>
+          <LegalText>
+            L&apos;employeur met à la disposition du salarié les équipements de protection individuelle (EPI) et les
+            équipements professionnels nécessaires à l&apos;exercice de ses fonctions (art. L. 4121-1 C. trav.). Ces
+            équipements demeurent la propriété de l&apos;employeur et devront être restitués en fin de contrat.
+          </LegalText>
+          {contract.equipment_details && <Callout label="Équipements fournis">{contract.equipment_details}</Callout>}
+        </>
+      ),
+    },
+    contract.custom_clauses && {
+      title: "Clauses particulières",
+      content: <LegalText>{contract.custom_clauses}</LegalText>,
+    },
+    {
+      title: "Convention collective applicable",
+      content: (
+        <LegalText>
+          Le présent contrat est régi par la{" "}
+          <strong className="font-semibold text-foreground">
+            Convention collective nationale des entreprises de sécurité privée
+          </strong>{" "}
+          (IDCC 1351, Brochure JO n° 3196), applicable à l&apos;ensemble du personnel. En cas de dispositions plus
+          favorables au salarié, celles-ci priment sur les dispositions légales. Le texte intégral est consultable sur{" "}
+          <em>legifrance.gouv.fr</em>.
+        </LegalText>
+      ),
+    },
+    {
+      title: "Règlement intérieur et règles applicables",
+      content: (
+        <LegalText>
+          Le salarié déclare avoir pris connaissance du règlement intérieur de l&apos;entreprise et s&apos;engage à le
+          respecter ainsi que les consignes de sécurité et les directives de l&apos;employeur.
+        </LegalText>
+      ),
+    },
+    {
+      title: "Protection des données personnelles (RGPD)",
+      content: (
+        <LegalText>
+          Les données personnelles du salarié sont collectées et traitées conformément au Règlement (UE) 2016/679 (RGPD)
+          et à la loi n° 78-17 du 6 janvier 1978 modifiée. La durée de conservation est de 5 ans après la fin du
+          contrat. Le salarié dispose d&apos;un droit d&apos;accès, de rectification et d&apos;effacement en contactant
+          l&apos;employeur, et peut introduire une réclamation auprès de la CNIL.
+        </LegalText>
+      ),
+    },
+  ]
+    .filter(Boolean)
+    .map((a, i) => ({ ...a, number: i + 1, id: `article-${i + 1}` }));
+
+  const tocItems = [
+    ...articleList.map(({ id, number, title }) => ({ id, number, title })),
+    { id: "signatures", title: "Signatures" },
+  ];
+
+  // Message selon la personne connectée et l'avancement
+  const nextStep = fullySigned
+    ? "Le contrat est signé par les deux parties."
+    : isCompany && !contract.isSigned
+      ? "Le salarié signe en premier, depuis l'app WeSafe. Vous pourrez signer ensuite."
+      : isCompany && canSign
+        ? "Le salarié a signé. Il ne manque que votre signature."
+        : isCandidate && !contract.isSigned
+          ? "Signez ce contrat depuis l'app WeSafe, dans vos candidatures."
+          : isCandidate
+            ? "Vous avez signé. L'entreprise doit maintenant signer."
+            : null;
+
+  const signButton = canSign && (
+    <Button onClick={() => setSignDialogOpen(true)} className="w-full rounded-full">
+      <PenLine className="mr-1.5 size-4" aria-hidden="true" />
+      Signer le contrat
+    </Button>
+  );
+
   return (
     <>
       <LoginDialog
@@ -668,551 +1264,120 @@ export default function ContractPage() {
         onSigned={(signedAt) => setContract((c) => ({ ...c, isProSigned: true, signed_at_company: signedAt }))}
       />
       <div
-        className={`min-h-dvh bg-muted/30 px-4 pt-20 pb-10 transition-[filter] duration-300 ${authState === "unauthenticated" ? "pointer-events-none select-none blur-sm" : ""}`}
+        className={cn(
+          "min-h-dvh bg-muted/30 px-4 pt-24 pb-16 transition-[filter] duration-300 sm:px-6",
+          authState === "unauthenticated" && "pointer-events-none select-none blur-sm",
+        )}
       >
-        <div className="mx-auto max-w-2xl space-y-5">
-          {/* ── Header ───────────────────────────────────────────────────── */}
-          <div className="overflow-hidden rounded-2xl border shadow-sm">
-            <div className="bg-[#1B3A6B] p-6 text-white">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1.5">
-                  <p className="font-semibold text-white/60 text-[10px] uppercase tracking-widest">
-                    {contractSubtitle}
-                  </p>
-                  <h1 className="font-bold text-2xl tracking-tight">Contrat de travail</h1>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <span className="inline-block rounded-full border border-white/25 bg-white/15 px-3 py-0.5 font-medium text-xs">
-                      Réf. {ref}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 font-medium text-xs ${contract.isSigned && contract.isProSigned ? "bg-green-500/20 text-green-200" : "bg-white/10 text-white/70"}`}
-                    >
-                      {contract.isSigned && contract.isProSigned && <CheckCircle2 className="h-3 w-3" />}
-                      {sigStatus}
-                    </span>
+        <div className="mx-auto flex max-w-5xl flex-col gap-6">
+          {/* ── En-tête ─────────────────────────────────────────────────── */}
+          <header className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-muted-foreground text-sm">{contractLabel}</span>
+              <Pill className={toneClass(sigStatus.tone)}>{sigStatus.label}</Pill>
+            </div>
+            <h1 className="text-balance font-semibold text-[1.75rem] leading-tight tracking-[-0.02em] sm:text-[2rem]">
+              {contract.job_title || "Contrat de travail"}
+            </h1>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              {companyName} et {candidateName}
+              {contract.start_date && ` · à partir du ${fr(contract.start_date)}`}
+              {isCDD && contract.end_date && ` jusqu'au ${fr(contract.end_date)}`}
+              {` · Réf. ${ref}`}
+            </p>
+          </header>
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+            {/* ── Panneau : signatures, actions, sommaire ─────────────────── */}
+            <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:order-2 lg:max-h-[calc(100dvh-7rem)]">
+              <section
+                aria-label="Avancement des signatures"
+                className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs"
+              >
+                <SignatureSteps
+                  steps={[
+                    {
+                      label: "Salarié",
+                      name: candidateName,
+                      signed: !!contract.isSigned,
+                      at: contract.signed_at_candidate,
+                    },
+                    {
+                      label: "Employeur",
+                      name: companyName,
+                      signed: !!contract.isProSigned,
+                      at: contract.signed_at_company,
+                    },
+                  ]}
+                />
+                {nextStep && <p className="text-muted-foreground text-sm leading-relaxed">{nextStep}</p>}
+                {(signButton || isCompany || isCandidate) && (
+                  <div className="flex flex-col gap-2">
+                    {signButton}
+                    {(isCompany || isCandidate) && (
+                      <Button variant="outline" className="w-full rounded-full" onClick={handleDownloadPdf}>
+                        <Download className="mr-1.5 size-4" aria-hidden="true" />
+                        Télécharger le PDF
+                      </Button>
+                    )}
                   </div>
-                </div>
-                <FileText className="h-10 w-10 shrink-0 text-white/25" />
+                )}
+              </section>
+
+              <div className="hidden min-h-0 lg:flex lg:flex-col">
+                <Toc items={tocItems} />
               </div>
-            </div>
-            {/* Quick facts */}
-            <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
-              {[
-                contract.start_date && { label: "Début", value: fr(contract.start_date) },
-                isCDD && contract.end_date && { label: "Fin", value: fr(contract.end_date) },
-                contract.total_hours && { label: "Heures / mois", value: `${fmtH(monthlyHours)} h` },
-                contract.job_title && { label: "Poste", value: contract.job_title },
-              ]
-                .filter(Boolean)
-                .map(({ label, value }) => (
-                  <div key={label} className="bg-card px-4 py-3">
-                    <p className="text-muted-foreground text-[10px]">{label}</p>
-                    <p className="mt-0.5 truncate font-semibold text-sm">{value}</p>
-                  </div>
-                ))}
-            </div>
+            </aside>
+
+            {/* ── Document ────────────────────────────────────────────────── */}
+            <article
+              aria-label="Contrat de travail"
+              className="min-w-0 rounded-2xl border border-border/60 bg-card shadow-xs lg:order-1"
+            >
+              {articleList.map((a) => (
+                <Article key={a.id} id={a.id} number={a.number} title={a.title}>
+                  {a.content}
+                </Article>
+              ))}
+
+              <Article id="signatures" title="Signatures">
+                <p className="text-muted-foreground text-sm leading-relaxed">
+                  Fait en deux exemplaires originaux, à {dc?.city || "—"}, le{" "}
+                  {fr(contract.signed_at_candidate || contract.signed_at_company || contract.created_at)}. Chaque partie
+                  reconnaît avoir reçu un exemplaire et avoir pris connaissance de l&apos;intégralité du contrat.
+                </p>
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <SigBlock
+                    label="Employeur"
+                    name={companyName}
+                    sub={legalRepName !== "—" ? `${legalRepName}, ${legalRepRole.toLowerCase()}` : null}
+                    signed={!!contract.isProSigned}
+                    signedAt={contract.signed_at_company}
+                    sigUrl={companySigUrl}
+                    stampUrl={companyStampUrl}
+                  />
+                  <SigBlock
+                    label="Salarié"
+                    name={candidateName}
+                    signed={!!contract.isSigned}
+                    signedAt={contract.signed_at_candidate}
+                    sigUrl={candidateSigUrl}
+                    mention="« Lu et approuvé »"
+                  />
+                </div>
+                {signButton && <div className="sm:max-w-xs">{signButton}</div>}
+                {isCDD && (
+                  <Callout tone="warning">
+                    <strong className="font-semibold">Art. L. 1242-13 C. trav.</strong> Le contrat doit être transmis au
+                    salarié dans les 2 jours ouvrables suivant l&apos;embauche. L&apos;absence de signature dans ce
+                    délai peut entraîner la requalification en CDI.
+                  </Callout>
+                )}
+              </Article>
+            </article>
           </div>
 
-          {(currentUser?.id === contract.company_id || currentUser?.id === contract.candidate_id) && (
-            <Button variant="outline" className="w-full gap-2" onClick={handleDownloadPdf}>
-              <Download className="h-4 w-4" />
-              Télécharger le contrat (PDF)
-            </Button>
-          )}
-
-          {/* ── Art – Parties ────────────────────────────────────────────── */}
-          <Section number={nn()} title="Parties au contrat">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <PartyCard
-                name={dc?.name || "—"}
-                accent
-                rows={
-                  <>
-                    <DataRow label="Forme juridique" value={dc?.legal_form} />
-                    <DataRow label="SIRET" value={dc?.siret ? formatSiret(dc.siret) : null} />
-                    <DataRow label="Code NAF / APE" value={dc?.naf_code} />
-                    <DataRow label="Siège social" value={compAddr} />
-                    <DataRow label="Représentant légal" value={legalRepName} />
-                    <DataRow label="Qualité" value={legalRepRole} />
-                  </>
-                }
-              />
-              <PartyCard
-                name={candidateName}
-                rows={
-                  <>
-                    <DataRow label="Date de naissance" value={candidateBirthday ? fr(candidateBirthday) : null} />
-                    <DataRow label="Lieu de naissance" value={dd?.birth_place} />
-                    <DataRow label="Nationalité" value={dd?.nationality} />
-                    <DataRow label="N° Sécurité sociale" value={dd?.social_security_number} />
-                    <DataRow label="Adresse" value={candAddr} />
-                  </>
-                }
-              />
-            </div>
-          </Section>
-
-          {/* ── Art – Engagement ─────────────────────────────────────────── */}
-          <Section number={nn()} title="Engagement et nature du contrat">
-            <DataRow
-              label="Type de contrat"
-              value={
-                isVacations
-                  ? "CDD Vacations"
-                  : isCDD
-                    ? "Contrat à Durée Déterminée (CDD)"
-                    : "Contrat à Durée Indéterminée (CDI)"
-              }
-            />
-            <DataRow label="Intitulé du poste" value={contract.job_title} />
-            <DataRow label="Classification" value={contract.category} />
-            <DataRow label="Convention collective" value={collective} />
-            <DataRow label="Code IDCC" value="1351" />
-            <DataRow label="Date de prise d'effet" value={fr(contract.start_date)} />
-            {contract.cnaps_required && (
-              <div className="flex items-center gap-2 rounded-lg border border-[#1B3A6B]/20 bg-[#1B3A6B]/5 px-3 py-2">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#1B3A6B]" />
-                <span className="font-medium text-[#1B3A6B] text-xs">
-                  Carte professionnelle CNAPS requise pour ce poste
-                </span>
-              </div>
-            )}
-            {contract.job_description && (
-              <InfoBox>
-                <p className="mb-1 font-medium text-muted-foreground text-xs">Description de la mission</p>
-                {contract.job_description}
-              </InfoBox>
-            )}
-            {isCDD && contract.contract_reason && (
-              <InfoBox variant="danger">
-                <p className="mb-1 font-medium text-xs">Motif de recours au CDD (art. L. 1242-2 C. trav.)</p>
-                <p>{contract.contract_reason}</p>
-                {contract.cdd_reason_code && (
-                  <p className="mt-1 text-xs opacity-70">Code : {contract.cdd_reason_code}</p>
-                )}
-              </InfoBox>
-            )}
-            {isCDD && (
-              <LegalText>
-                {isVacations
-                  ? "Le présent contrat est conclu sous la forme CDD Vacations pour l'accomplissement de missions ponctuelles. À l'issue, le salarié percevra une indemnité de fin de contrat égale à 10 % de la rémunération totale brute (art. L. 1243-8 C. trav.)."
-                  : "À l'issue du présent contrat, le salarié percevra une indemnité de fin de contrat égale à 10 % de la rémunération totale brute (art. L. 1243-8 C. trav.), sauf renouvellement ou embauche en CDI."}
-              </LegalText>
-            )}
-          </Section>
-
-          {/* ── Art – Période d'essai (conditional) ─────────────────────── */}
-          {contract.trial_period && (
-            <Section number={nn()} title="Période d'essai">
-              <p className="text-sm leading-relaxed">
-                Le présent contrat est soumis à une <strong>période d&apos;essai de {contract.trial_period}</strong>,
-                renouvelable une fois par accord exprès des parties, dans la limite autorisée par la convention
-                collective et l&apos;art. L.&nbsp;1221-19 du Code du travail.
-              </p>
-            </Section>
-          )}
-
-          {/* ── Art – Lieu de travail ────────────────────────────────────── */}
-          <Section number={nn()} title="Lieu de travail">
-            {contract.work_location_name && <p className="font-semibold text-sm">{contract.work_location_name}</p>}
-            {wLocType === "multiple" && contract.work_location ? (
-              <InfoBox>
-                <ul className="list-inside list-disc space-y-0.5">
-                  {(() => {
-                    try {
-                      const locs = JSON.parse(contract.work_location);
-                      return (Array.isArray(locs) ? locs : []).map((l) => <li key={l}>{l}</li>);
-                    } catch {
-                      return <li>{contract.work_location}</li>;
-                    }
-                  })()}
-                </ul>
-              </InfoBox>
-            ) : (
-              <InfoBox>{contract.work_location || "—"}</InfoBox>
-            )}
-            <LegalText>
-              {wLocType === "multiple"
-                ? "Le salarié est amené à intervenir sur les différents sites listés ci-dessus. Ce déplacement ne constitue pas une modification du contrat de travail."
-                : wLocType === "zone"
-                  ? "Le salarié est susceptible d'exercer ses fonctions dans l'ensemble de la zone géographique définie ci-dessus."
-                  : "Le lieu de travail habituel est défini ci-dessus. Toute modification substantielle nécessiterait l'accord du salarié."}
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Durée du travail ───────────────────────────────────── */}
-          <Section number={nn()} title="Durée du travail et horaires">
-            {isVacations ? (
-              <>
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    { label: "Nb de vacations", value: String(vacs.length) },
-                    { label: "Volume horaire total", value: vacTotals.label },
-                    { label: "Première vacation", value: vacs.length > 0 ? fr(vacs[0].date) : "—" },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="rounded-lg border bg-muted/30 px-3 py-2.5 text-center">
-                      <p className="font-bold text-base">{value}</p>
-                      <p className="text-muted-foreground text-[10px] mt-0.5">{label}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="overflow-hidden rounded-lg border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-[#1B3A6B] text-white text-xs">
-                      <tr>
-                        <th className="px-4 py-2.5 text-left font-medium">Date</th>
-                        <th className="px-4 py-2.5 text-left font-medium">Début</th>
-                        <th className="px-4 py-2.5 text-left font-medium">Fin</th>
-                        <th className="px-4 py-2.5 text-left font-medium">Durée</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {vacs.map((v, i) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: no stable id
-                        <tr key={i} className={i % 2 !== 0 ? "bg-muted/30" : ""}>
-                          <td className="px-4 py-2">{fr(v.date)}</td>
-                          <td className="px-4 py-2">{v.start_time}</td>
-                          <td className="px-4 py-2">{v.end_time}</td>
-                          <td className="px-4 py-2 text-muted-foreground">{calcAmplitude(v.start_time, v.end_time)}</td>
-                        </tr>
-                      ))}
-                      <tr className="bg-[#1B3A6B]/5 font-semibold text-[#1B3A6B]">
-                        <td className="px-4 py-2 text-xs uppercase tracking-wide" colSpan={3}>
-                          Total
-                        </td>
-                        <td className="px-4 py-2">{vacTotals.label}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <LegalText>
-                  L&apos;employeur se réserve le droit de modifier les horaires de chaque vacation avec un délai de
-                  prévenance raisonnable, dans le respect des dispositions légales.
-                </LegalText>
-              </>
-            ) : schedKnown && enabledDays.length > 0 ? (
-              <div className="overflow-hidden rounded-lg border">
-                <table className="w-full text-sm">
-                  <thead className="bg-[#1B3A6B] text-white text-xs">
-                    <tr>
-                      <th className="w-1/3 px-4 py-2.5 text-left font-medium">Jour</th>
-                      <th className="w-1/3 px-4 py-2.5 text-left font-medium">Horaires</th>
-                      <th className="w-1/3 px-4 py-2.5 text-left font-medium">Amplitude</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {enabledDays.map(([day, h], i) => (
-                      <tr key={day} className={i % 2 !== 0 ? "bg-muted/30" : ""}>
-                        <td className="px-4 py-2">{DAY_FR[day] || day}</td>
-                        <td className="px-4 py-2">
-                          {h.start || "—"} – {h.end || "—"}
-                        </td>
-                        <td className="px-4 py-2 text-muted-foreground">{calcAmplitude(h.start || "", h.end || "")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <LegalText>
-                La durée mensuelle de travail est fixée à <strong>{fmtH(monthlyHours)} heures / mois</strong>. Les
-                horaires précis seront communiqués par l&apos;employeur. Toute heure effectuée au-delà de la durée
-                légale de 35 h/semaine constitue une heure supplémentaire ouvrant droit à majoration (art. L. 3121-28 C.
-                trav.).
-              </LegalText>
-            )}
-            {hasBonuses && (
-              <InfoBox>
-                <p className="mb-2 font-medium text-xs">Majorations de salaire applicables</p>
-                <div className="grid grid-cols-1 gap-1 sm:grid-cols-3">
-                  {contract.is_night && contract.night_bonus != null && (
-                    <div className="flex justify-between rounded bg-background px-2 py-1.5 text-xs">
-                      <span className="text-muted-foreground">Nuit</span>
-                      <span className="font-semibold">+{contract.night_bonus} €/h</span>
-                    </div>
-                  )}
-                  {contract.is_sunday && contract.sunday_bonus != null && (
-                    <div className="flex justify-between rounded bg-background px-2 py-1.5 text-xs">
-                      <span className="text-muted-foreground">Dimanche</span>
-                      <span className="font-semibold">+{contract.sunday_bonus} €/h</span>
-                    </div>
-                  )}
-                  {contract.is_holiday && contract.holiday_bonus != null && (
-                    <div className="flex justify-between rounded bg-background px-2 py-1.5 text-xs">
-                      <span className="text-muted-foreground">Jours fériés</span>
-                      <span className="font-semibold">+{contract.holiday_bonus} €/h</span>
-                    </div>
-                  )}
-                </div>
-              </InfoBox>
-            )}
-          </Section>
-
-          {/* ── Art – Rémunération ───────────────────────────────────────── */}
-          <Section number={nn()} title="Rémunération">
-            {monthlySalary != null ? (
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { label: "Taux horaire brut", value: `${fmt2(hourlyRate)} €/h` },
-                  { label: "Heures mensuelles", value: `${fmtH(monthlyHours)} h` },
-                  { label: "Salaire brut / mois", value: `${fmt2(monthlySalary)} €` },
-                ].map(({ label, value }) => (
-                  <div
-                    key={label}
-                    className="rounded-xl border-2 border-[#1B3A6B]/15 bg-[#1B3A6B]/5 px-3 py-3 text-center"
-                  >
-                    <p className="font-bold text-[#1B3A6B] text-base">{value}</p>
-                    <p className="text-muted-foreground text-[10px] mt-1 leading-tight">{label}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <>
-                <DataRow
-                  label="Taux horaire brut"
-                  value={contract.hourly_rate ? `${contract.hourly_rate} €/h` : null}
-                />
-                <DataRow label="Volume horaire mensuel" value={`${fmtH(monthlyHours)} h / mois`} />
-              </>
-            )}
-            {contract.overtime_rate && (
-              <DataRow label="Heures supplémentaires" value={`${contract.overtime_rate} €/h`} />
-            )}
-            <LegalText>
-              La rémunération versée est au moins égale au SMIC en vigueur (art. L. 3231-2 C. trav.) ou au salaire
-              minimum conventionnel si plus favorable. Le bulletin de paie est remis mensuellement (art. L. 3243-2 C.
-              trav.).
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Avantages (conditional) ───────────────────────────── */}
-          {(contract.meal_bonus || contract.transport_bonus) && (
-            <Section number={nn()} title="Avantages et primes">
-              <div className="grid grid-cols-2 gap-2">
-                {contract.meal_bonus && (
-                  <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2.5">
-                    <span className="text-muted-foreground text-xs">Prime de repas</span>
-                    <span className="font-semibold text-sm">{contract.meal_bonus} €</span>
-                  </div>
-                )}
-                {contract.transport_bonus && (
-                  <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2.5">
-                    <span className="text-muted-foreground text-xs">Prime de transport</span>
-                    <span className="font-semibold text-sm">{contract.transport_bonus} €</span>
-                  </div>
-                )}
-              </div>
-            </Section>
-          )}
-
-          {/* ── Art – Congés payés ───────────────────────────────────────── */}
-          <Section number={nn()} title="Congés payés">
-            <LegalText>
-              Le salarié bénéficie de 2,5 jours ouvrables de congés payés par mois de travail effectif, soit 30 jours
-              ouvrables par année complète (art. L. 3141-3 C. trav.).{" "}
-              {isCDD
-                ? "À l'issue du contrat, une indemnité compensatrice de congés payés égale à 10 % de la rémunération totale brute sera versée (art. L. 3141-26 C. trav.)."
-                : "Les dates de congés sont fixées par l'employeur après consultation du salarié, en respectant un délai de prévenance d'un mois."}
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Mutuelle ───────────────────────────────────────────── */}
-          <Section number={nn()} title="Mutuelle et prévoyance collective">
-            <LegalText>
-              Le salarié bénéficie du régime collectif et obligatoire de frais de santé en vigueur dans
-              l&apos;entreprise, conformément à la loi n° 2013-504 du 14 juin 2013. La cotisation patronale représente
-              au minimum 50 % du montant de la cotisation totale. Un régime de prévoyance collective (incapacité,
-              invalidité, décès) est également applicable selon les dispositions conventionnelles en vigueur.
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Maladie ────────────────────────────────────────────── */}
-          <Section number={nn()} title="Maladie, accident du travail et maintien de salaire">
-            <LegalText>
-              En cas d&apos;absence pour maladie ou accident dûment justifié par un certificat médical transmis dans les
-              48 heures, le salarié bénéficiera du maintien de tout ou partie de sa rémunération dans les conditions
-              prévues par la convention collective et les art. L. 1226-1 et suivants du Code du travail.
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Formation ──────────────────────────────────────────── */}
-          <Section number={nn()} title="Formation professionnelle et CPF">
-            <LegalText>
-              Le salarié bénéficie du droit à la formation professionnelle continue conformément aux art. L. 6311-1 et
-              suivants du Code du travail. Il dispose d&apos;un Compte Personnel de Formation (CPF) alimenté à raison de
-              500 € par an (plafonné à 5 000 €) ou 800 € pour les salariés peu qualifiés (plafonné à 8 000 €).
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Obligations ────────────────────────────────────────── */}
-          <Section number={nn()} title="Obligations du salarié – Loyauté, discrétion et confidentialité">
-            <LegalText>
-              Le salarié s&apos;engage à observer une obligation de loyauté envers l&apos;employeur, à exécuter de bonne
-              foi les tâches confiées et à respecter les règles internes de l&apos;entreprise. Il est tenu à une
-              obligation de discrétion concernant toutes les informations confidentielles auxquelles il aurait accès
-              dans le cadre de ses fonctions, pendant et après l&apos;exécution du contrat.
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Rupture (CDI uniquement) ───────────────────────────── */}
-          {!isCDD && (
-            <Section number={nn()} title="Rupture du contrat de travail">
-              <div className="overflow-hidden rounded-lg border">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted/60">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Mode de rupture</th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Préavis</th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Référence</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {[
-                      ["Démission", "Selon convention collective", "Art. L. 1237-1"],
-                      ["Licenciement", "Selon ancienneté et convention", "Art. L. 1234-1"],
-                      ["Rupture conventionnelle", "15 jours (rétractation)", "Art. L. 1237-11"],
-                    ].map(([mode, preavis, ref]) => (
-                      <tr key={mode} className="odd:bg-muted/20">
-                        <td className="px-3 py-2">{mode}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{preavis}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{ref}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <LegalText>
-                En cas de licenciement sans faute grave, le salarié ayant au moins 8 mois d&apos;ancienneté bénéficiera
-                d&apos;une indemnité légale conformément à l&apos;art. L. 1234-9 C. trav.
-              </LegalText>
-            </Section>
-          )}
-
-          {/* ── Art – CDD rupture anticipée ──────────────────────────────── */}
-          {isCDD && (
-            <Section number={nn()} title="Rupture anticipée du contrat">
-              <InfoBox>
-                Le présent CDD ne peut être rompu avant son terme qu&apos;en cas d&apos;accord amiable écrit, faute
-                grave, force majeure, inaptitude constatée par le médecin du travail, ou embauche en CDI (art. L. 1243-1
-                C. trav.).
-              </InfoBox>
-              <LegalText>
-                Toute rupture anticipée en dehors de ces cas ouvre droit à des dommages-intérêts correspondant au
-                minimum aux salaires restant dûs jusqu&apos;au terme.
-              </LegalText>
-            </Section>
-          )}
-
-          {/* ── Art – Équipements (conditional) ─────────────────────────── */}
-          {contract.equipment_provided && (
-            <Section number={nn()} title="Équipements fournis">
-              <LegalText>
-                L&apos;employeur met à la disposition du salarié les équipements de protection individuelle (EPI) et les
-                équipements professionnels nécessaires à l&apos;exercice de ses fonctions (art. L. 4121-1 C. trav.). Ces
-                équipements demeurent la propriété de l&apos;employeur et devront être restitués en fin de contrat.
-              </LegalText>
-              {contract.equipment_details && (
-                <InfoBox>
-                  <p className="mb-1 font-medium text-xs">Équipements fournis</p>
-                  {contract.equipment_details}
-                </InfoBox>
-              )}
-            </Section>
-          )}
-
-          {/* ── Art – Clauses particulières (conditional) ────────────────── */}
-          {contract.custom_clauses && (
-            <Section number={nn()} title="Clauses particulières">
-              <p className="text-justify text-sm leading-relaxed">{contract.custom_clauses}</p>
-            </Section>
-          )}
-
-          {/* ── Art – Convention collective ──────────────────────────────── */}
-          <Section number={nn()} title="Convention collective applicable">
-            <LegalText>
-              Le présent contrat est régi par la{" "}
-              <strong>Convention collective nationale des entreprises de sécurité privée</strong> (IDCC 1351, Brochure
-              JO n° 3196), applicable à l&apos;ensemble du personnel. En cas de dispositions plus favorables au salarié,
-              celles-ci priment sur les dispositions légales. Le texte intégral est consultable sur{" "}
-              <em>legifrance.gouv.fr</em>.
-            </LegalText>
-          </Section>
-
-          {/* ── Art – Règlement intérieur ────────────────────────────────── */}
-          <Section number={nn()} title="Règlement intérieur et règles applicables">
-            <LegalText>
-              Le salarié déclare avoir pris connaissance du règlement intérieur de l&apos;entreprise et s&apos;engage à
-              le respecter ainsi que les consignes de sécurité et les directives de l&apos;employeur.
-            </LegalText>
-          </Section>
-
-          {/* ── Art – RGPD ───────────────────────────────────────────────── */}
-          <Section number={nn()} title="Protection des données personnelles (RGPD)">
-            <LegalText>
-              Les données personnelles du salarié sont collectées et traitées conformément au Règlement (UE) 2016/679
-              (RGPD) et à la loi n° 78-17 du 6 janvier 1978 modifiée. La durée de conservation est de 5 ans après la fin
-              du contrat. Le salarié dispose d&apos;un droit d&apos;accès, de rectification et d&apos;effacement en
-              contactant l&apos;employeur, et peut introduire une réclamation auprès de la CNIL.
-            </LegalText>
-          </Section>
-
-          {/* ── Signatures ───────────────────────────────────────────────── */}
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-            <div className="border-b bg-muted/50 px-5 py-3">
-              <p className="font-bold text-foreground text-xs uppercase tracking-widest">Signatures des parties</p>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <p className="text-muted-foreground text-xs">
-                Fait en deux exemplaires originaux, à <strong>{dc?.city || "_______________"}</strong>, le{" "}
-                <strong>{fr(contract.signed_at_candidate || contract.signed_at_company || contract.created_at)}</strong>
-                . Chaque partie reconnaît avoir reçu un exemplaire et avoir pris connaissance de l&apos;intégralité du
-                contrat.
-              </p>
-              <div className="grid grid-cols-2 gap-4">
-                <SigBlock
-                  name={dc?.name || "—"}
-                  sub={[legalRepName !== "—" && legalRepName, dc?.siret && `SIRET : ${formatSiret(dc.siret)}`]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  signed={!!contract.isProSigned}
-                  signedAt={contract.signed_at_company}
-                  sigUrl={companySigUrl}
-                  stampUrl={companyStampUrl}
-                />
-                <SigBlock
-                  name={candidateName}
-                  sub={[
-                    candidateBirthday && `Né(e) le ${fr(candidateBirthday)}`,
-                    dd?.social_security_number && `N° SS : ${dd.social_security_number}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  signed={!!contract.isSigned}
-                  signedAt={contract.signed_at_candidate}
-                  sigUrl={candidateSigUrl}
-                  mention="Mention manuscrite : « Lu et approuvé »"
-                />
-              </div>
-              {currentUser?.id === contract.company_id && !contract.isProSigned && contract.isSigned && (
-                <Button onClick={() => setSignDialogOpen(true)} className="w-full bg-[#1B3A6B] hover:bg-[#1B3A6B]/90">
-                  Signer en tant qu&apos;entreprise
-                </Button>
-              )}
-              {currentUser?.id === contract.company_id && !contract.isProSigned && !contract.isSigned && (
-                <InfoBox>En attente de la signature du candidat avant de pouvoir signer.</InfoBox>
-              )}
-              {isCDD && (
-                <InfoBox variant="warning">
-                  <strong>Art. L. 1242-13 C. trav. :</strong> Le contrat doit être transmis au salarié dans les 2 jours
-                  ouvrables suivant l&apos;embauche. L&apos;absence de signature dans ce délai peut entraîner la
-                  requalification en CDI.
-                </InfoBox>
-              )}
-            </div>
-          </div>
-
-          {/* ── Footer ───────────────────────────────────────────────────── */}
-          <p className="pb-4 text-center text-muted-foreground text-xs">
+          <p className="text-center text-muted-foreground text-xs">
             Document généré via WeSafe · Réf. {ref} · {fr(contract.created_at || new Date().toISOString())}
           </p>
         </div>
