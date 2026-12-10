@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import Image from "next/image";
 import Link from "next/link";
 
 import { Command } from "lucide-react";
@@ -118,12 +119,27 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <Link prefetch={false} href="/dashboard/default">
-                <Command />
-                <span className="font-semibold text-base">{APP_CONFIG.name}</span>
-              </Link>
-            </SidebarMenuButton>
+            {role === "center" ? (
+              // Espace centre : on dit où l'on est (le centre), pas « WeSafe Admin »
+              <SidebarMenuButton asChild size="lg" tooltip={navUser.name || "Mon centre"}>
+                <Link prefetch={false} href="/dashboard/centre">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-primary to-brand-secondary">
+                    <Image src="/W-fff.svg" alt="" width={14} height={16} className="h-4 w-auto" aria-hidden="true" />
+                  </span>
+                  <span className="grid min-w-0 leading-tight">
+                    <span className="truncate font-semibold text-sm">{navUser.name || "Mon centre"}</span>
+                    <span className="truncate text-muted-foreground text-xs">Espace centre de formation</span>
+                  </span>
+                </Link>
+              </SidebarMenuButton>
+            ) : (
+              <SidebarMenuButton asChild>
+                <Link prefetch={false} href="/dashboard/default">
+                  <Command />
+                  <span className="font-semibold text-base">{APP_CONFIG.name}</span>
+                </Link>
+              </SidebarMenuButton>
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>

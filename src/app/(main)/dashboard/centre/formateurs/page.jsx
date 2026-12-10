@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Loader2, Mail, Send, UserMinus, Users } from "lucide-react";
+import { Loader2, Mail, Send, UserMinus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,17 @@ import {
 } from "@/lib/training/catalog";
 import { formatDate } from "@/lib/training/training";
 
-import { CenterPageSkeleton } from "../_components/center-ui";
+import {
+  CenterPageSkeleton,
+  EmptyState,
+  InitialsAvatar,
+  ListGroup,
+  Meter,
+  PageHeader,
+  Pill,
+  SectionTitle,
+  Surface,
+} from "../_components/center-ui";
 import { useConfirm } from "../_components/confirm-dialog";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -130,124 +140,140 @@ export default function CenterTrainersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">Formateurs</h1>
-        <p className="text-muted-foreground text-sm">
-          Seuls les formateurs rattachés peuvent être assignés à vos formations. Chacun fait vérifier ses documents par
-          spécialité.
-          {usage?.max_trainers != null &&
-            ` ${usage.active_trainers}/${usage.max_trainers} formateurs avec votre offre.`}
-        </p>
-      </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Formateurs"
+        description="Seuls les formateurs rattachés peuvent être assignés à vos formations. Chacun fait vérifier ses documents par spécialité."
+        actions={
+          usage?.max_trainers != null && (
+            <div className="flex w-48 flex-col gap-1.5">
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {usage.active_trainers} sur {usage.max_trainers} formateurs
+              </span>
+              <Meter value={usage.active_trainers} max={usage.max_trainers} label="Formateurs utilisés" />
+            </div>
+          )
+        }
+      />
 
-      <section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Formateurs rattachés ({data.links.length})</h2>
-        {data.links.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <Users className="size-8 text-muted-foreground" aria-hidden="true" />
-            <p className="text-muted-foreground text-sm">Invitez vos formateurs avec le formulaire ci-dessous.</p>
-          </div>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {data.links.map((link) => {
-              const name = personName(link.trainers?.profiles);
-              const verified = verifiedCategoryCodes(link.trainers?.trainer_category_status);
-              return (
-                <li key={link.trainer_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm">{name}</p>
-                    <p className="text-muted-foreground text-xs">
-                      Rattaché le {formatDate(link.started_at)}
-                      {link.source === "recruitment" ? " · recruté via une offre" : ""}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {verified.length ? (
-                        verified.map((code) => (
-                          <span key={code} className={`rounded-md px-2 py-0.5 text-xs ${toneClass("success")}`}>
-                            {data.labels[code] ?? code}
-                          </span>
-                        ))
-                      ) : (
-                        <span className={`rounded-md px-2 py-0.5 text-xs ${toneClass("warning")}`}>
-                          Aucune spécialité vérifiée
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <Button variant="ghost" size="sm" onClick={() => end(link)}>
-                    <UserMinus className="mr-1.5 size-3.5" aria-hidden="true" />
-                    Retirer
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <div>
-          <h2 className="font-semibold">Inviter un formateur</h2>
-          <p className="text-muted-foreground text-sm">
-            Il reçoit un email et retrouve l&apos;invitation dans son Espace formateur de l&apos;app WeSafe.
-          </p>
-        </div>
-        <form onSubmit={sendInvitation} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="invite-email">Email du formateur</Label>
-            <Input
-              id="invite-email"
-              type="email"
-              autoComplete="off"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="prenom.nom@exemple.fr"
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <section className="flex flex-col gap-3">
+          <SectionTitle>Rattachés · {data.links.length}</SectionTitle>
+          {data.links.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Aucun formateur pour l'instant"
+              description="Invitez vos formateurs : ils acceptent depuis leur Espace formateur de l'app WeSafe."
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="invite-message">Message (facultatif)</Label>
-            <Textarea id="invite-message" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} />
-          </div>
-          {atLimit && (
-            <p className="text-amber-700 text-sm dark:text-amber-400">
-              Vous avez atteint le nombre de formateurs de votre offre : passez à une offre supérieure pour en inviter.
-            </p>
+          ) : (
+            <ListGroup>
+              {data.links.map((link) => {
+                const name = personName(link.trainers?.profiles);
+                const verified = verifiedCategoryCodes(link.trainers?.trainer_category_status);
+                return (
+                  <li key={link.trainer_id} className="flex items-start gap-3.5 px-4 py-3.5">
+                    <InitialsAvatar name={name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-[0.9375rem] tracking-[-0.005em]">{name}</p>
+                      <p className="text-muted-foreground text-sm">
+                        Depuis le {formatDate(link.started_at)}
+                        {link.source === "recruitment" ? " · recruté via une offre" : ""}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {verified.length ? (
+                          verified.map((code) => (
+                            <Pill key={code} className={toneClass("success")}>
+                              {data.labels[code] ?? code}
+                            </Pill>
+                          ))
+                        ) : (
+                          <Pill className={toneClass("warning")}>Aucune spécialité vérifiée</Pill>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 shrink-0 rounded-full text-muted-foreground"
+                      aria-label={`Retirer ${name}`}
+                      onClick={() => end(link)}
+                    >
+                      <UserMinus className="size-4" aria-hidden="true" />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ListGroup>
           )}
-          <div className="flex justify-end">
-            <Button type="submit" disabled={sending || !normalizedEmail}>
-              {sending ? (
-                <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Send className="mr-1.5 size-4" aria-hidden="true" />
-              )}
-              Envoyer l&apos;invitation
-            </Button>
-          </div>
-        </form>
+        </section>
 
-        {data.invitations.length > 0 && (
-          <div className="flex flex-col gap-2 border-t pt-4">
-            <h3 className="font-medium text-sm">Invitations en attente</h3>
-            <ul className="flex flex-col divide-y">
-              {data.invitations.map((inv) => (
-                <li key={inv.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className="flex min-w-0 items-center gap-2 text-sm">
-                    <Mail className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="truncate">{inv.email}</span>
-                    <span className="shrink-0 text-muted-foreground text-xs">
-                      expire le {formatDate(inv.expires_at)}
+        <aside className="flex flex-col gap-6 lg:sticky lg:top-6">
+          <Surface
+            title="Inviter un formateur"
+            description="Il reçoit un email et retrouve l'invitation dans son Espace formateur."
+          >
+            <form onSubmit={sendInvitation} className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="invite-email">Email</Label>
+                <Input
+                  id="invite-email"
+                  type="email"
+                  autoComplete="off"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="prenom.nom@exemple.fr"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="invite-message">Message (facultatif)</Label>
+                <Textarea id="invite-message" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />
+              </div>
+              {atLimit && (
+                <p className="rounded-xl bg-amber-500/10 p-3 text-amber-800 text-sm dark:text-amber-300">
+                  Vous avez atteint le nombre de formateurs de votre offre : passez à une offre supérieure pour en
+                  inviter.
+                </p>
+              )}
+              <Button type="submit" className="rounded-full" disabled={sending || !normalizedEmail}>
+                {sending ? (
+                  <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send className="mr-1.5 size-4" aria-hidden="true" />
+                )}
+                Envoyer l&apos;invitation
+              </Button>
+            </form>
+          </Surface>
+
+          {data.invitations.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <SectionTitle>En attente · {data.invitations.length}</SectionTitle>
+              <ListGroup>
+                {data.invitations.map((inv) => (
+                  <li key={inv.id} className="flex items-center gap-3 py-2.5 pr-2 pl-4">
+                    <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{inv.email}</span>
+                      <span className="block text-muted-foreground text-xs">
+                        Expire le {formatDate(inv.expires_at)}
+                      </span>
                     </span>
-                  </span>
-                  <Button variant="ghost" size="sm" onClick={() => revoke(inv)}>
-                    Annuler
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 shrink-0 rounded-full text-muted-foreground"
+                      aria-label={`Annuler l'invitation de ${inv.email}`}
+                      onClick={() => revoke(inv)}
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ListGroup>
+            </section>
+          )}
+        </aside>
+      </div>
       {confirmDialog}
     </div>
   );

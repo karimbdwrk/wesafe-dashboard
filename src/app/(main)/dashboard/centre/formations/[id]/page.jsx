@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
-import { ArrowLeft, Pencil, Plus, UserMinus, UserPlus } from "lucide-react";
+import { CalendarPlus, MoreHorizontal, Pencil, Plus, UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
   currentUserId,
@@ -38,17 +37,44 @@ import {
 } from "@/lib/training/catalog";
 import { documentLabel, formatDate } from "@/lib/training/training";
 
-import { StatusBadge } from "../../../formation/_components/training-ui";
-import { CenterPageSkeleton } from "../../_components/center-ui";
+import {
+  CenterPageSkeleton,
+  EmptyState,
+  ListGroup,
+  Meter,
+  PageHeader,
+  Pill,
+  SectionTitle,
+  StatusPill,
+  Surface,
+} from "../../_components/center-ui";
 import { useConfirm } from "../../_components/confirm-dialog";
 import { SessionDialog } from "../_components/session-dialog";
 
 function InfoRow({ label, children }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1">
       <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className="text-sm">{children || "—"}</dd>
+      <dd className="font-medium text-sm">{children || "—"}</dd>
     </div>
+  );
+}
+
+const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "short" });
+
+/** Pavé de date façon calendrier : jour en grand, mois au-dessus. */
+function DateTile({ date, muted }) {
+  const d = new Date(`${date}T00:00:00`);
+  return (
+    <span
+      className={`flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-xl border border-border/60 bg-background ${muted ? "opacity-60" : ""}`}
+      aria-hidden="true"
+    >
+      <span className="w-full bg-primary/10 py-0.5 text-center font-semibold text-[0.625rem] text-primary uppercase tracking-wide">
+        {MONTH.format(d).replace(".", "")}
+      </span>
+      <span className="py-1 font-semibold text-lg tabular-nums leading-none tracking-[-0.02em]">{d.getDate()}</span>
+    </span>
   );
 }
 
@@ -100,8 +126,12 @@ export default function CenterTrainingPage() {
 
   if (!training) return <CenterPageSkeleton />;
 
-  const sessions = [...(training.training_sessions ?? [])].sort((a, b) => b.start_date.localeCompare(a.start_date));
-  const upcoming = upcomingSessions(sessions);
+  // À venir d'abord (de la plus proche à la plus lointaine), puis passées et annulées (récentes d'abord)
+  const upcoming = upcomingSessions(training.training_sessions ?? []);
+  const others = (training.training_sessions ?? [])
+    .filter((s) => !upcoming.includes(s))
+    .sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const sessions = [...upcoming, ...others];
   const vis = trainingVisibility(training, visibility);
   const centerVerified = !!visibility?.center_verified;
   const assignedIds = (training.training_trainers ?? []).map((t) => t.trainer_id);
@@ -212,76 +242,87 @@ export default function CenterTrainingPage() {
   }
 
   // ─── Rendu ──────────────────────────────────────────────────────────────
+  const addSession = () => setSessionDialog({ open: true, session: null });
+
   return (
-    <div className="flex flex-col gap-6">
-      <Link
-        href="/dashboard/centre/formations"
-        className="flex w-fit items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Mes formations
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-bold text-2xl tracking-tight">{training.title}</h1>
-          <p className="text-muted-foreground text-sm">{category?.label ?? training.category_code}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge map={TRAINING_STATUS} status={training.status} />
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/dashboard/centre/formations/${id}/modifier`}>
-              <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
-              Modifier
-            </Link>
-          </Button>
-          {training.status === "draft" && (
-            <Button size="sm" onClick={publish} disabled={busy || !centerVerified}>
-              Publier
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        back={{ href: "/dashboard/centre/formations", label: "Mes formations" }}
+        title={training.title}
+        meta={<StatusPill map={TRAINING_STATUS} status={training.status} />}
+        description={category?.label ?? training.category_code}
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="rounded-full" asChild>
+              <Link href={`/dashboard/centre/formations/${id}/modifier`}>
+                <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
+                Modifier
+              </Link>
             </Button>
-          )}
-          {training.status === "archived" && (
-            <Button size="sm" onClick={() => setStatus("draft", "Formation remise en brouillon.")} disabled={busy}>
-              Remettre en brouillon
-            </Button>
-          )}
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" disabled={busy}>
-                Plus
+            {training.status === "draft" && (
+              <Button size="sm" className="rounded-full" onClick={publish} disabled={busy || !centerVerified}>
+                Publier
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {training.status === "published" && (
-                <DropdownMenuItem onSelect={() => setStatus("draft", "Formation repassée en brouillon.")}>
-                  Repasser en brouillon
+            )}
+            {training.status === "archived" && (
+              <Button
+                size="sm"
+                className="rounded-full"
+                onClick={() => setStatus("draft", "Formation remise en brouillon.")}
+                disabled={busy}
+              >
+                Remettre en brouillon
+              </Button>
+            )}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8 rounded-full"
+                  disabled={busy}
+                  aria-label="Plus d'actions"
+                >
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {training.status === "published" && (
+                  <DropdownMenuItem onSelect={() => setStatus("draft", "Formation repassée en brouillon.")}>
+                    Repasser en brouillon
+                  </DropdownMenuItem>
+                )}
+                {training.status !== "archived" && <DropdownMenuItem onSelect={archive}>Archiver</DropdownMenuItem>}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={remove}>
+                  Supprimer la formation
                 </DropdownMenuItem>
-              )}
-              {training.status !== "archived" && <DropdownMenuItem onSelect={archive}>Archiver</DropdownMenuItem>}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={remove}>
-                Supprimer la formation
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
+
+      <div
+        className={`flex items-start gap-3 rounded-2xl p-4 text-sm ring-1 ring-current/10 ring-inset ${toneClass(vis.tone)}`}
+      >
+        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
+        <p>
+          <span className="font-semibold">{vis.label}</span> · {vis.message}
+          {training.status === "draft" && !centerVerified && (
+            <span className="block">Vous pourrez publier dès que votre centre sera vérifié.</span>
+          )}
+          {training.status === "draft" && centerVerified && !upcoming.length && (
+            <span className="block">Ajoutez au moins une session à venir pour publier.</span>
+          )}
+        </p>
       </div>
 
-      <div className={`rounded-xl p-4 text-sm ${toneClass(vis.tone)}`}>
-        <span className="font-semibold">{vis.label}</span> · {vis.message}
-        {training.status === "draft" && !centerVerified && (
-          <span className="block">Vous pourrez publier dès que votre centre sera vérifié.</span>
-        )}
-        {training.status === "draft" && centerVerified && !upcoming.length && (
-          <span className="block">Ajoutez au moins une session à venir pour publier.</span>
-        )}
-      </div>
-
-      <section className="rounded-xl border bg-card p-5">
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Surface>
+        <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
           <InfoRow label="Durée">{training.duration_hours ? `${training.duration_hours} h` : null}</InfoRow>
           <InfoRow label="Prix indicatif">{formatPrice(training.price_cents)}</InfoRow>
-          <InfoRow label="Financements">{funding.map((f) => f.label).join(", ")}</InfoRow>
+          <InfoRow label="Financements">{funding.map((f) => f.badge).join(" · ")}</InfoRow>
           <InfoRow label="Lieu">
             {training.location_type === "remote"
               ? "À distance"
@@ -290,103 +331,123 @@ export default function CenterTrainingPage() {
                   .join(" · ")}
           </InfoRow>
         </dl>
-        {training.description && <p className="mt-4 whitespace-pre-line text-sm">{training.description}</p>}
-        {training.prerequisites && (
-          <p className="mt-3 whitespace-pre-line text-muted-foreground text-sm">
-            <span className="font-medium text-foreground">Prérequis : </span>
-            {training.prerequisites}
-          </p>
+        {(training.description || training.prerequisites) && (
+          <div className="mt-5 border-border/60 border-t pt-5">
+            <div className="flex max-w-prose flex-col gap-3 text-sm leading-relaxed">
+              {training.description && <p className="whitespace-pre-line">{training.description}</p>}
+              {training.prerequisites && (
+                <p className="whitespace-pre-line text-muted-foreground">
+                  <span className="font-medium text-foreground">Prérequis : </span>
+                  {training.prerequisites}
+                </p>
+              )}
+            </div>
+          </div>
         )}
-      </section>
+      </Surface>
 
       {/* Sessions */}
-      <section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-semibold">Sessions</h2>
-          <Button size="sm" onClick={() => setSessionDialog({ open: true, session: null })}>
-            <Plus className="mr-1.5 size-3.5" aria-hidden="true" />
-            Ajouter une session
-          </Button>
-        </div>
+      <div className="flex flex-col gap-3">
+        <SectionTitle
+          action={
+            sessions.length > 0 && (
+              <Button size="sm" className="rounded-full" onClick={addSession}>
+                <Plus className="mr-1 size-3.5" aria-hidden="true" />
+                Ajouter une session
+              </Button>
+            )
+          }
+        >
+          Sessions
+        </SectionTitle>
         {sessions.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Aucune session pour l&apos;instant.</p>
+          <EmptyState
+            icon={CalendarPlus}
+            title="Aucune session pour l'instant"
+            description="Programmez une session pour que les candidats puissent réserver leur place."
+            action={
+              <Button size="sm" className="rounded-full" onClick={addSession}>
+                <Plus className="mr-1 size-3.5" aria-hidden="true" />
+                Ajouter une session
+              </Button>
+            }
+          />
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Dates</TableHead>
-                <TableHead>Inscrits</TableHead>
-                <TableHead>Inscriptions jusqu&apos;au</TableHead>
-                <TableHead>Statut</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sessions.map((s) => {
-                const status = sessionDisplayStatus(s);
-                return (
-                  <TableRow key={s.id}>
-                    <TableCell>
+          <ListGroup>
+            {sessions.map((s) => {
+              const status = sessionDisplayStatus(s);
+              const active = status === "scheduled";
+              return (
+                <li key={s.id} className="flex items-center gap-4 px-4 py-3.5">
+                  <DateTile date={s.start_date} muted={!active} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-[0.9375rem] tracking-[-0.005em]">
                       {formatSessionDates(s.start_date, s.end_date)}
-                      {s.schedule_details && (
-                        <span className="block text-muted-foreground text-xs">{s.schedule_details}</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="tabular-nums">
-                      {s.seats_taken}/{s.capacity}
-                    </TableCell>
-                    <TableCell>{s.registration_deadline ? formatDate(s.registration_deadline) : "—"}</TableCell>
-                    <TableCell>
-                      <StatusBadge map={SESSION_STATUS} status={status} />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {status === "scheduled" && (
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSessionDialog({ open: true, session: s })}
-                          >
-                            Modifier
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => cancelSession(s)}>
-                            Annuler
-                          </Button>
-                          {s.seats_taken === 0 && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive"
-                              onClick={() => deleteSession(s)}
-                            >
+                      <span className="ml-2 font-normal text-muted-foreground text-sm tabular-nums sm:hidden">
+                        {s.seats_taken}/{s.capacity}
+                      </span>
+                    </p>
+                    <p className="truncate text-muted-foreground text-sm">
+                      {[
+                        s.schedule_details,
+                        s.registration_deadline && `Inscriptions jusqu'au ${formatDate(s.registration_deadline)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </p>
+                  </div>
+                  <span className="hidden w-32 shrink-0 flex-col gap-1.5 sm:flex">
+                    <span className="text-muted-foreground text-xs tabular-nums">
+                      {s.seats_taken}/{s.capacity} inscrits
+                    </span>
+                    <Meter value={s.seats_taken} max={s.capacity} label="Places réservées" />
+                  </span>
+                  {active ? (
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 shrink-0 rounded-full"
+                          aria-label={`Actions pour la session du ${formatSessionDates(s.start_date, s.end_date)}`}
+                        >
+                          <MoreHorizontal className="size-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setSessionDialog({ open: true, session: s })}>
+                          Modifier la session
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => cancelSession(s)}>Annuler la session</DropdownMenuItem>
+                        {s.seats_taken === 0 && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onSelect={() => deleteSession(s)}>
                               Supprimer
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : (
+                    <StatusPill map={SESSION_STATUS} status={status} />
+                  )}
+                </li>
+              );
+            })}
+          </ListGroup>
         )}
-      </section>
+      </div>
 
       {/* Formateurs */}
-      <section className="flex flex-col gap-3 rounded-xl border bg-card p-5">
-        <div>
-          <h2 className="font-semibold">Formateurs assignés</h2>
-          <p className="text-muted-foreground text-sm">
-            Facultatif. Documents exigés pour cette catégorie : pièce d&apos;identité
-            {trainerRequirements(category).length
-              ? `, ${trainerRequirements(category).map(documentLabel).join(", ")}`
-              : ""}
-            .
-          </p>
-        </div>
+      <Surface
+        title="Formateurs assignés"
+        description={`Facultatif. Documents exigés pour cette catégorie : pièce d'identité${
+          trainerRequirements(category).length ? `, ${trainerRequirements(category).map(documentLabel).join(", ")}` : ""
+        }.`}
+      >
         {assignedIds.length > 0 && (
-          <ul className="flex flex-col divide-y">
+          <ul className="-mt-1 mb-4 flex flex-col divide-y divide-border/60">
             {assignedIds.map((trainerId) => {
               const name = personName(teamById[trainerId]?.trainers?.profiles);
               const verified = verifiedIds.has(trainerId);
@@ -395,15 +456,14 @@ export default function CenterTrainingPage() {
                   <span className="text-sm">
                     {teamById[trainerId] ? name : "Formateur qui n'est plus rattaché au centre"}
                   </span>
-                  <span className="flex items-center gap-2">
-                    <span
-                      className={`rounded-md px-2 py-0.5 font-medium text-xs ${toneClass(verified ? "success" : "warning")}`}
-                    >
+                  <span className="flex items-center gap-1">
+                    <Pill className={toneClass(verified ? "success" : "warning")}>
                       {verified ? "Vérifié" : "Non vérifié pour cette catégorie"}
-                    </span>
+                    </Pill>
                     <Button
                       variant="ghost"
                       size="icon"
+                      className="size-8 rounded-full text-muted-foreground"
                       aria-label={`Retirer ${name}`}
                       onClick={() => unassign(trainerId, name)}
                     >
@@ -416,22 +476,22 @@ export default function CenterTrainingPage() {
           </ul>
         )}
         {assignable.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <UserPlus className="size-4 text-muted-foreground" aria-hidden="true" />
-            <Select value="" onValueChange={assign}>
-              <SelectTrigger className="w-72">
+          <Select value="" onValueChange={assign}>
+            <SelectTrigger className="w-full rounded-full sm:w-72" aria-label="Assigner un formateur">
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <UserPlus className="size-4" aria-hidden="true" />
                 <SelectValue placeholder="Assigner un formateur" />
-              </SelectTrigger>
-              <SelectContent>
-                {assignable.map((t) => (
-                  <SelectItem key={t.trainer_id} value={t.trainer_id}>
-                    {personName(t.trainers?.profiles)}
-                    {verifiedIds.has(t.trainer_id) ? "" : " (non vérifié)"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              {assignable.map((t) => (
+                <SelectItem key={t.trainer_id} value={t.trainer_id}>
+                  {personName(t.trainers?.profiles)}
+                  {verifiedIds.has(t.trainer_id) ? "" : " (non vérifié)"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : (
           team.length === 0 && (
             <p className="text-muted-foreground text-sm">
@@ -442,7 +502,7 @@ export default function CenterTrainingPage() {
             </p>
           )
         )}
-      </section>
+      </Surface>
 
       <SessionDialog
         open={sessionDialog.open}

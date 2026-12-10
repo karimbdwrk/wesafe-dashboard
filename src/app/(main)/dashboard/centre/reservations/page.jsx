@@ -8,7 +8,6 @@ import { Inbox, Phone } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
   BOOKING_STATUS,
@@ -20,9 +19,14 @@ import {
 } from "@/lib/training/catalog";
 import { formatDate } from "@/lib/training/training";
 
-import { StatusBadge } from "../../formation/_components/training-ui";
-import { CenterPageSkeleton } from "../_components/center-ui";
+import { CenterPageSkeleton, EmptyState, ListGroup, PageHeader, Segmented, StatusPill } from "../_components/center-ui";
 import { useConfirm } from "../_components/confirm-dialog";
+
+const initials = (p) =>
+  [p?.firstname, p?.lastname]
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase())
+    .join("") || "?";
 
 const FILTERS = [
   { key: "pending", label: "À traiter" },
@@ -96,101 +100,125 @@ export default function CenterBookingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">Réservations</h1>
-        <p className="text-muted-foreground text-sm">
-          Confirmez ou refusez les demandes d&apos;inscription. Le règlement se fait directement avec le candidat.
-        </p>
-      </div>
+      <PageHeader
+        title="Réservations"
+        description="Confirmez ou refusez les demandes d'inscription. Le règlement se fait directement avec le candidat."
+      />
 
-      <Tabs value={filter} onValueChange={setFilter}>
-        <TabsList>
-          {FILTERS.map((f) => (
-            <TabsTrigger key={f.key} value={f.key}>
-              {f.label} ({groups[f.key].length})
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <Segmented
+        label="Filtrer les réservations"
+        value={filter}
+        onChange={setFilter}
+        options={FILTERS.map((f) => ({ ...f, count: groups[f.key].length }))}
+      />
 
       {visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
-          <Inbox className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">
-            {filter === "pending" ? "Aucune demande à traiter" : "Aucune réservation dans cette liste"}
-          </p>
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title={filter === "pending" ? "Aucune demande à traiter" : "Aucune réservation dans cette liste"}
+          description={filter === "pending" ? "Les nouvelles demandes des candidats apparaîtront ici." : undefined}
+        />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ListGroup>
           {visible.map((b) => {
             const session = b.training_sessions;
             const name = personName(b.profiles);
             const full = b.status === "pending" && seatsLeft(session) === 0;
+            const busy = busyId === b.id;
             return (
-              <li key={b.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium">{name}</p>
-                    <p className="text-muted-foreground text-sm">
-                      <Link
-                        href={`/dashboard/centre/formations/${session?.trainings?.id}`}
-                        className="underline-offset-4 hover:underline"
-                      >
-                        {session?.trainings?.title}
-                      </Link>
-                      {" · "}
-                      {formatSessionDates(session?.start_date, session?.end_date)}
-                      {" · "}
-                      {session?.seats_taken}/{session?.capacity} inscrits
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      Demande du {formatDate(b.created_at)}
-                      {b.status === "cancelled" &&
-                        (b.cancelled_by === "candidate" ? " · annulée par le candidat" : " · annulée par le centre")}
-                    </p>
-                  </div>
-                  <StatusBadge map={BOOKING_STATUS} status={b.status} />
-                </div>
-                {b.candidate_message && <p className="rounded-lg bg-muted/60 p-3 text-sm">« {b.candidate_message} »</p>}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {b.profiles?.phone ? (
-                    <a
-                      href={`tel:${b.profiles.phone}`}
-                      className="flex items-center gap-1.5 text-muted-foreground text-sm hover:text-foreground"
-                    >
-                      <Phone className="size-3.5" aria-hidden="true" />
-                      {b.profiles.phone}
-                    </a>
-                  ) : (
-                    <span />
-                  )}
-                  <div className="flex gap-2">
-                    {b.status === "pending" && isCurrent(b) && (
-                      <>
-                        <Button variant="outline" size="sm" disabled={busyId === b.id} onClick={() => reject(b, name)}>
-                          Refuser
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={busyId === b.id || full}
-                          title={full ? "Session complète" : undefined}
-                          onClick={() => setStatus(b, "confirmed", "Inscription confirmée.")}
+              <li key={b.id} className="flex gap-3.5 px-4 py-4">
+                <span
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary text-sm"
+                  aria-hidden="true"
+                >
+                  {initials(b.profiles)}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                    <div className="min-w-0">
+                      <p className="font-medium text-[0.9375rem] tracking-[-0.005em]">{name}</p>
+                      <p className="text-muted-foreground text-sm">
+                        <Link
+                          href={`/dashboard/centre/formations/${session?.trainings?.id}`}
+                          className="text-foreground/80 underline-offset-4 hover:underline"
                         >
-                          {full ? "Session complète" : "Confirmer"}
+                          {session?.trainings?.title}
+                        </Link>
+                        {" · "}
+                        {formatSessionDates(session?.start_date, session?.end_date)}
+                        {" · "}
+                        <span className={full ? "text-amber-700 dark:text-amber-300" : undefined}>
+                          {session?.seats_taken}/{session?.capacity} inscrits
+                        </span>
+                      </p>
+                    </div>
+                    <StatusPill map={BOOKING_STATUS} status={b.status} />
+                  </div>
+
+                  {b.candidate_message && (
+                    <p className="w-fit max-w-prose rounded-2xl rounded-tl-md bg-muted px-3.5 py-2 text-sm">
+                      {b.candidate_message}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+                      <span>
+                        Demande du {formatDate(b.created_at)}
+                        {b.status === "cancelled" &&
+                          (b.cancelled_by === "candidate" ? " · annulée par le candidat" : " · annulée par le centre")}
+                      </span>
+                      {b.profiles?.phone && (
+                        <a
+                          href={`tel:${b.profiles.phone}`}
+                          className="inline-flex items-center gap-1 hover:text-foreground"
+                        >
+                          <Phone className="size-3" aria-hidden="true" />
+                          {b.profiles.phone}
+                        </a>
+                      )}
+                    </p>
+                    <div className="flex gap-2">
+                      {b.status === "pending" && isCurrent(b) && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="rounded-full text-muted-foreground"
+                            disabled={busy}
+                            onClick={() => reject(b, name)}
+                          >
+                            Refuser
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="rounded-full"
+                            disabled={busy || full}
+                            title={full ? "Session complète" : undefined}
+                            onClick={() => setStatus(b, "confirmed", "Inscription confirmée.")}
+                          >
+                            {full ? "Session complète" : "Confirmer"}
+                          </Button>
+                        </>
+                      )}
+                      {b.status === "confirmed" && isCurrent(b) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="rounded-full text-muted-foreground"
+                          disabled={busy}
+                          onClick={() => cancel(b, name)}
+                        >
+                          Annuler l&apos;inscription
                         </Button>
-                      </>
-                    )}
-                    {b.status === "confirmed" && isCurrent(b) && (
-                      <Button variant="outline" size="sm" disabled={busyId === b.id} onClick={() => cancel(b, name)}>
-                        Annuler l&apos;inscription
-                      </Button>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </div>
               </li>
             );
           })}
-        </ul>
+        </ListGroup>
       )}
       {confirmDialog}
     </div>

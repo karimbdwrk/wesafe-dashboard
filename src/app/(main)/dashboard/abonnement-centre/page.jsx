@@ -4,30 +4,29 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { CheckCircle2, CreditCard, Loader2 } from "lucide-react";
+import { Check, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Switch } from "@/components/ui/switch";
 import { CENTER_PLANS, getCenterPlan, yearlyDiscount } from "@/constants/centerPlans";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { cn } from "@/lib/utils";
+
+import { CenterPageSkeleton, Meter, PageHeader, Pill, SectionTitle, Segmented } from "../centre/_components/center-ui";
 
 /** Ligne d'utilisation : « 2 / 3 sessions actives ». max null = illimité. */
 function UsageRow({ label, used, max }) {
   const unlimited = max === null || max === undefined;
-  const percent = unlimited ? 0 : Math.min(100, Math.round((used / Math.max(max, 1)) * 100));
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between text-sm">
         <span>{label}</span>
         <span className="text-muted-foreground tabular-nums">
           {unlimited ? `${used} · illimité` : `${used} / ${max}`}
         </span>
       </div>
-      {!unlimited && <Progress value={percent} aria-label={label} />}
+      {!unlimited && <Meter value={used} max={max} label={label} />}
     </div>
   );
 }
@@ -123,19 +122,7 @@ export default function CenterSubscriptionPage() {
     if (!ok) setPortalLoading(false);
   }
 
-  if (loading) {
-    return (
-      <div className="flex flex-col gap-6">
-        <div className="h-8 w-48 animate-pulse rounded-lg bg-muted" />
-        <div className="h-32 animate-pulse rounded-xl bg-muted" />
-        <div className="grid gap-4 md:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-64 animate-pulse rounded-xl bg-muted" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <CenterPageSkeleton />;
 
   const currentKey = usage?.plan ?? center?.subscription_status ?? "center_standard";
   const current = getCenterPlan(currentKey);
@@ -143,73 +130,77 @@ export default function CenterSubscriptionPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">Abonnement</h1>
-        <p className="text-muted-foreground text-sm">
-          {center?.name ? `${center.name} · ` : ""}Les limites portent sur les sessions publiées en même temps, jamais
-          sur les réservations.
-        </p>
-      </div>
+      <PageHeader
+        title="Abonnement"
+        description="Les limites portent sur les sessions publiées en même temps, jamais sur les réservations."
+        meta={
+          center?.status &&
+          center.status !== "verified" && (
+            <Pill className="bg-amber-500/10 text-amber-700 dark:text-amber-300">
+              {center.status === "pending" ? "Centre en cours de vérification" : "Centre non vérifié"}
+            </Pill>
+          )
+        }
+      />
 
       {/* Offre actuelle et utilisation */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="grid gap-6 rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:gap-10">
+        <div className="flex flex-col gap-3">
           <div>
             <p className="text-muted-foreground text-sm">Offre actuelle</p>
-            <p className="font-bold text-xl">
+            <p className="mt-0.5 font-semibold text-2xl tracking-[-0.02em]">
               {current.label}
               {hasSubscription && billing.billing_cycle && (
-                <span className="ml-2 font-normal text-muted-foreground text-sm">
+                <span className="ml-2 font-normal text-base text-muted-foreground tracking-normal">
                   {billing.billing_cycle === "yearly" ? "annuel" : "mensuel"}
                 </span>
               )}
             </p>
             {hasSubscription && billing.current_period_end && (
-              <p className="text-muted-foreground text-xs">
+              <p className="mt-1 text-muted-foreground text-sm">
                 {billing.cancel_at_period_end ? "Se termine le " : "Renouvellement le "}
                 {formatDate(billing.current_period_end)}
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {center?.status && center.status !== "verified" && (
-              <Badge variant="outline">
-                {center.status === "pending" ? "Centre en cours de vérification" : "Centre non vérifié"}
-              </Badge>
-            )}
-            {billing && (
-              <Button variant="outline" size="sm" onClick={handlePortal} disabled={portalLoading}>
-                {portalLoading ? (
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <CreditCard className="mr-1.5 size-3.5" aria-hidden="true" />
-                )}
-                {hasSubscription ? "Gérer mon abonnement" : "Mes factures"}
-              </Button>
-            )}
-          </div>
+          {billing && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-fit rounded-full"
+              onClick={handlePortal}
+              disabled={portalLoading}
+            >
+              {portalLoading ? (
+                <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <CreditCard className="mr-1.5 size-3.5" aria-hidden="true" />
+              )}
+              {hasSubscription ? "Gérer mon abonnement" : "Mes factures"}
+            </Button>
+          )}
         </div>
         {usage && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col justify-center gap-5">
             <UsageRow label="Sessions actives" used={usage.active_sessions} max={usage.max_sessions} />
             <UsageRow label="Formateurs rattachés" used={usage.active_trainers} max={usage.max_trainers} />
           </div>
         )}
-      </div>
+      </section>
 
       {/* Offres */}
       <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="font-semibold text-lg">Choisir une offre</h2>
-          <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-2.5">
-            <span className={`font-medium text-sm ${yearly ? "text-muted-foreground" : "text-foreground"}`}>
-              Mensuel
-            </span>
-            <Switch checked={yearly} onCheckedChange={setYearly} aria-label="Facturation annuelle" />
-            <span className={`font-medium text-sm ${yearly ? "text-foreground" : "text-muted-foreground"}`}>
-              Annuel
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionTitle>Choisir une offre</SectionTitle>
+          <Segmented
+            label="Période de facturation"
+            value={yearly ? "yearly" : "monthly"}
+            onChange={(key) => setYearly(key === "yearly")}
+            options={[
+              { key: "monthly", label: "Mensuel" },
+              { key: "yearly", label: "Annuel" },
+            ]}
+          />
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
@@ -219,37 +210,47 @@ export default function CenterSubscriptionPage() {
             return (
               <div
                 key={plan.key}
-                className={`relative flex flex-col gap-4 rounded-xl border-2 bg-card p-5 ${
-                  isCurrent ? "border-primary" : "border-border"
-                }`}
+                className={cn(
+                  "relative flex flex-col gap-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6",
+                  isCurrent ? "border-primary ring-1 ring-primary" : "border-border/60",
+                )}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-bold text-base">{plan.label}</p>
-                    <p className="text-muted-foreground text-xs">{plan.subtitle}</p>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold text-[1.0625rem] tracking-[-0.01em]">{plan.label}</p>
+                    {isCurrent ? (
+                      <Pill className="bg-primary/10 text-primary">Actuelle</Pill>
+                    ) : (
+                      plan.highlight && <Pill className="bg-foreground/5 text-foreground">Populaire</Pill>
+                    )}
                   </div>
-                  {isCurrent && <Badge variant="outline">Actuelle</Badge>}
+                  <p className="text-muted-foreground text-sm">{plan.subtitle}</p>
                 </div>
 
-                {isFree ? (
-                  <p className="font-bold text-xl">Gratuit</p>
-                ) : yearly ? (
-                  <div>
-                    <p className="text-muted-foreground text-sm">
-                      <span className="font-bold text-foreground text-xl">{plan.priceYearly} €</span> / an
-                    </p>
-                    <p className="text-muted-foreground text-xs">Économisez {yearlyDiscount(plan)} %</p>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground text-sm">
-                    <span className="font-bold text-foreground text-xl">{plan.priceMonthly} €</span> / mois
-                  </p>
-                )}
+                <div className="min-h-12">
+                  {isFree ? (
+                    <p className="font-semibold text-3xl tracking-[-0.03em]">Gratuit</p>
+                  ) : (
+                    <>
+                      <p className="text-muted-foreground text-sm">
+                        <span className="font-semibold text-3xl text-foreground tabular-nums tracking-[-0.03em]">
+                          {yearly ? plan.priceYearly : plan.priceMonthly} €
+                        </span>{" "}
+                        / {yearly ? "an" : "mois"}
+                      </p>
+                      {yearly && (
+                        <p className="mt-0.5 font-medium text-emerald-600 text-xs dark:text-emerald-400">
+                          Économisez {yearlyDiscount(plan)} %
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
 
-                <ul className="flex flex-col gap-1.5">
+                <ul className="flex flex-col gap-2 border-border/60 border-t pt-5">
                   {plan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm">
-                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-green-500" aria-hidden="true" />
+                    <li key={f} className="flex items-start gap-2.5 text-sm">
+                      <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                       {f}
                     </li>
                   ))}
@@ -257,22 +258,32 @@ export default function CenterSubscriptionPage() {
 
                 <div className="mt-auto">
                   {isCurrent ? (
-                    <Button variant="outline" className="w-full" disabled>
+                    <Button variant="outline" className="w-full rounded-full" disabled>
                       Offre actuelle
                     </Button>
                   ) : isFree ? (
                     hasSubscription && (
-                      <Button variant="outline" className="w-full" onClick={handlePortal} disabled={portalLoading}>
+                      <Button
+                        variant="outline"
+                        className="w-full rounded-full"
+                        onClick={handlePortal}
+                        disabled={portalLoading}
+                      >
                         Résilier mon abonnement
                       </Button>
                     )
                   ) : hasSubscription ? (
-                    <Button variant="outline" className="w-full" onClick={handlePortal} disabled={portalLoading}>
+                    <Button
+                      variant="outline"
+                      className="w-full rounded-full"
+                      onClick={handlePortal}
+                      disabled={portalLoading}
+                    >
                       Changer d&apos;offre
                     </Button>
                   ) : (
                     <Button
-                      className="w-full"
+                      className="w-full rounded-full"
                       variant={plan.highlight ? "default" : "outline"}
                       onClick={() => handleCheckout(plan.key)}
                       disabled={checkoutLoading !== null}
@@ -288,7 +299,7 @@ export default function CenterSubscriptionPage() {
             );
           })}
         </div>
-        <p className="text-muted-foreground text-xs">
+        <p className="px-1 text-muted-foreground text-xs">
           Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment, l&apos;offre reste active
           jusqu&apos;à la fin de la période payée.
         </p>

@@ -149,10 +149,16 @@ export function SessionDialog({ open, onOpenChange, trainingId, session, onSaved
             />
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={submitting}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="rounded-full"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+            >
               Annuler
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" className="rounded-full" disabled={submitting}>
               {submitting && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
               {isEdit ? "Enregistrer" : "Ajouter la session"}
             </Button>

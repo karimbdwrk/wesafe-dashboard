@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Loader2, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, FileUp, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,19 +18,19 @@ import {
 } from "@/lib/training/center";
 import { DOCUMENT_STATUS, errorMessage, formatDate } from "@/lib/training/training";
 
-import { StatusBadge, ViewDocumentButton } from "../../formation/_components/training-ui";
-import { CenterPageSkeleton } from "../_components/center-ui";
+import { ViewDocumentButton } from "../../formation/_components/training-ui";
+import { CenterPageSkeleton, ListGroup, Meter, PageHeader, StatusPill } from "../_components/center-ui";
 
 const MISSING = { missing: { label: "À envoyer", className: "bg-primary/10 text-primary" } };
 
 /** Texte d'état d'un document, selon son statut. */
 function statusText(doc) {
-  if (!doc) return "Pas encore envoyé.";
+  if (!doc) return null;
   switch (doc.status) {
     case "pending":
       return `Envoyé le ${formatDate(doc.created_at)}, en cours de vérification.`;
     case "verified":
-      return doc.expires_at ? `Validé, valable jusqu'au ${formatDate(doc.expires_at)}.` : "Validé.";
+      return doc.expires_at ? `Valable jusqu'au ${formatDate(doc.expires_at)}.` : null;
     case "rejected":
       return `Refusé${doc.rejection_reason ? ` : ${doc.rejection_reason}` : "."} Envoyez une nouvelle version.`;
     case "expired":
@@ -68,7 +68,7 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-lg border border-dashed p-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-xl bg-muted/50 p-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`file-${def.code}`}>Fichier (PDF, JPG, PNG ou WebP, 10 Mo max)</Label>
         <Input
@@ -116,11 +116,11 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
       )}
       <div className="flex justify-end gap-2">
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={submitting}>
+          <Button type="button" variant="ghost" className="rounded-full" onClick={onCancel} disabled={submitting}>
             Annuler
           </Button>
         )}
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" className="rounded-full" disabled={submitting}>
           {submitting ? (
             <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
           ) : (
@@ -133,30 +133,52 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
   );
 }
 
+const STATUS_ICON = {
+  verified: { icon: CheckCircle2, className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  pending: { icon: Clock, className: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  rejected: { icon: AlertCircle, className: "bg-destructive/10 text-destructive" },
+  expired: { icon: AlertCircle, className: "bg-destructive/10 text-destructive" },
+  missing: { icon: FileUp, className: "bg-primary/10 text-primary" },
+};
+
 /** Un document légal : état, consultation, envoi ou renouvellement. */
-function DocumentCard({ def, center, documents, onChange }) {
+function DocumentRow({ def, center, documents, onChange }) {
   const current = getCurrentCenterDocument(documents, def.code);
   const [editing, setEditing] = useState(false);
   // Formulaire ouvert d'office quand il faut agir
   const needsUpload = !current || current.status === "rejected" || current.status === "expired";
   const showForm = needsUpload || editing;
+  const status = current?.status ?? "missing";
+  const { icon: Icon, className: iconClass } = STATUS_ICON[status] ?? STATUS_ICON.missing;
+  const text = statusText(current);
 
   return (
-    <section id={def.code} className="flex scroll-mt-20 flex-col gap-3 rounded-xl border bg-card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{def.label}</h2>
+    <li id={def.code} className="flex scroll-mt-20 flex-col gap-4 px-4 py-4 sm:px-5">
+      <div className="flex items-start gap-3.5">
+        <span
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full ${iconClass}`}
+          aria-hidden="true"
+        >
+          <Icon className="size-[1.125rem]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="font-medium text-[0.9375rem] tracking-[-0.005em]">{def.label}</h2>
+            <StatusPill map={{ ...DOCUMENT_STATUS, ...MISSING }} status={status} />
+          </div>
           <p className="text-muted-foreground text-sm">{def.description}</p>
+          {text && (
+            <p
+              className={`mt-1 text-sm ${current?.status === "rejected" || current?.status === "expired" ? "text-destructive" : ""}`}
+            >
+              {text}
+            </p>
+          )}
         </div>
-        <StatusBadge map={{ ...DOCUMENT_STATUS, ...MISSING }} status={current?.status ?? "missing"} />
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className={`text-sm ${current?.status === "rejected" ? "text-destructive" : ""}`}>{statusText(current)}</p>
         {current && !showForm && (
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <ViewDocumentButton filePath={current.file_path} />
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={() => setEditing(true)}>
               {current.status === "pending" ? "Remplacer" : "Renouveler"}
             </Button>
           </div>
@@ -164,18 +186,20 @@ function DocumentCard({ def, center, documents, onChange }) {
       </div>
 
       {showForm && (
-        <UploadForm
-          def={def}
-          center={center}
-          current={current}
-          onDone={() => {
-            setEditing(false);
-            onChange();
-          }}
-          onCancel={editing ? () => setEditing(false) : null}
-        />
+        <div className="sm:pl-[3.375rem]">
+          <UploadForm
+            def={def}
+            center={center}
+            current={current}
+            onDone={() => {
+              setEditing(false);
+              onChange();
+            }}
+            onCancel={editing ? () => setEditing(false) : null}
+          />
+        </div>
       )}
-    </section>
+    </li>
   );
 }
 
@@ -198,18 +222,29 @@ export default function CenterDocumentsPage() {
 
   if (loading) return <CenterPageSkeleton />;
 
+  const validated = CENTER_DOCUMENTS.filter(
+    (def) => getCurrentCenterDocument(documents, def.code)?.status === "verified",
+  ).length;
+
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">Documents légaux</h1>
-        <p className="text-muted-foreground text-sm">
-          Vérifiés une seule fois par notre équipe pour l&apos;ensemble de vos formations. Pensez à renouveler ceux qui
-          expirent : vos formations sont masquées tant qu&apos;un document est expiré.
-        </p>
-      </div>
-      {CENTER_DOCUMENTS.map((def) => (
-        <DocumentCard key={def.code} def={def} center={center} documents={documents} onChange={load} />
-      ))}
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Documents légaux"
+        description="Vérifiés une seule fois par notre équipe pour l'ensemble de vos formations. Pensez à renouveler ceux qui expirent : vos formations sont masquées tant qu'un document est expiré."
+        actions={
+          <div className="flex w-44 flex-col gap-1.5">
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {validated}/{CENTER_DOCUMENTS.length} documents validés
+            </span>
+            <Meter goal value={validated} max={CENTER_DOCUMENTS.length} label="Documents validés" />
+          </div>
+        }
+      />
+      <ListGroup>
+        {CENTER_DOCUMENTS.map((def) => (
+          <DocumentRow key={def.code} def={def} center={center} documents={documents} onChange={load} />
+        ))}
+      </ListGroup>
     </div>
   );
 }

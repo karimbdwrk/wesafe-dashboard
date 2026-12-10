@@ -13,9 +13,8 @@ import { supabase } from "@/lib/supabase/supabaseClient";
 import { fetchMyCenter, formatNda, formatSiret } from "@/lib/training/center";
 import { CENTER_STATUS, errorMessage } from "@/lib/training/training";
 
-import { StatusBadge } from "../../formation/_components/training-ui";
 import { AddressField } from "../_components/address-field";
-import { CenterPageSkeleton } from "../_components/center-ui";
+import { CenterPageSkeleton, FormActions, FormSection, PageHeader, StatusPill } from "../_components/center-ui";
 
 /** Fiche du centre : coordonnées modifiables, SIRET/NDA figés une fois le centre vérifié. */
 export default function CenterProfilePage() {
@@ -23,11 +22,12 @@ export default function CenterProfilePage() {
   const [form, setForm] = useState(null);
   const [address, setAddress] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(null);
 
   useEffect(() => {
     fetchMyCenter().then(({ center }) => {
       setCenter(center);
-      setForm({
+      const initialForm = {
         name: center?.name ?? "",
         description: center?.description ?? "",
         email: center?.email ?? "",
@@ -35,8 +35,9 @@ export default function CenterProfilePage() {
         website: center?.website ?? "",
         siret: center?.siret ?? "",
         nda_number: center?.nda_number ?? "",
-      });
-      setAddress(
+      };
+      setForm(initialForm);
+      const initialAddress =
         center?.street || center?.city
           ? {
               street: center.street,
@@ -46,8 +47,9 @@ export default function CenterProfilePage() {
               latitude: center.latitude,
               longitude: center.longitude,
             }
-          : null,
-      );
+          : null;
+      setAddress(initialAddress);
+      setSaved(JSON.stringify([initialForm, initialAddress]));
     });
   }, []);
 
@@ -58,6 +60,8 @@ export default function CenterProfilePage() {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const digits = (key, max) => (e) =>
     setForm((f) => ({ ...f, [key]: e.target.value.replace(/\D/g, "").slice(0, max) }));
+
+  const dirty = JSON.stringify([form, address]) !== saved;
 
   let formError = "";
   if (!form.name.trim()) formError = "Le nom du centre est obligatoire.";
@@ -87,87 +91,92 @@ export default function CenterProfilePage() {
     setSaving(false);
     if (error) return toast.error(errorMessage(error, "Enregistrement impossible."));
     setCenter((c) => ({ ...c, ...payload }));
+    setSaved(JSON.stringify([form, address]));
     toast.success("Fiche du centre enregistrée.");
   }
 
   return (
-    <form onSubmit={handleSave} className="flex max-w-3xl flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-bold text-2xl tracking-tight">Mon centre</h1>
-          <p className="text-muted-foreground text-sm">Ces informations sont visibles par les candidats.</p>
-        </div>
-        {center?.status && <StatusBadge map={CENTER_STATUS} status={center.status} />}
+    <form onSubmit={handleSave} className="flex flex-col gap-8">
+      <PageHeader
+        title="Mon centre"
+        description="Ces informations apparaissent sur votre page publique et sur vos formations."
+        meta={center?.status && <StatusPill map={CENTER_STATUS} status={center.status} />}
+      />
+
+      <div className="flex flex-col gap-8">
+        <FormSection title="Présentation" description="Le nom et le texte que voient les candidats.">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="name">Nom du centre</Label>
+            <Input id="name" value={form.name} onChange={set("name")} required />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="description">Description</Label>
+            <Textarea id="description" rows={5} value={form.description} onChange={set("description")} />
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Coordonnées"
+          description="L'adresse sert aussi à vous situer dans la recherche par département."
+        >
+          <AddressField value={address} onChange={setAddress} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="email">Email de contact</Label>
+              <Input id="email" type="email" value={form.email} onChange={set("email")} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="phone">Téléphone</Label>
+              <Input id="phone" type="tel" value={form.phone} onChange={set("phone")} />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="website">Site web</Label>
+            <Input id="website" type="url" placeholder="https://" value={form.website} onChange={set("website")} />
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Identification"
+          description={
+            identityLocked
+              ? "Votre centre est vérifié : pour modifier le SIRET ou le NDA, contactez le support."
+              : "Utilisés par notre équipe pour vérifier votre centre."
+          }
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="siret">SIRET</Label>
+              <Input
+                id="siret"
+                inputMode="numeric"
+                className="tabular-nums"
+                value={identityLocked ? formatSiret(form.siret) : form.siret}
+                onChange={digits("siret", 14)}
+                disabled={identityLocked}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="nda">Déclaration d&apos;activité (NDA)</Label>
+              <Input
+                id="nda"
+                inputMode="numeric"
+                className="tabular-nums"
+                value={identityLocked ? formatNda(form.nda_number) : form.nda_number}
+                onChange={digits("nda_number", 11)}
+                disabled={identityLocked}
+              />
+            </div>
+          </div>
+        </FormSection>
       </div>
 
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Présentation</h2>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="name">Nom du centre</Label>
-          <Input id="name" value={form.name} onChange={set("name")} required />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="description">Description</Label>
-          <Textarea id="description" rows={4} value={form.description} onChange={set("description")} />
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Coordonnées</h2>
-        <AddressField value={address} onChange={setAddress} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="email">Email de contact</Label>
-            <Input id="email" type="email" value={form.email} onChange={set("email")} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="phone">Téléphone</Label>
-            <Input id="phone" type="tel" value={form.phone} onChange={set("phone")} />
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="website">Site web</Label>
-          <Input id="website" type="url" placeholder="https://" value={form.website} onChange={set("website")} />
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Identification</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="siret">SIRET</Label>
-            <Input
-              id="siret"
-              inputMode="numeric"
-              value={identityLocked ? formatSiret(form.siret) : form.siret}
-              onChange={digits("siret", 14)}
-              disabled={identityLocked}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="nda">Numéro de déclaration d&apos;activité (NDA)</Label>
-            <Input
-              id="nda"
-              inputMode="numeric"
-              value={identityLocked ? formatNda(form.nda_number) : form.nda_number}
-              onChange={digits("nda_number", 11)}
-              disabled={identityLocked}
-            />
-          </div>
-        </div>
-        {identityLocked && (
-          <p className="text-muted-foreground text-xs">
-            Votre centre est vérifié : pour modifier le SIRET ou le NDA, contactez le support.
-          </p>
-        )}
-      </section>
-
-      <div className="flex justify-end">
-        <Button type="submit" disabled={saving}>
+      <FormActions status={dirty ? "Modifications non enregistrées" : "À jour"}>
+        <Button type="submit" className="rounded-full" disabled={saving || !dirty}>
           {saving && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
           Enregistrer
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

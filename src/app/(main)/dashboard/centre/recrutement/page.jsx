@@ -4,16 +4,22 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { Briefcase, ChevronRight, Plus } from "lucide-react";
+import { Briefcase, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { contractLabel, currentUserId, JOB_OFFER_STATUS, locationLabel } from "@/lib/training/catalog";
 
-import { StatusBadge } from "../../formation/_components/training-ui";
-import { CenterPageSkeleton } from "../_components/center-ui";
+import {
+  CenterPageSkeleton,
+  EmptyState,
+  ListGroup,
+  ListRow,
+  PageHeader,
+  Segmented,
+  StatusPill,
+} from "../_components/center-ui";
 
 const FILTERS = [
   { key: "published", label: "Publiées" },
@@ -53,79 +59,74 @@ export default function CenterJobOffersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-bold text-2xl tracking-tight">Recruter des formateurs</h1>
-          <p className="text-muted-foreground text-sm">
-            Publiez une offre : les candidats WeSafe postulent et celui que vous retenez rejoint vos formateurs.
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/dashboard/centre/recrutement/nouvelle">
-            <Plus className="mr-1.5 size-4" aria-hidden="true" />
-            Nouvelle offre
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Recruter des formateurs"
+        description="Publiez une offre : les candidats WeSafe postulent, et celui que vous retenez rejoint vos formateurs."
+        actions={
+          <Button asChild className="rounded-full">
+            <Link href="/dashboard/centre/recrutement/nouvelle">
+              <Plus className="mr-1 size-4" aria-hidden="true" />
+              Nouvelle offre
+            </Link>
+          </Button>
+        }
+      />
 
       {!canRecruit && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
-          <span>
-            La publication d&apos;offres est réservée à l&apos;offre Premium. Vous pouvez préparer vos brouillons.
-          </span>
-          <Button size="sm" variant="outline" asChild>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary/6 p-4 ring-1 ring-primary/20 ring-inset">
+          <Sparkles className="size-5 shrink-0 text-primary" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm">
+            La publication d&apos;offres est réservée à l&apos;offre Premium. Vous pouvez déjà préparer vos brouillons.
+          </p>
+          <Button size="sm" variant="outline" asChild className="rounded-full">
             <Link href="/dashboard/abonnement-centre">Voir les offres</Link>
           </Button>
         </div>
       )}
 
-      <Tabs value={filter} onValueChange={setFilter}>
-        <TabsList>
-          {FILTERS.map((f) => (
-            <TabsTrigger key={f.key} value={f.key}>
-              {f.label} ({offers.filter((o) => o.status === f.key).length})
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <Segmented
+        label="Filtrer les offres"
+        value={filter}
+        onChange={setFilter}
+        options={FILTERS.map((f) => ({ ...f, count: offers.filter((o) => o.status === f.key).length }))}
+      />
 
       {visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
-          <Briefcase className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">Aucune offre dans cette liste</p>
-        </div>
+        <EmptyState
+          icon={Briefcase}
+          title="Aucune offre dans cette liste"
+          description={filter === "published" ? "Rédigez une offre pour trouver votre prochain formateur." : undefined}
+        />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ListGroup>
           {visible.map((o) => {
             const pending = (o.trainer_job_applications ?? []).filter((a) => a.status === "applied").length;
             return (
-              <li key={o.id}>
-                <Link
-                  href={`/dashboard/centre/recrutement/${o.id}`}
-                  className="flex items-center gap-4 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{o.title}</p>
-                    <p className="truncate text-muted-foreground text-sm">
-                      {[
-                        contractLabel(o.contract_type),
-                        o.location_type === "remote" ? "À distance" : o.city || locationLabel(o.location_type),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      {" · "}
-                      {pending
-                        ? `${pending} candidature${pending > 1 ? "s" : ""} à examiner`
-                        : "Aucune candidature en attente"}
-                    </p>
-                  </div>
-                  <StatusBadge map={JOB_OFFER_STATUS} status={o.status} />
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              </li>
+              <ListRow
+                key={o.id}
+                href={`/dashboard/centre/recrutement/${o.id}`}
+                icon={Briefcase}
+                title={o.title}
+                subtitle={[
+                  contractLabel(o.contract_type),
+                  o.location_type === "remote" ? "À distance" : o.city || locationLabel(o.location_type),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={
+                  <span className="flex shrink-0 items-center gap-2">
+                    {pending > 0 && (
+                      <span className="hidden rounded-full bg-amber-500/12 px-2.5 py-0.5 font-medium text-amber-700 text-xs sm:inline dark:text-amber-300">
+                        {pending} à examiner
+                      </span>
+                    )}
+                    <StatusPill map={JOB_OFFER_STATUS} status={o.status} />
+                  </span>
+                }
+              />
             );
           })}
-        </ul>
+        </ListGroup>
       )}
     </div>
   );

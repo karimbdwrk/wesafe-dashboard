@@ -9,7 +9,6 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,7 +26,14 @@ import {
 import { fetchMyCenter } from "@/lib/training/center";
 
 import { AddressField, addressColumns, addressFromRow } from "../../_components/address-field";
-import { CenterPageSkeleton } from "../../_components/center-ui";
+import {
+  CenterPageSkeleton,
+  FormActions,
+  FormSection,
+  PageHeader,
+  Segmented,
+  ToggleChip,
+} from "../../_components/center-ui";
 
 /** Création (enregistrée en brouillon) ou modification d'une offre « Formateur … ». */
 export function OfferForm({ offerId }) {
@@ -128,116 +134,109 @@ export function OfferForm({ offerId }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">
-          {isEdit ? "Modifier l'offre" : "Nouvelle offre de formateur"}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          Le candidat retenu rejoint automatiquement vos formateurs. Il fera ensuite vérifier ses spécialités.
-        </p>
-      </div>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+      <PageHeader
+        back={
+          isEdit
+            ? { href: `/dashboard/centre/recrutement/${offerId}`, label: "Retour à l'offre" }
+            : { href: "/dashboard/centre/recrutement", label: "Recruter des formateurs" }
+        }
+        title={isEdit ? "Modifier l'offre" : "Nouvelle offre de formateur"}
+        description="Le candidat retenu rejoint automatiquement vos formateurs. Il fera ensuite vérifier ses spécialités."
+      />
 
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Spécialités recherchées</h2>
-        <div className="max-h-72 overflow-y-auto rounded-lg border p-3">
+      <div className="flex flex-col gap-8">
+        <FormSection
+          title="Spécialités recherchées"
+          description={
+            form.category_codes.length
+              ? `${form.category_codes.length} sélectionnée${form.category_codes.length > 1 ? "s" : ""}.`
+              : "Choisissez au moins une spécialité."
+          }
+        >
           {TRAINING_FAMILIES.map((family) => {
             const items = categories.filter((c) => c.family === family.code);
             if (!items.length) return null;
             return (
-              <fieldset key={family.code} className="mb-3 flex flex-col gap-1.5 last:mb-0">
-                <legend className="mb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-                  {family.label}
-                </legend>
-                {items.map((c) => (
-                  <Label key={c.code} className="flex items-center gap-2 font-normal">
-                    <Checkbox
-                      checked={form.category_codes.includes(c.code)}
-                      onCheckedChange={(checked) => toggleCode(c.code, checked === true)}
-                    />
-                    {c.label}
-                  </Label>
-                ))}
+              <fieldset key={family.code} className="flex flex-col gap-2">
+                <legend className="mb-2 font-medium text-muted-foreground text-xs">{family.label}</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {items.map((c) => {
+                    const on = form.category_codes.includes(c.code);
+                    return (
+                      <ToggleChip key={c.code} pressed={on} onToggle={(next) => toggleCode(c.code, next)}>
+                        {c.label}
+                      </ToggleChip>
+                    );
+                  })}
+                </div>
               </fieldset>
             );
           })}
-        </div>
-        {form.category_codes.length > 0 && (
-          <p className="text-muted-foreground text-sm">{form.category_codes.map(labelOf).join(", ")}</p>
-        )}
-      </section>
+        </FormSection>
 
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Poste</h2>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="title">Intitulé</Label>
-          <Input id="title" value={form.title} onChange={set("title")} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <FormSection title="Poste">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="contract">Contrat</Label>
-            <Select value={form.contract_type} onValueChange={(v) => setForm((f) => ({ ...f, contract_type: v }))}>
-              <SelectTrigger id="contract" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TRAINER_CONTRACT_TYPES.map((c) => (
-                  <SelectItem key={c.key} value={c.key}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor="title">Intitulé</Label>
+            <Input id="title" value={form.title} onChange={set("title")} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="contract">Contrat</Label>
+              <Select value={form.contract_type} onValueChange={(v) => setForm((f) => ({ ...f, contract_type: v }))}>
+                <SelectTrigger id="contract" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TRAINER_CONTRACT_TYPES.map((c) => (
+                    <SelectItem key={c.key} value={c.key}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="pay">Rémunération</Label>
+              <Input id="pay" placeholder="250 € / jour" value={form.pay} onChange={set("pay")} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="start">Début (facultatif)</Label>
+              <Input id="start" type="date" min={tomorrowISO()} value={form.start_date} onChange={set("start_date")} />
+            </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="pay">Rémunération</Label>
-            <Input id="pay" placeholder="250 € / jour" value={form.pay} onChange={set("pay")} />
+            <Label htmlFor="description">Description</Label>
+            <Textarea id="description" rows={4} value={form.description} onChange={set("description")} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="start">Début (facultatif)</Label>
-            <Input id="start" type="date" min={tomorrowISO()} value={form.start_date} onChange={set("start_date")} />
+            <Label htmlFor="requirements">Profil recherché</Label>
+            <Textarea id="requirements" rows={3} value={form.requirements} onChange={set("requirements")} />
           </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="description">Description</Label>
-          <Textarea id="description" rows={4} value={form.description} onChange={set("description")} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="requirements">Profil recherché</Label>
-          <Textarea id="requirements" rows={3} value={form.requirements} onChange={set("requirements")} />
-        </div>
-      </section>
+        </FormSection>
 
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Lieu</h2>
-        <div className="flex flex-wrap gap-2">
-          {LOCATION_TYPES.map((l) => (
-            <Button
-              key={l.key}
-              type="button"
-              size="sm"
-              variant={form.location_type === l.key ? "default" : "outline"}
-              aria-pressed={form.location_type === l.key}
-              onClick={() => setForm((f) => ({ ...f, location_type: l.key }))}
-            >
-              {l.label}
-            </Button>
-          ))}
-        </div>
-        {needsAddress && <AddressField value={address} onChange={setAddress} />}
-      </section>
+        <FormSection title="Lieu">
+          <Segmented
+            label="Type de lieu"
+            value={form.location_type}
+            onChange={(key) => setForm((f) => ({ ...f, location_type: key }))}
+            options={LOCATION_TYPES.map((l) => ({ key: l.key, label: l.label }))}
+          />
+          {needsAddress && <AddressField value={address} onChange={setAddress} />}
+        </FormSection>
+      </div>
 
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" asChild>
+      <FormActions>
+        <Button type="button" variant="ghost" className="rounded-full" asChild>
           <Link href={isEdit ? `/dashboard/centre/recrutement/${offerId}` : "/dashboard/centre/recrutement"}>
             Annuler
           </Link>
         </Button>
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" className="rounded-full" disabled={submitting}>
           {submitting && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
           {isEdit ? "Enregistrer" : "Créer le brouillon"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

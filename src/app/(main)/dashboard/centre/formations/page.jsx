@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { BookOpen, ChevronRight, Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
   currentUserId,
@@ -20,7 +19,15 @@ import {
   upcomingSessions,
 } from "@/lib/training/catalog";
 
-import { CenterPageSkeleton } from "../_components/center-ui";
+import {
+  CenterPageSkeleton,
+  EmptyState,
+  ListGroup,
+  ListRow,
+  PageHeader,
+  Pill,
+  Segmented,
+} from "../_components/center-ui";
 
 const FILTERS = [
   { key: "published", label: "Publiées" },
@@ -64,73 +71,65 @@ export default function CenterTrainingsPage() {
 
   const visible = trainings.filter((t) => t.status === filter);
 
+  const newButton = (
+    <Button asChild className="rounded-full">
+      <Link href="/dashboard/centre/formations/nouvelle">
+        <Plus className="mr-1 size-4" aria-hidden="true" />
+        Nouvelle formation
+      </Link>
+    </Button>
+  );
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-bold text-2xl tracking-tight">Mes formations</h1>
-          <p className="text-muted-foreground text-sm">
-            Créez vos formations, programmez leurs sessions et publiez-les.
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/dashboard/centre/formations/nouvelle">
-            <Plus className="mr-1.5 size-4" aria-hidden="true" />
-            Nouvelle formation
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Mes formations"
+        description="Créez vos formations, programmez leurs sessions et publiez-les dans le catalogue WeSafe."
+        actions={newButton}
+      />
 
-      <Tabs value={filter} onValueChange={setFilter}>
-        <TabsList>
-          {FILTERS.map((f) => (
-            <TabsTrigger key={f.key} value={f.key}>
-              {f.label} ({trainings.filter((t) => t.status === f.key).length})
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <Segmented
+        label="Filtrer les formations"
+        value={filter}
+        onChange={setFilter}
+        options={FILTERS.map((f) => ({ ...f, count: trainings.filter((t) => t.status === f.key).length }))}
+      />
 
       {visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
-          <BookOpen className="size-8 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">Aucune formation {FILTERS.find((f) => f.key === filter).label.toLowerCase()}</p>
-          {filter !== "archived" && (
-            <p className="text-muted-foreground text-sm">
-              Commencez par créer une formation, puis ajoutez ses sessions.
-            </p>
-          )}
-        </div>
+        <EmptyState
+          icon={BookOpen}
+          title={`Aucune formation ${FILTERS.find((f) => f.key === filter).label.toLowerCase()}`}
+          description={
+            filter !== "archived" ? "Commencez par créer une formation, puis ajoutez ses sessions." : undefined
+          }
+          action={filter !== "archived" && trainings.length === 0 ? newButton : undefined}
+        />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ListGroup>
           {visible.map((t) => {
             const next = upcomingSessions(t.training_sessions)[0];
             const vis = trainingVisibility(t, visibility[t.id]);
             return (
-              <li key={t.id}>
-                <Link
-                  href={`/dashboard/centre/formations/${t.id}`}
-                  className="flex items-center gap-4 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{t.title}</p>
-                    <p className="truncate text-muted-foreground text-sm">
-                      {labels[t.category_code] ?? t.category_code}
-                      {" · "}
-                      {next
-                        ? `Prochaine session : ${formatSessionDates(next.start_date, next.end_date)} (${next.seats_taken}/${next.capacity} inscrits)`
-                        : "Aucune session à venir"}
-                    </p>
-                  </div>
-                  <span className={`rounded-md px-2 py-0.5 font-medium text-xs ${toneClass(vis.tone)}`}>
+              <ListRow
+                key={t.id}
+                href={`/dashboard/centre/formations/${t.id}`}
+                icon={BookOpen}
+                title={t.title}
+                subtitle={[
+                  labels[t.category_code] ?? t.category_code,
+                  next
+                    ? `Prochaine session : ${formatSessionDates(next.start_date, next.end_date)} · ${next.seats_taken}/${next.capacity} inscrits`
+                    : "Aucune session à venir",
+                ].join(" · ")}
+                trailing={
+                  <Pill className={toneClass(vis.tone)}>
                     {t.status === "published" ? vis.label : TRAINING_STATUS[t.status].label}
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              </li>
+                  </Pill>
+                }
+              />
             );
           })}
-        </ul>
+        </ListGroup>
       )}
     </div>
   );

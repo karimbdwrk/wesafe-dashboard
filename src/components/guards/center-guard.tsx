@@ -55,9 +55,12 @@ export function CenterGuard({ children }: { children: React.ReactNode }) {
 
   if (!status) return null;
 
-  if (isCenterPathLocked(pathname, isCenterVerified({ status }))) return <CenterLocked status={status} />;
-
-  return <>{children}</>;
+  // Largeur de lecture confortable pour tout l'espace centre
+  return (
+    <div className="mx-auto w-full max-w-5xl pb-10">
+      {isCenterPathLocked(pathname, isCenterVerified({ status })) ? <CenterLocked status={status} /> : children}
+    </div>
+  );
 }
 
 function CenterLocked({ status }: { status: string }) {
@@ -66,16 +69,16 @@ function CenterLocked({ status }: { status: string }) {
       <div className="flex size-14 items-center justify-center rounded-2xl bg-muted">
         <Lock className="size-6 text-muted-foreground" aria-hidden="true" />
       </div>
-      <h1 className="font-bold text-xl tracking-tight">Disponible après la validation de votre centre</h1>
+      <h1 className="font-semibold text-xl tracking-[-0.02em]">Disponible après la validation de votre centre</h1>
       <p className="text-muted-foreground text-sm leading-relaxed">{centerLockMessage(status)}</p>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button asChild>
+        <Button asChild className="rounded-full">
           <Link href="/dashboard/centre/documents">
             <FileText className="mr-1.5 size-4" aria-hidden="true" />
             Mes documents légaux
           </Link>
         </Button>
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className="rounded-full">
           <Link href="/dashboard/centre">Retour à l'accueil</Link>
         </Button>
       </div>

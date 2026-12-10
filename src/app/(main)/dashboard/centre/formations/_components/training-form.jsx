@@ -5,11 +5,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Loader2 } from "lucide-react";
+import { Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -38,7 +37,14 @@ import { fetchMyCenter } from "@/lib/training/center";
 import { documentLabel } from "@/lib/training/training";
 
 import { AddressField, addressColumns, addressFromRow } from "../../_components/address-field";
-import { CenterPageSkeleton } from "../../_components/center-ui";
+import {
+  CenterPageSkeleton,
+  FormActions,
+  FormSection,
+  PageHeader,
+  Segmented,
+  ToggleChip,
+} from "../../_components/center-ui";
 
 const decimalInput = (n) => (n == null ? "" : String(n).replace(".", ","));
 
@@ -158,125 +164,125 @@ export function TrainingForm({ trainingId }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">{isEdit ? "Modifier la formation" : "Nouvelle formation"}</h1>
-        <p className="text-muted-foreground text-sm">
-          {isEdit
+    <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+      <PageHeader
+        back={
+          isEdit
+            ? { href: `/dashboard/centre/formations/${trainingId}`, label: "Retour à la formation" }
+            : { href: "/dashboard/centre/formations", label: "Mes formations" }
+        }
+        title={isEdit ? "Modifier la formation" : "Nouvelle formation"}
+        description={
+          isEdit
             ? "Les modifications sont visibles tout de suite si la formation est publiée."
-            : "Elle est enregistrée en brouillon : vous la publierez après avoir ajouté une session."}
-        </p>
+            : "Elle est enregistrée en brouillon : vous la publierez après avoir ajouté une session."
+        }
+      />
+
+      <div className="flex flex-col gap-8">
+        <FormSection title="Formation" description="La catégorie détermine les documents exigés des formateurs.">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="category">Catégorie</Label>
+            <Select value={form.category_code} onValueChange={selectCategory}>
+              <SelectTrigger id="category" className="w-full">
+                <SelectValue placeholder="Choisir une catégorie" />
+              </SelectTrigger>
+              <SelectContent>
+                {TRAINING_FAMILIES.map((family) => {
+                  const items = categories.filter((c) => c.family === family.code);
+                  if (!items.length) return null;
+                  return (
+                    <SelectGroup key={family.code}>
+                      <SelectLabel>{family.label}</SelectLabel>
+                      {items.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+          {category && (
+            <div className="flex gap-3 rounded-xl bg-muted/60 p-3.5 text-sm">
+              <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div>
+                <p className="font-medium">Documents exigés des formateurs assignés</p>
+                <p className="text-muted-foreground">
+                  {["Pièce d'identité", ...requirements.map(documentLabel)].join(" · ")}
+                </p>
+                <p className="mt-1 text-muted-foreground text-xs">
+                  Assigner un formateur est facultatif. S&apos;il y en a, chacun doit être vérifié pour cette catégorie
+                  pour que la formation soit visible.
+                </p>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="title">Intitulé</Label>
+            <Input id="title" value={form.title} onChange={set("title")} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="description">Description</Label>
+            <Textarea id="description" rows={4} value={form.description} onChange={set("description")} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="prerequisites">Prérequis</Label>
+            <Textarea id="prerequisites" rows={2} value={form.prerequisites} onChange={set("prerequisites")} />
+          </div>
+        </FormSection>
+
+        <FormSection title="Durée et tarif" description="Le candidat règle directement auprès de votre centre.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="hours">Durée (heures)</Label>
+              <Input id="hours" inputMode="decimal" placeholder="35" value={form.hours} onChange={set("hours")} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="price">Prix indicatif (€)</Label>
+              <Input id="price" inputMode="decimal" placeholder="1 250" value={form.price} onChange={set("price")} />
+            </div>
+          </div>
+          <fieldset>
+            <legend className="mb-2 font-medium text-sm">Financements acceptés</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {FUNDING_OPTIONS.map((f) => (
+                <ToggleChip
+                  key={f.code}
+                  pressed={form.funding.includes(f.code)}
+                  onToggle={(next) => toggleFunding(f.code, next)}
+                >
+                  {f.label}
+                </ToggleChip>
+              ))}
+            </div>
+          </fieldset>
+        </FormSection>
+
+        <FormSection title="Lieu">
+          <Segmented
+            label="Type de lieu"
+            value={form.location_type}
+            onChange={(key) => setForm((f) => ({ ...f, location_type: key }))}
+            options={LOCATION_TYPES.map((l) => ({ key: l.key, label: l.label }))}
+          />
+          {needsAddress && <AddressField value={address} onChange={setAddress} />}
+        </FormSection>
       </div>
 
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Formation</h2>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="category">Catégorie</Label>
-          <Select value={form.category_code} onValueChange={selectCategory}>
-            <SelectTrigger id="category" className="w-full">
-              <SelectValue placeholder="Choisir une catégorie" />
-            </SelectTrigger>
-            <SelectContent>
-              {TRAINING_FAMILIES.map((family) => {
-                const items = categories.filter((c) => c.family === family.code);
-                if (!items.length) return null;
-                return (
-                  <SelectGroup key={family.code}>
-                    <SelectLabel>{family.label}</SelectLabel>
-                    {items.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        {c.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        </div>
-        {category && (
-          <div className="rounded-lg bg-muted/60 p-3 text-sm">
-            <p className="font-medium">Documents exigés des formateurs assignés</p>
-            <p className="text-muted-foreground">
-              {["Pièce d'identité", ...requirements.map(documentLabel)].join(" · ")}
-            </p>
-            <p className="mt-1 text-muted-foreground text-xs">
-              Assigner un formateur est facultatif. S&apos;il y en a, chacun doit être vérifié pour cette catégorie pour
-              que la formation soit visible.
-            </p>
-          </div>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="title">Intitulé</Label>
-          <Input id="title" value={form.title} onChange={set("title")} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="description">Description</Label>
-          <Textarea id="description" rows={4} value={form.description} onChange={set("description")} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="prerequisites">Prérequis</Label>
-          <Textarea id="prerequisites" rows={2} value={form.prerequisites} onChange={set("prerequisites")} />
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Durée et tarif</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hours">Durée (heures)</Label>
-            <Input id="hours" inputMode="decimal" placeholder="35" value={form.hours} onChange={set("hours")} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="price">Prix indicatif (€)</Label>
-            <Input id="price" inputMode="decimal" placeholder="1 250" value={form.price} onChange={set("price")} />
-          </div>
-        </div>
-        <p className="text-muted-foreground text-xs">Le candidat règle directement auprès de votre centre.</p>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-medium text-sm">Financements acceptés</legend>
-          {FUNDING_OPTIONS.map((f) => (
-            <Label key={f.code} className="flex items-center gap-2 font-normal">
-              <Checkbox
-                checked={form.funding.includes(f.code)}
-                onCheckedChange={(checked) => toggleFunding(f.code, checked === true)}
-              />
-              {f.label}
-            </Label>
-          ))}
-        </fieldset>
-      </section>
-
-      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-        <h2 className="font-semibold">Lieu</h2>
-        <div className="flex flex-wrap gap-2">
-          {LOCATION_TYPES.map((l) => (
-            <Button
-              key={l.key}
-              type="button"
-              size="sm"
-              variant={form.location_type === l.key ? "default" : "outline"}
-              aria-pressed={form.location_type === l.key}
-              onClick={() => setForm((f) => ({ ...f, location_type: l.key }))}
-            >
-              {l.label}
-            </Button>
-          ))}
-        </div>
-        {needsAddress && <AddressField value={address} onChange={setAddress} />}
-      </section>
-
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" asChild>
+      <FormActions>
+        <Button type="button" variant="ghost" className="rounded-full" asChild>
           <Link href={isEdit ? `/dashboard/centre/formations/${trainingId}` : "/dashboard/centre/formations"}>
             Annuler
           </Link>
         </Button>
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" className="rounded-full" disabled={submitting}>
           {submitting && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
           {isEdit ? "Enregistrer" : "Créer le brouillon"}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
