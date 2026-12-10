@@ -49,32 +49,36 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
   const [saving, setSaving] = useState(null);
   const [reasonFor, setReasonFor] = useState(null);
 
+  // Identifiant lu une seule fois avec `?.` : le React Compiler suit les dépendances au
+  // niveau des propriétés et lirait `center.id` à chaque rendu, même panneau fermé (center = null).
+  const centerId = center?.id;
+
   useEffect(() => {
-    if (!center) return;
+    if (!centerId) return;
     setDocuments(null);
     setTrainersCount(null);
     Promise.all([
       supabase
         .from("training_center_documents")
         .select("id, type, file_path, issued_at, expires_at, status, rejection_reason, created_at")
-        .eq("center_id", center.id)
+        .eq("center_id", centerId)
         .order("created_at", { ascending: false }),
       supabase
         .from("center_trainers")
         .select("trainer_id", { count: "exact", head: true })
-        .eq("center_id", center.id)
+        .eq("center_id", centerId)
         .eq("status", "active"),
     ]).then(([docs, trainers]) => {
       if (docs.error) toast.error("Impossible de charger les documents du centre.");
       setDocuments(docs.data ?? []);
       setTrainersCount(trainers.count ?? 0);
     });
-  }, [center]);
+  }, [centerId]);
 
   async function setStatus(status, reason = null) {
     setSaving(status);
     const { error } = await supabase.rpc("admin_set_center_status", {
-      p_center: center.id,
+      p_center: centerId,
       p_status: status,
       p_reason: reason,
     });

@@ -25,8 +25,11 @@ function TrainerSheet({ trainer, categoryLabels, onClose }) {
   const [documents, setDocuments] = useState(null);
   const [centers, setCenters] = useState(null);
 
+  // Voir CenterSheet : `trainer.id` lu une seule fois, le panneau est rendu fermé avec trainer = null.
+  const trainerId = trainer?.id;
+
   useEffect(() => {
-    if (!trainer) return;
+    if (!trainerId) return;
     setDocuments(null);
     setCenters(null);
     Promise.all([
@@ -35,19 +38,19 @@ function TrainerSheet({ trainer, categoryLabels, onClose }) {
         .select(
           "id, doc_type, category_code, file_path, number, issued_at, expires_at, status, rejection_reason, created_at",
         )
-        .eq("trainer_id", trainer.id)
+        .eq("trainer_id", trainerId)
         .order("created_at", { ascending: false }),
       supabase
         .from("center_trainers")
         .select("status, source, started_at, ended_at, training_centers(name)")
-        .eq("trainer_id", trainer.id)
+        .eq("trainer_id", trainerId)
         .order("started_at", { ascending: false }),
     ]).then(([docs, links]) => {
       if (docs.error || links.error) toast.error("Impossible de charger la fiche du formateur.");
       setDocuments(docs.data ?? []);
       setCenters(links.data ?? []);
     });
-  }, [trainer]);
+  }, [trainerId]);
 
   return (
     <Sheet open={!!trainer} onOpenChange={(open) => !open && onClose()}>
