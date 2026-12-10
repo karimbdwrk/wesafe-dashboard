@@ -595,10 +595,11 @@ export default function ContractPage() {
           ? "Signé par l'entreprise"
           : "En attente de signature";
 
-  // Signature images — live records (not snapshot)
-  const companySigUrl = contract.companies?.signature_url || dc?.signature_url;
-  const companyStampUrl = contract.companies?.stamp_url || dc?.stamp_url;
-  const candidateSigUrl = contract.profiles?.signature_url || dd?.signature_url;
+  // Images de signature (fiches à jour, sinon instantané) : affichées seulement une
+  // fois que la partie a signé, sur la page comme dans le PDF.
+  const companySigUrl = contract.isProSigned ? contract.companies?.signature_url || dc?.signature_url : null;
+  const companyStampUrl = contract.isProSigned ? contract.companies?.stamp_url || dc?.stamp_url : null;
+  const candidateSigUrl = contract.isSigned ? contract.profiles?.signature_url || dd?.signature_url : null;
 
   // Horaires
   const enabledDays = Object.entries(ws).filter(([, v]) => v?.enabled);
