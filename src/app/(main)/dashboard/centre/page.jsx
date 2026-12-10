@@ -46,6 +46,8 @@ import {
 import { CENTER_STATUS, DOCUMENT_STATUS } from "@/lib/training/training";
 import { cn } from "@/lib/utils";
 
+import { CenterStats } from "./_components/center-stats";
+
 const DOC_STATUS = { ...DOCUMENT_STATUS, missing: { label: "À envoyer", className: "bg-primary/10 text-primary" } };
 
 /** Accueil d'un centre de formation : ce qu'il y a à faire maintenant. */
@@ -141,7 +143,7 @@ function Onboarding({ center, documents }) {
       title: "Vos documents légaux",
       description: docsDone
         ? "Les 4 documents ont été envoyés."
-        : `${sent} sur ${total} envoyés : NDA, K-bis, URSSAF et RC pro.`,
+        : `${sent} sur ${total} envoyés : NDA, K-BIS, URSSAF et RC PRO.`,
       done: docsDone,
       href: "/dashboard/centre/documents",
       cta: docsDone ? "Voir" : "Envoyer",
@@ -429,6 +431,9 @@ function VerifiedHome({ center, documents, usage, pendingBookings, trainings }) 
           </ListGroup>
         </aside>
       </div>
+
+      {/* Offres Plus et Premium ; en Standard, encart vers les offres */}
+      <CenterStats centerId={center.id} plan={usage?.plan ?? center?.subscription_status} />
     </div>
   );
 }

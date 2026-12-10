@@ -109,6 +109,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 | ✅ W4. Catalogue & réservations centre | Formations (création, publication, archivage), sessions, assignation des formateurs rattachés, réservations (confirmer/refuser/annuler), formateurs et invitations, offres « Formateur … » et candidatures — pages `/dashboard/centre/{formations,reservations,formateurs,recrutement}` |
 | ✅ W5. Public | Pages `/formations` (filtres catégorie/département) et `/formations/[id]` (JSON-LD `Course`), page centre `/centres/[id]` (JSON-LD `EducationalOrganization`), formules centres sur `/tarifs#centres`, sitemap (revalidé toutes les heures), liens Formations dans l'en-tête et le pied de page, badges App Store / Google Play |
 | ✅ W6. Admin, finance, liens universels | Page admin `/dashboard/contracts` (via `/api/admin/contracts`, super admin), finance incluant les abonnements des centres (renouvellements journalisés via `invoice.paid`), `/dashboard/formation/statistiques`, liens universels `/.well-known/apple-app-site-association` et `assetlinks.json` |
+| ✅ W7. Parité app (déc. 2026) | Accueil centre : bandeau « Compte en attente de validation » (`centerBanner`), statistiques Plus/Premium sous l'activité (`centre/_components/center-stats.jsx`, `centerHasStats`) ; libellés K-BIS / RC PRO ; admin : badge « Débutant » (`profiles.is_beginner`) ; public : section « Vous débutez dans la sécurité ? » sur `/formations` (`BEGINNER_TRAINING_CATEGORIES`) |
 
 ## Espace centre de formation (W3)
 

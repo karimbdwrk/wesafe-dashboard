@@ -32,9 +32,9 @@ export const CENTER_PLAN_LABELS = {
 /** Libellés des documents (miroir de training_document_label() en base). */
 export const DOCUMENT_LABELS = {
   nda: "Déclaration d'activité (NDA)",
-  kbis: "Extrait K-bis",
+  kbis: "Extrait K-BIS",
   urssaf: "Attestation de vigilance URSSAF",
-  rc_pro: "Attestation d'assurance RC pro",
+  rc_pro: "Attestation d'assurance RC PRO",
   identity: "Pièce d'identité",
   cnaps_trainer_card: "Carte professionnelle CNAPS de formateur",
   trainer_certificate: "Attestation de formation de formateur",

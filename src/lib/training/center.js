@@ -26,8 +26,8 @@ export const CENTER_DOCUMENTS = [
   },
   {
     code: "kbis",
-    label: "Extrait K-bis",
-    shortLabel: "K-bis",
+    label: "Extrait K-BIS",
+    shortLabel: "K-BIS",
     description: "Extrait d'immatriculation au RCS de moins de 3 mois.",
     needsIssuedAt: true,
     maxAgeMonths: 3,
@@ -44,8 +44,8 @@ export const CENTER_DOCUMENTS = [
   },
   {
     code: "rc_pro",
-    label: "Attestation d'assurance RC pro",
-    shortLabel: "RC pro",
+    label: "Attestation d'assurance RC PRO",
+    shortLabel: "RC PRO",
     description: "Attestation de responsabilité civile professionnelle en cours de validité.",
     needsIssuedAt: false,
     needsExpiresAt: true,
@@ -130,18 +130,33 @@ export function centerBanner(center, documents = []) {
       message: "Vos formations publiées sont visibles par les candidats.",
     };
   }
-  if (verified + countPendingCenterDocuments(documents) < total) {
+  const sent = verified + countPendingCenterDocuments(documents);
+  const missing = sent < total;
+  // Compte pas encore validé : même bandeau que dans l'app
+  if (center?.status !== "verified") {
+    return {
+      tone: "warning",
+      title: "Compte en attente de validation",
+      message: missing
+        ? `Envoyez vos ${total} documents légaux pour que notre équipe vérifie votre centre (${sent}/${total} envoyé${sent > 1 ? "s" : ""}).`
+        : "Votre centre est en cours de vérification par notre équipe. Vous serez notifié dès que votre compte sera activé (généralement sous 24–48h).",
+      footnote: missing ? null : "En cas de question : support@wesafeapp.fr",
+      cta: missing,
+    };
+  }
+  // Centre déjà vérifié mais un document est à renouveler
+  if (missing) {
     return {
       tone: "info",
       title: "Complétez votre dossier",
-      message: "Envoyez vos 4 documents légaux pour que notre équipe vérifie votre centre.",
+      message: "Un document légal est à renouveler pour que vos formations restent visibles.",
       cta: true,
     };
   }
   return {
     tone: "warning",
     title: "Vérification en cours",
-    message: "Notre équipe vérifie vos documents. Vous serez prévenu dès que votre centre sera validé.",
+    message: "Notre équipe vérifie vos nouveaux documents. Vos formations restent visibles en attendant.",
   };
 }
 

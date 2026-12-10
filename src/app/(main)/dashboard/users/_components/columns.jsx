@@ -494,6 +494,12 @@ function StatusModal({ row, updateRowStatus }) {
           <div className="space-y-1">
             <DialogTitle className="font-semibold text-base">Statut du profil</DialogTitle>
             <p className="text-muted-foreground text-sm">{current.description}</p>
+            {row.original.is_beginner && (
+              <p className="text-emerald-600 text-xs">
+                Débute dans la sécurité : vérifiez l&apos;identité uniquement, aucun document pro n&apos;est attendu. Il
+                ne peut pas postuler aux offres tant qu&apos;il n&apos;a pas de carte pro.
+              </p>
+            )}
           </div>
         </div>
 
@@ -1329,7 +1335,21 @@ export const dashboardColumns = [
   {
     id: "fullname",
     header: "Nom & Prénom",
-    cell: ({ row }) => `${row.original.lastname || ""} ${row.original.firstname || ""}`,
+    cell: ({ row }) => (
+      <span className="inline-flex items-center gap-2">
+        {`${row.original.lastname || ""} ${row.original.firstname || ""}`}
+        {/* Débutant : vérifier l'identité seulement, pas de carte pro attendue */}
+        {row.original.is_beginner && (
+          <Badge
+            variant="outline"
+            className="border-emerald-500/40 text-emerald-600 text-xs"
+            title="Débute dans la sécurité : pas de carte pro ni de diplôme attendu"
+          >
+            Débutant
+          </Badge>
+        )}
+      </span>
+    ),
   },
   // {
   // 	accessorKey: "email",
