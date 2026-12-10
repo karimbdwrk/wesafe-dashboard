@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { CENTER_LOGO_EVENT } from "@/lib/training/center";
 import {
   candidateSidebarItems,
   centerSidebarItems,
@@ -103,6 +104,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     });
   }, []);
 
+  // Logo changé depuis « Mon centre » : mise à jour immédiate
+  useEffect(() => {
+    const onLogo = (e: Event) => {
+      const url = (e as CustomEvent<string>).detail;
+      setNavUser((u) => ({ ...u, avatar: url }));
+    };
+    window.addEventListener(CENTER_LOGO_EVENT, onLogo);
+    return () => window.removeEventListener(CENTER_LOGO_EVENT, onLogo);
+  }, []);
+
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.sidebarVariant,
@@ -123,9 +134,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               // Espace centre : on dit où l'on est (le centre), pas « WeSafe Admin »
               <SidebarMenuButton asChild size="lg" tooltip={navUser.name || "Mon centre"}>
                 <Link prefetch={false} href="/dashboard/centre">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-primary to-brand-secondary">
-                    <Image src="/W-fff.svg" alt="" width={14} height={16} className="h-4 w-auto" aria-hidden="true" />
-                  </span>
+                  {navUser.avatar ? (
+                    <span className="flex size-8 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-white">
+                      {/* biome-ignore lint/performance/noImgElement: logo hébergé sur Supabase Storage, domaine non déclaré pour next/image */}
+                      <img src={navUser.avatar} alt="" className="size-full object-cover" aria-hidden="true" />
+                    </span>
+                  ) : (
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-primary to-brand-secondary">
+                      <Image src="/W-fff.svg" alt="" width={14} height={16} className="h-4 w-auto" aria-hidden="true" />
+                    </span>
+                  )}
                   <span className="grid min-w-0 leading-tight">
                     <span className="truncate font-semibold text-sm">{navUser.name || "Mon centre"}</span>
                     <span className="truncate text-muted-foreground text-xs">Espace centre de formation</span>

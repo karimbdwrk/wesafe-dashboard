@@ -33,6 +33,7 @@ import {
 import { CENTER_STATUS, DOCUMENT_STATUS } from "@/lib/training/training";
 import { cn } from "@/lib/utils";
 
+import { CenterLogo } from "./_components/center-logo";
 import {
   CenterBanner,
   CenterPageSkeleton,
@@ -89,6 +90,15 @@ export default function CenterHomePage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
+        leading={
+          <Link
+            href="/dashboard/centre/profil"
+            aria-label="Modifier le logo"
+            className="rounded-[22%] active:opacity-70"
+          >
+            <CenterLogo url={center?.logo_url} name={center?.name} className="size-14" />
+          </Link>
+        }
         title={center?.name || "Mon centre"}
         meta={<StatusPill map={CENTER_STATUS} status={center?.status} />}
         description={verified ? "Voici ce qui se passe dans votre centre." : "Bienvenue sur WeSafe."}

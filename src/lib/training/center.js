@@ -284,3 +284,32 @@ export const formatNda = (s = "") =>
     .replace(/\D/g, "")
     .replace(/^(\d{2})(\d{2})(\d{0,7}).*/, "$1 $2 $3")
     .trim();
+
+// ─── Logo du centre ──────────────────────────────────────────────────────────
+
+/** Bucket public des logos (partagé avec les entreprises, comme dans l'app). */
+export const LOGO_BUCKET = "logos";
+
+/** Événement émis après un changement de logo (la barre latérale se met à jour). */
+export const CENTER_LOGO_EVENT = "wesafe:center-logo";
+
+/**
+ * Envoie le logo (image déjà recadrée) dans le bucket `logos` puis enregistre
+ * son URL publique dans training_centers.logo_url — miroir de
+ * wesafe-app/components/LogoUploader.jsx. Nom de fichier unique : pas
+ * d'écrasement ni de cache périmé.
+ */
+export async function uploadCenterLogo(centerId, blob) {
+  const path = `center-${centerId}-${Date.now()}.jpg`;
+  const { error: uploadError } = await supabase.storage
+    .from(LOGO_BUCKET)
+    .upload(path, blob, { contentType: "image/jpeg", cacheControl: "3600", upsert: false });
+  if (uploadError) throw uploadError;
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from(LOGO_BUCKET).getPublicUrl(path);
+  const { error } = await supabase.from("training_centers").update({ logo_url: publicUrl }).eq("id", centerId);
+  if (error) throw error;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(CENTER_LOGO_EVENT, { detail: publicUrl }));
+  return publicUrl;
+}

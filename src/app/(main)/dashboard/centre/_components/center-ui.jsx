@@ -21,7 +21,7 @@ const SPRING = { type: "spring", bounce: 0, visualDuration: 0.3 };
 // ─── Page ──────────────────────────────────────────────────────────────────
 
 /** En-tête de page : retour, titre, sous-titre et actions alignées à droite. */
-export function PageHeader({ title, description, actions, back, meta }) {
+export function PageHeader({ title, description, actions, back, meta, leading }) {
   return (
     <header className="flex flex-col gap-3">
       {back && (
@@ -34,12 +34,15 @@ export function PageHeader({ title, description, actions, back, meta }) {
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="font-semibold text-[1.75rem] leading-tight tracking-[-0.02em]">{title}</h1>
-            {meta}
+        <div className="flex min-w-0 max-w-2xl items-center gap-4">
+          {leading}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="font-semibold text-[1.75rem] leading-tight tracking-[-0.02em]">{title}</h1>
+              {meta}
+            </div>
+            {description && <p className="mt-1.5 text-muted-foreground text-sm leading-relaxed">{description}</p>}
           </div>
-          {description && <p className="mt-1.5 text-muted-foreground text-sm leading-relaxed">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
