@@ -261,3 +261,25 @@ export async function currentUserId() {
 
 /** « Prénom Nom » d'un profil (jointure profiles). */
 export const personName = (profile) => [profile?.firstname, profile?.lastname].filter(Boolean).join(" ") || "Formateur";
+
+/**
+ * Formations pour entrer dans le métier (profil « Je débute dans la sécurité »).
+ * Copie de BEGINNER_TRAINING_CATEGORIES dans wesafe-app/utils/profileCompletion.js.
+ */
+export const BEGINNER_TRAINING_CATEGORIES = [
+  {
+    code: "tfp_aps",
+    label: "Agent de sécurité (APS)",
+    description: "La formation de base pour obtenir la carte professionnelle d'agent.",
+  },
+  {
+    code: "ssiap_1",
+    label: "Agent incendie (SSIAP 1)",
+    description: "Sécurité incendie et assistance aux personnes dans les ERP et IGH.",
+  },
+  {
+    code: "sst",
+    label: "Secourisme (SST)",
+    description: "Sauveteur secouriste du travail, demandé sur la plupart des postes.",
+  },
+];

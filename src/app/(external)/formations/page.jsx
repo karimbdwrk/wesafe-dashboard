@@ -1,12 +1,12 @@
 import Link from "next/link";
 
-import { GraduationCap, Search } from "lucide-react";
+import { ChevronRight, GraduationCap, Search, Sprout } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
 import { Button } from "@/components/ui/button";
 import { departements } from "@/constants/departements";
-import { TRAINING_FAMILIES } from "@/lib/training/catalog";
+import { BEGINNER_TRAINING_CATEGORIES, TRAINING_FAMILIES } from "@/lib/training/catalog";
 import { fetchPublicCategories, fetchPublicTrainings } from "@/lib/training/public";
 
 const TITLE = "Formations sécurité privée : SSIAP, APS, SST…";
@@ -110,6 +110,45 @@ export default async function FormationsPage({ searchParams }) {
             )}
           </div>
         </form>
+
+        {/* Débuter dans la sécurité : formations d'entrée dans le métier */}
+        {!filtered && (
+          <section className="mb-12 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <div className="mb-5 flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                <Sprout className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-(family-name:--font-heading) font-bold text-foreground text-xl">
+                  Vous débutez dans la sécurité ?
+                </h2>
+                <p className="text-muted-foreground text-sm leading-6">
+                  Pas encore de carte professionnelle ni de diplôme : commencez par l&apos;une de ces formations. Dans
+                  l&apos;app, activez « Je débute dans la sécurité » : votre profil est vérifié sans document
+                  professionnel et vous êtes guidé jusqu&apos;à votre premier poste.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {BEGINNER_TRAINING_CATEGORIES.filter((c) => labelOf[c.code]).map((c) => (
+                <Link
+                  key={c.code}
+                  href={`/formations?categorie=${c.code}`}
+                  className="group flex items-start gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-emerald-400"
+                >
+                  <span className="flex-1">
+                    <span className="block font-semibold text-foreground text-sm">{c.label}</span>
+                    <span className="mt-1 block text-muted-foreground text-xs leading-5">{c.description}</span>
+                  </span>
+                  <ChevronRight
+                    className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <p className="mb-5 text-muted-foreground text-sm" aria-live="polite">
           {trainings.length === 0
