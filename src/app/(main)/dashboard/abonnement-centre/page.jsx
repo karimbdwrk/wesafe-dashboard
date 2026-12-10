@@ -7,13 +7,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  Meter,
+  PageHeader,
+  PageSkeleton,
+  Pill,
+  SectionTitle,
+  Segmented,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { CENTER_PLANS, getCenterPlan, yearlyDiscount } from "@/constants/centerPlans";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
-
-import { CenterPageSkeleton, Meter, PageHeader, Pill, SectionTitle, Segmented } from "../centre/_components/center-ui";
 
 /** Ligne d'utilisation : « 2 / 3 sessions actives ». max null = illimité. */
 function UsageRow({ label, used, max }) {
@@ -122,7 +128,7 @@ export default function CenterSubscriptionPage() {
     if (!ok) setPortalLoading(false);
   }
 
-  if (loading) return <CenterPageSkeleton />;
+  if (loading) return <PageSkeleton />;
 
   const currentKey = usage?.plan ?? center?.subscription_status ?? "center_standard";
   const current = getCenterPlan(currentKey);

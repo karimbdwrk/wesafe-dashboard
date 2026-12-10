@@ -4,9 +4,20 @@ import { useEffect, useRef, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Briefcase, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Sparkles, Zap } from "lucide-react";
+import { Briefcase, CalendarDays, MapPin, Pencil, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  DetailSection,
+  EmptyState,
+  ListGroup,
+  PageHeader,
+  Pill,
+  Segmented,
+  SelectableRow,
+  SplitView,
+  StatusPill,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +28,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CATEGORY } from "@/constants/categories";
@@ -35,19 +45,18 @@ const SPONSORSHIP_PRICES = {
   "1m": { amount: 29.99, label: "1 mois" },
 };
 const STATUS_CONFIG = {
-  published: {
-    label: "Publiée",
-    className: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
-  },
-  draft: {
-    label: "Brouillon",
-    className: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300",
-  },
-  archived: {
-    label: "Archivée",
-    className: "bg-muted text-muted-foreground",
-  },
+  published: { label: "Publiée", className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  draft: { label: "Brouillon", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+  archived: { label: "Archivée", className: "bg-muted text-muted-foreground" },
 };
+const FILTERS = [
+  { key: "all", label: "Toutes" },
+  { key: "published", label: "Publiées" },
+  { key: "draft", label: "Brouillons" },
+  { key: "archived", label: "Archivées" },
+];
+const LM_PILL = "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+const SPONSOR_PILL = "bg-primary/10 text-primary";
 
 function isSponsorshipActive(job) {
   if (!job.sponsorship_date) return false;
@@ -105,27 +114,18 @@ function getSalaryDisplay(job) {
   return null;
 }
 
-function Section({ title, children }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="font-semibold text-sm">{title}</p>
-      {children}
-    </div>
-  );
-}
-
 function InfoGrid({ items }) {
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm sm:grid-cols-3">
       {visible.map(([label, value]) => (
         <div key={label}>
-          <p className="text-muted-foreground text-xs">{label}</p>
-          <p className="font-medium">{value}</p>
+          <dt className="text-muted-foreground text-xs">{label}</dt>
+          <dd className="mt-0.5 font-medium">{value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
@@ -134,7 +134,7 @@ function TagList({ items }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item) => (
-        <span key={item} className="rounded-md bg-muted px-2 py-0.5 font-medium text-muted-foreground text-xs">
+        <span key={item} className="rounded-full bg-muted px-2.5 py-0.5 font-medium text-xs">
           {item}
         </span>
       ))}
@@ -145,10 +145,10 @@ function TagList({ items }) {
 function BulletList({ items }) {
   if (!items.length) return null;
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col gap-1.5">
       {items.map((item, id) => (
-        <li key={item.uuid ?? id} className="flex gap-2 text-muted-foreground text-sm">
-          <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/60" />
+        <li key={item.uuid ?? id} className="flex gap-2.5 text-sm leading-relaxed">
+          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary/60" aria-hidden="true" />
           <span>{item}</span>
         </li>
       ))}
@@ -156,8 +156,19 @@ function BulletList({ items }) {
   );
 }
 
+/** Pastilles Last Minute / sponsoring d'une offre. */
+function JobBadges({ job }) {
+  return (
+    <>
+      {job.isLastMinute && <Pill className={LM_PILL}>Last Minute</Pill>}
+      {isSponsorshipActive(job) && (
+        <Pill className={SPONSOR_PILL}>Sponsorisée jusqu&apos;au {formatDate(job.sponsorship_date)}</Pill>
+      )}
+    </>
+  );
+}
+
 function JobDetail({ job, onEdit, onToggleStatus, onDelete, onSponsor }) {
-  const statusCfg = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.draft;
   const sponsorActive = isSponsorshipActive(job);
   const salary = getSalaryDisplay(job);
   const missions = parseList(job.missions);
@@ -175,178 +186,137 @@ function JobDetail({ job, onEdit, onToggleStatus, onDelete, onSponsor }) {
     job.sponsorship_date && "Parrainage",
   ].filter(Boolean);
 
+  const qualifications = [
+    ["Diplômes", diplomas],
+    ["Certifications", certifications],
+    ["Permis de conduire", drivingLicenses],
+    ["Langues", languages],
+  ].filter(([, list]) => list.length);
+
   return (
-    <div className="flex flex-col gap-5 p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-2">
+    <article className="flex flex-col">
+      <header className="flex flex-col gap-3 px-6 pt-6 pb-5">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-bold text-xl">{job.title}</h2>
-          <Badge variant="secondary" className={`h-5 px-1.5 font-medium text-[11px] ${statusCfg.className}`}>
-            {statusCfg.label}
-          </Badge>
-          {job.isLastMinute && (
-            <Badge
-              variant="secondary"
-              className="h-5 gap-1 px-1.5 font-medium text-[11px] bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
-            >
-              <Zap className="size-2.5" />
-              Last Minute
-            </Badge>
-          )}
-          {sponsorActive && (
-            <Badge
-              variant="secondary"
-              className="h-5 gap-1 px-1.5 font-medium text-[11px] bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300"
-            >
-              <Sparkles className="size-2.5" />
-              Sponsorisée jusqu'au {formatDate(job.sponsorship_date)}
-            </Badge>
-          )}
+          <StatusPill map={STATUS_CONFIG} status={job.status} />
+          <JobBadges job={job} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-          {job.category && (
-            <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-[11px]">{getCatLabel(job.category)}</span>
-          )}
-          {job.contract_type && (
-            <Badge variant="outline" className="h-5 px-1.5 text-[11px]">
-              {CONTRACT_LABEL[job.contract_type] ?? job.contract_type.toUpperCase()}
-            </Badge>
-          )}
+        <h2 className="font-semibold text-[1.375rem] leading-tight tracking-[-0.02em]">{job.title}</h2>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-sm">
+          {job.category && <span>{getCatLabel(job.category)}</span>}
+          {job.contract_type && <span>{CONTRACT_LABEL[job.contract_type] ?? job.contract_type.toUpperCase()}</span>}
           {job.city && (
             <span className="flex items-center gap-1">
-              <MapPin className="size-3" />
+              <MapPin className="size-3.5" aria-hidden="true" />
               {job.city}
               {job.department_code && ` (${job.department_code})`}
-              {job.region && ` — ${job.region}`}
             </span>
           )}
-        </div>
+        </p>
         <div className="flex flex-wrap gap-2 pt-1">
-          <Button size="sm" variant="outline" disabled={job.status === "archived"} onClick={() => onEdit(job)}>
-            <Pencil className="mr-1.5 size-3.5" />
+          <Button
+            size="sm"
+            variant="outline"
+            className="rounded-full"
+            disabled={job.status === "archived"}
+            onClick={() => onEdit(job)}
+          >
+            <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
             Modifier
           </Button>
-          <Button size="sm" variant="outline" disabled={job.status === "archived"} onClick={() => onToggleStatus(job)}>
-            {job.status === "published" ? "Archiver" : "Archivée"}
-          </Button>
-          {!job.isLastMinute && (
+          {job.status !== "archived" && (
+            <Button
+              size="sm"
+              variant={job.status === "draft" ? "default" : "outline"}
+              className="rounded-full"
+              onClick={() => onToggleStatus(job)}
+            >
+              {job.status === "published" ? "Archiver" : "Publier"}
+            </Button>
+          )}
+          {!job.isLastMinute && job.status !== "archived" && (
             <Button
               size="sm"
               variant="outline"
-              disabled={sponsorActive || job.status === "archived"}
+              className="rounded-full"
+              disabled={sponsorActive}
               onClick={() => onSponsor(job)}
-              className={
-                sponsorActive
-                  ? ""
-                  : "border-purple-300 text-purple-600 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-700 dark:text-purple-400 dark:hover:bg-purple-900/20"
-              }
             >
-              <Sparkles className="mr-1.5 size-3.5" />
+              <Sparkles className="mr-1.5 size-3.5 text-primary" aria-hidden="true" />
               {sponsorActive ? "Sponsorisée" : "Sponsoriser"}
             </Button>
           )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => onDelete(job)}
+          >
+            Supprimer
+          </Button>
         </div>
-      </div>
+      </header>
 
-      <div className="h-px bg-border" />
-
-      {/* Infos contrat & planning */}
-      <Section title="Contrat & Planning">
+      <DetailSection title="Contrat et planning">
         <InfoGrid
           items={[
             job.work_time && ["Temps de travail", WORK_TIME_LABEL[job.work_time] ?? job.work_time],
             job.work_schedule && ["Planning", WORK_SCHEDULE_LABEL[job.work_schedule] ?? job.work_schedule],
-            job.weekly_hours && ["Heures / semaine", `${job.weekly_hours}h`],
-            job.daily_hours && ["Heures / jour", `${job.daily_hours}h`],
+            job.weekly_hours && ["Heures / semaine", `${job.weekly_hours} h`],
+            job.daily_hours && ["Heures / jour", `${job.daily_hours} h`],
             job.start_time && ["Heure de début", job.start_time],
             job.end_time && ["Heure de fin", job.end_time],
-            job.start_date && ["Date de début", formatDate(job.start_date)],
-            job.end_date && ["Date de fin", formatDate(job.end_date)],
+            job.start_date && ["Début", formatDate(job.start_date)],
+            job.end_date && ["Fin", formatDate(job.end_date)],
             salary && ["Rémunération", salary],
-            job.cnaps_required && ["CNAPS", "Requis"],
+            job.cnaps_required && ["Carte CNAPS", "Requise"],
           ]}
         />
-      </Section>
+      </DetailSection>
 
-      {/* Description */}
       {job.description && (
-        <>
-          <div className="h-px bg-border" />
-          <Section title="Description du poste">
-            <p className="whitespace-pre-wrap text-muted-foreground text-sm leading-relaxed">{job.description}</p>
-          </Section>
-        </>
+        <DetailSection title="Description du poste">
+          <p className="max-w-prose whitespace-pre-wrap text-sm leading-relaxed">{job.description}</p>
+        </DetailSection>
       )}
 
-      {/* Missions */}
       {missions.length > 0 && (
-        <>
-          <div className="h-px bg-border" />
-          <Section title="Missions">
-            <BulletList items={missions} />
-          </Section>
-        </>
+        <DetailSection title="Missions">
+          <BulletList items={missions} />
+        </DetailSection>
       )}
 
-      {/* Profil recherché */}
       {searchedProfile.length > 0 && (
-        <>
-          <div className="h-px bg-border" />
-          <Section title="Profil recherché">
-            <BulletList items={searchedProfile} />
-          </Section>
-        </>
+        <DetailSection title="Profil recherché">
+          <BulletList items={searchedProfile} />
+        </DetailSection>
       )}
 
-      {/* Qualifications */}
-      {(diplomas.length > 0 || certifications.length > 0 || drivingLicenses.length > 0 || languages.length > 0) && (
-        <>
-          <div className="h-px bg-border" />
-          <Section title="Qualifications requises">
-            {diplomas.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <p className="text-muted-foreground text-xs">Diplômes</p>
-                <TagList items={diplomas} />
+      {qualifications.length > 0 && (
+        <DetailSection title="Qualifications requises">
+          <dl className="flex flex-col gap-3">
+            {qualifications.map(([label, list]) => (
+              <div key={label} className="flex flex-col gap-1.5">
+                <dt className="text-muted-foreground text-xs">{label}</dt>
+                <dd>
+                  <TagList items={list} />
+                </dd>
               </div>
-            )}
-            {certifications.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <p className="text-muted-foreground text-xs">Certifications</p>
-                <TagList items={certifications} />
-              </div>
-            )}
-            {drivingLicenses.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <p className="text-muted-foreground text-xs">Permis de conduire</p>
-                <TagList items={drivingLicenses} />
-              </div>
-            )}
-            {languages.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <p className="text-muted-foreground text-xs">Langues</p>
-                <TagList items={languages} />
-              </div>
-            )}
-          </Section>
-        </>
+            ))}
+          </dl>
+        </DetailSection>
       )}
 
-      {/* Avantages */}
       {avantages.length > 0 && (
-        <>
-          <div className="h-px bg-border" />
-          <Section title="Avantages">
-            <TagList items={avantages} />
-          </Section>
-        </>
+        <DetailSection title="Avantages">
+          <TagList items={avantages} />
+        </DetailSection>
       )}
 
-      <div className="h-px bg-border" />
-      <p className="text-muted-foreground text-xs">
+      <p className="border-border/60 border-t px-6 py-4 text-muted-foreground text-xs">
         Créée le {formatDate(job.created_at)}
-        {job.updated_at && job.updated_at !== job.created_at && ` · Modifiée le ${formatDate(job.updated_at)}`}
+        {job.updated_at && job.updated_at !== job.created_at && ` · modifiée le ${formatDate(job.updated_at)}`}
       </p>
-    </div>
+    </article>
   );
 }
 
@@ -356,7 +326,6 @@ export default function CompanyJobsPage() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [companyId, setCompanyId] = useState(null);
-  const [companyName, setCompanyName] = useState("");
   const [companyActive, setCompanyActive] = useState(false);
   const [subscriptionStatus, setSubscriptionStatus] = useState(null);
 
@@ -369,6 +338,8 @@ export default function CompanyJobsPage() {
   const [sponsoringJob, setSponsoringJob] = useState(null);
   const [sponsorDuration, setSponsorDuration] = useState(null);
   const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState("all");
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (searchParams.get("new") === "true") {
@@ -431,7 +402,6 @@ export default function CompanyJobsPage() {
         .eq("id", user.id)
         .maybeSingle();
       if (company) {
-        setCompanyName(company.name);
         setLastMinuteCredits(company.last_minute_credits ?? 0);
         setCompanyActive(company.company_status === "active");
         setSubscriptionStatus(company.subscription_status ?? "standard");
@@ -552,9 +522,6 @@ export default function CompanyJobsPage() {
     setSheetOpen(false);
   }
 
-  const published = jobs.filter((j) => j.status === "published").length;
-  const draft = jobs.filter((j) => j.status === "draft").length;
-
   const JOB_LIMITS = { standard: 3, standard_plus: 10, premium: Infinity };
   const jobLimit = JOB_LIMITS[subscriptionStatus] ?? 3;
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -569,218 +536,156 @@ export default function CompanyJobsPage() {
     return Math.max(1, Math.ceil((freeAt - Date.now()) / (24 * 60 * 60 * 1000)));
   })();
 
-  const totalPages = Math.max(1, Math.ceil(jobs.length / JOBS_PER_PAGE));
-  const paginatedJobs = jobs.slice((page - 1) * JOBS_PER_PAGE, page * JOBS_PER_PAGE);
+  const visibleJobs = filter === "all" ? jobs : jobs.filter((j) => j.status === filter);
+  const totalPages = Math.max(1, Math.ceil(visibleJobs.length / JOBS_PER_PAGE));
+  const paginatedJobs = visibleJobs.slice((page - 1) * JOBS_PER_PAGE, page * JOBS_PER_PAGE);
+  const canCreate = companyActive && !isJobLimitReached;
+
+  const newButton = (
+    <Button onClick={handleNew} className={`rounded-full ${canCreate ? "" : "opacity-60"}`}>
+      <Plus className="mr-1 size-4" aria-hidden="true" />
+      Nouvelle offre
+    </Button>
+  );
+
+  const quota =
+    jobLimit === Infinity
+      ? "Offres illimitées avec votre abonnement."
+      : isJobLimitReached
+        ? `Quota atteint : prochaine offre possible dans ${daysUntilSlot} jour${daysUntilSlot > 1 ? "s" : ""}.`
+        : `${recentJobsCount} sur ${jobLimit} offres publiées ces 30 derniers jours.`;
 
   return (
-    <div className="flex flex-col gap-6" style={{ height: "calc(100dvh - 96px)" }}>
-      {/* Header */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-bold text-2xl tracking-tight">Mes offres d'emploi</h1>
-          {companyName && <p className="text-muted-foreground text-sm">{companyName}</p>}
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <Button onClick={handleNew} size="sm" className={!companyActive || isJobLimitReached ? "opacity-60" : ""}>
-            <Plus className="mr-1.5 size-3.5" />
-            Nouvelle offre
-          </Button>
-          {jobLimit !== Infinity && (
-            <p className={`text-xs ${isJobLimitReached ? "text-destructive" : "text-muted-foreground"}`}>
-              {isJobLimitReached
-                ? `Prochaine annonce disponible dans ${daysUntilSlot} jour${daysUntilSlot > 1 ? "s" : ""}`
-                : `${recentJobsCount}/${jobLimit} offres sur 30 jours`}
-            </p>
-          )}
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 lg:h-[calc(100dvh-7rem)]">
+      <PageHeader
+        title="Offres d'emploi"
+        description={quota}
+        actions={
+          <>
+            <Pill className={LM_PILL}>
+              <span className="tabular-nums">{lastMinuteCredits}</span> crédit{lastMinuteCredits !== 1 ? "s" : ""} Last
+              Minute
+            </Pill>
+            {newButton}
+          </>
+        }
+      />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-muted-foreground text-sm">Total</p>
-          <p className="font-bold text-2xl">{jobs.length}</p>
+      {loading ? (
+        <div className="flex flex-col gap-3" aria-busy="true">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-20 animate-pulse rounded-2xl bg-muted" />
+          ))}
         </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-muted-foreground text-sm">Publiées</p>
-          <p className="font-bold text-2xl text-green-600 dark:text-green-400">{published}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-muted-foreground text-sm">Brouillons</p>
-          <p className="font-bold text-2xl text-yellow-600 dark:text-yellow-400">{draft}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <div className="mb-1 flex items-center gap-1">
-            <Zap size={16} color="orange" />
-            <p className="text-muted-foreground text-sm">Crédits Last Minute</p>
-          </div>
-          <p className="font-bold text-2xl text-amber-500">{lastMinuteCredits}</p>
-        </div>
-      </div>
-
-      {/* List + Detail : deux colonnes */}
-      <div className="min-h-0 flex-1 overflow-hidden">
-        {loading ? (
-          <div className="flex flex-col gap-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
-            ))}
-          </div>
-        ) : jobs.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-16 text-center">
-            <Briefcase className="size-10 text-muted-foreground/40" />
-            <p className="font-medium">Aucune offre pour l'instant</p>
-            <p className="text-muted-foreground text-sm">
-              Créez votre première offre d'emploi pour attirer des candidats.
-            </p>
-            <Button
-              onClick={handleNew}
-              variant="outline"
-              size="sm"
-              className={!companyActive || isJobLimitReached ? "opacity-60" : ""}
-            >
-              <Plus className="mr-2 size-4" />
-              Créer une offre
-            </Button>
-          </div>
-        ) : (
-          <div className="flex h-full gap-4">
-            {/* Colonne gauche : liste */}
-            <div className="flex w-full flex-col gap-3 overflow-y-auto lg:w-96 lg:shrink-0 xl:w-105">
-              {paginatedJobs.map((job) => {
-                const statusCfg = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.draft;
-                const isSelected = selectedJob?.id === job.id;
-                const sponsorActive = isSponsorshipActive(job);
-                return (
-                  <div
-                    key={job.id}
-                    onClick={() => setSelectedJob(job)}
-                    className={`group w-full cursor-pointer rounded-xl border bg-card p-4 text-left transition-all ${
-                      isSelected ? "border-primary shadow-sm bg-primary/3" : "hover:shadow-sm"
-                    }`}
-                  >
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{job.title}</span>
-                        <Badge
-                          variant="secondary"
-                          className={`h-5 px-1.5 font-medium text-[11px] ${statusCfg.className}`}
-                        >
-                          {statusCfg.label}
-                        </Badge>
-                        {job.isLastMinute && (
-                          <Badge
-                            variant="secondary"
-                            className="h-5 gap-1 px-1.5 font-medium text-[11px] bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
-                          >
-                            <Zap className="size-2.5" />
-                            Last Minute
-                          </Badge>
-                        )}
-                        {sponsorActive && (
-                          <Badge
-                            variant="secondary"
-                            className="h-5 gap-1 px-1.5 font-medium text-[11px] bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300"
-                          >
-                            <Sparkles className="size-2.5" />
-                            Sponsorisée jusqu'au {formatDate(job.sponsorship_date)}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-                        {job.category && (
-                          <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-[11px]">
-                            {getCatAcronym(job.category)}
-                          </span>
-                        )}
-                        {job.contract_type && (
-                          <Badge variant="outline" className="h-5 px-1.5 text-[11px]">
-                            {CONTRACT_LABEL[job.contract_type] ?? job.contract_type.toUpperCase()}
-                          </Badge>
-                        )}
-                        {job.city && (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="size-3" />
-                            {job.city}
-                            {job.department_code && ` (${job.department_code})`}
-                          </span>
-                        )}
-                        {job.start_date && (
-                          <span className="flex items-center gap-1">
-                            <CalendarDays className="size-3" />
-                            {formatDate(job.start_date)}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-muted-foreground text-xs">Créée le {formatDate(job.created_at)}</p>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between border-t pt-4">
-                  <p className="text-muted-foreground text-sm">
-                    Page {page} sur {totalPages} — {jobs.length} offre
-                    {jobs.length > 1 ? "s" : ""}
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="size-8"
-                      disabled={page === 1}
-                      onClick={() => setPage((p) => p - 1)}
-                    >
-                      <ChevronLeft className="size-4" />
-                    </Button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                      <Button
-                        key={p}
-                        variant={p === page ? "default" : "outline"}
-                        size="icon"
-                        className="size-8 text-xs"
-                        onClick={() => setPage(p)}
-                      >
-                        {p}
-                      </Button>
-                    ))}
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="size-8"
-                      disabled={page === totalPages}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      <ChevronRight className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Colonne droite : détail (desktop uniquement) */}
-            <div className="hidden flex-1 overflow-hidden lg:block">
-              {selectedJob ? (
-                <div className="h-full overflow-y-auto rounded-xl border bg-card">
-                  <JobDetail
-                    job={selectedJob}
-                    onEdit={handleEdit}
-                    onToggleStatus={handleToggleStatus}
-                    onDelete={(job) => setDeleteTarget(job)}
-                    onSponsor={handleSponsor}
-                  />
-                </div>
+      ) : jobs.length === 0 ? (
+        <EmptyState
+          icon={Briefcase}
+          title="Aucune offre pour l'instant"
+          description="Créez votre première offre d'emploi pour recevoir des candidatures."
+          action={newButton}
+        />
+      ) : (
+        <>
+          <Segmented
+            label="Filtrer les offres"
+            value={filter}
+            onChange={(key) => {
+              setFilter(key);
+              setPage(1);
+            }}
+            options={FILTERS.map((f) => ({
+              ...f,
+              count: f.key === "all" ? jobs.length : jobs.filter((j) => j.status === f.key).length,
+            }))}
+          />
+          <SplitView
+            detailLabel="Détail de l'offre"
+            mobileOpen={mobileOpen}
+            onMobileClose={() => setMobileOpen(false)}
+            empty={
+              <div className="flex h-full items-center justify-center p-10 text-muted-foreground text-sm">
+                Sélectionnez une offre pour voir son détail.
+              </div>
+            }
+            detail={
+              selectedJob && (
+                <JobDetail
+                  job={selectedJob}
+                  onEdit={handleEdit}
+                  onToggleStatus={handleToggleStatus}
+                  onDelete={(job) => setDeleteTarget(job)}
+                  onSponsor={handleSponsor}
+                />
+              )
+            }
+            list={
+              visibleJobs.length === 0 ? (
+                <p className="py-10 text-center text-muted-foreground text-sm">Aucune offre dans cette catégorie.</p>
               ) : (
-                <div className="flex h-48 items-center justify-center rounded-xl border border-dashed text-muted-foreground text-sm">
-                  Sélectionnez une offre pour voir les détails
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+                <>
+                  <ListGroup>
+                    {paginatedJobs.map((job) => (
+                      <SelectableRow
+                        key={job.id}
+                        selected={selectedJob?.id === job.id}
+                        onSelect={() => {
+                          setSelectedJob(job);
+                          setMobileOpen(true);
+                        }}
+                        title={job.title}
+                        trailing={<StatusPill map={STATUS_CONFIG} status={job.status} />}
+                        subtitle={[
+                          getCatAcronym(job.category),
+                          job.contract_type && (CONTRACT_LABEL[job.contract_type] ?? job.contract_type.toUpperCase()),
+                          job.city,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        badges={(job.isLastMinute || isSponsorshipActive(job)) && <JobBadges job={job} />}
+                        meta={
+                          <span className="flex items-center gap-1">
+                            <CalendarDays className="size-3" aria-hidden="true" />
+                            {job.start_date
+                              ? `Début le ${formatDate(job.start_date)}`
+                              : `Créée le ${formatDate(job.created_at)}`}
+                          </span>
+                        }
+                      />
+                    ))}
+                  </ListGroup>
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between px-1 text-muted-foreground text-sm">
+                      <span className="tabular-nums">
+                        Page {page} sur {totalPages}
+                      </span>
+                      <span className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="rounded-full"
+                          disabled={page === 1}
+                          onClick={() => setPage((p) => p - 1)}
+                        >
+                          Précédente
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="rounded-full"
+                          disabled={page === totalPages}
+                          onClick={() => setPage((p) => p + 1)}
+                        >
+                          Suivante
+                        </Button>
+                      </span>
+                    </div>
+                  )}
+                </>
+              )
+            }
+          />
+        </>
+      )}
 
       {/* Create / Edit Sheet */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
@@ -809,7 +714,7 @@ export default function CompanyJobsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <Sparkles className="size-4 text-purple-500" />
+              <Sparkles className="size-4 text-primary" aria-hidden="true" />
               Sponsoriser l'offre
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -824,25 +729,24 @@ export default function CompanyJobsPage() {
                 key={key}
                 type="button"
                 onClick={() => setSponsorDuration(key)}
-                className={`flex flex-col items-center rounded-md border-2 px-2 py-3 text-center transition-colors ${
+                aria-pressed={sponsorDuration === key}
+                className={`flex flex-col items-center gap-0.5 rounded-2xl border px-2 py-3 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 active:duration-0 ${
                   sponsorDuration === key
-                    ? "border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-900/20 dark:text-purple-300"
-                    : "border-border text-muted-foreground hover:border-muted-foreground"
+                    ? "border-primary bg-primary/10 text-primary ring-1 ring-primary"
+                    : "border-border hover:bg-muted active:bg-muted"
                 }`}
               >
-                <span className="font-bold text-sm">{label}</span>
-                <span className="font-semibold text-xs">{amount}€</span>
+                <span className="font-semibold text-sm">{label}</span>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {amount.toFixed(2).replace(".", ",")} €
+                </span>
               </button>
             ))}
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setSponsoringJob(null)}>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!sponsorDuration}
-              onClick={handleSponsorConfirm}
-              className="bg-purple-600 text-white hover:bg-purple-700"
-            >
-              <Sparkles className="mr-1.5 size-3.5" />
+            <AlertDialogAction disabled={!sponsorDuration} onClick={handleSponsorConfirm}>
+              <Sparkles className="mr-1.5 size-3.5" aria-hidden="true" />
               Payer et sponsoriser
             </AlertDialogAction>
           </AlertDialogFooter>

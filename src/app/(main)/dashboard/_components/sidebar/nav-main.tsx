@@ -208,7 +208,7 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
                 <SidebarMenuButton
                   tooltip="Nouvelle offre"
                   onClick={handleNewOffer}
-                  className={`min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground justify-center${!isCompanyActive ? " opacity-60" : ""}`}
+                  className={`min-w-8 rounded-full bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground justify-center${!isCompanyActive ? " opacity-60" : ""}`}
                 >
                   <PlusCircleIcon />
                   <span>Nouvelle offre</span>

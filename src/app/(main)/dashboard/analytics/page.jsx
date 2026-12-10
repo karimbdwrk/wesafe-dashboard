@@ -4,14 +4,21 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { ChartColumn } from "lucide-react";
 import { Bar, CartesianGrid, ComposedChart, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 
+import {
+  EmptyState,
+  ListGroup,
+  PageHeader,
+  PageSkeleton,
+  SectionTitle,
+  Segmented,
+  Stat,
+  Surface,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer } from "@/components/ui/chart";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CATEGORY } from "@/constants/categories";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -303,72 +310,26 @@ function CategoryBarChart({ data }) {
 
 function ChartLegend() {
   return (
-    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+    <div className="flex shrink-0 items-center gap-3 text-muted-foreground text-xs">
       <span className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full bg-chart-1" />
+        <span className="size-2 rounded-full bg-chart-1" aria-hidden="true" />
         Missions
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full bg-chart-2" />
+        <span className="size-2 rounded-full bg-chart-2" aria-hidden="true" />
         Candidatures
       </span>
     </div>
   );
 }
 
-// ─── KPI Card ─────────────────────────────────────────────────────────────────
+// ─── Graphique dans une surface ───────────────────────────────────────────────
 
-function KpiCard({ label, value, sub }) {
+function ChartSurface({ title, description, empty, children }) {
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="pb-1 pt-4 px-4">
-        <CardDescription className="text-[11px] leading-tight">{label}</CardDescription>
-        <CardTitle className="text-2xl font-bold tabular-nums tracking-tight">{value}</CardTitle>
-      </CardHeader>
-      {sub && (
-        <CardContent className="pt-0 px-4 pb-4">
-          <p className="text-muted-foreground text-[11px]">{sub}</p>
-        </CardContent>
-      )}
-    </Card>
-  );
-}
-
-// ─── Section title ────────────────────────────────────────────────────────────
-
-function SectionTitle({ title, badge }) {
-  return (
-    <div className="flex items-center gap-2">
-      <h2 className="font-semibold text-base">{title}</h2>
-      {badge}
-    </div>
-  );
-}
-
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
-
-function PageSkeleton() {
-  return (
-    <div className="flex flex-col gap-8">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {Array.from({ length: 6 }).map((_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: skeleton has no id
-          <div key={i} className="rounded-xl border p-4 space-y-2">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-7 w-14" />
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[0, 1].map((i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: skeleton has no id
-          <div key={i} className="rounded-xl border p-4 space-y-3">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-48 w-full" />
-          </div>
-        ))}
-      </div>
-    </div>
+    <Surface title={title} description={description} action={!empty && <ChartLegend />}>
+      {empty ? <p className="py-12 text-center text-muted-foreground text-sm">{empty}</p> : children}
+    </Surface>
   );
 }
 
@@ -467,7 +428,7 @@ export default function AnalyticsPage() {
   }, [classicSignedApps]);
 
   const classicMoyApps =
-    classicActiveJobs.length > 0 ? (classicApps.length / classicActiveJobs.length).toFixed(1) : "—";
+    classicActiveJobs.length > 0 ? (classicApps.length / classicActiveJobs.length).toFixed(1).replace(".", ",") : "—";
 
   // ── LM KPIs ───────────────────────────────────────────────────────────────
 
@@ -495,7 +456,7 @@ export default function AnalyticsPage() {
     return total / lmSignedApps.length;
   }, [lmSignedApps]);
 
-  const lmMoyApps = lmActiveJobs.length > 0 ? (lmApps.length / lmActiveJobs.length).toFixed(1) : "—";
+  const lmMoyApps = lmActiveJobs.length > 0 ? (lmApps.length / lmActiveJobs.length).toFixed(1).replace(".", ",") : "—";
 
   // ── Chart data ────────────────────────────────────────────────────────────
 
@@ -529,223 +490,136 @@ export default function AnalyticsPage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
+  const plural = (n, word) => `${n} ${word}${n !== 1 ? "s" : ""}`;
+  const periodSelector = (
+    <Segmented
+      label="Période des graphiques"
+      value={period}
+      onChange={setPeriod}
+      options={PERIOD_OPTIONS.map((o) => ({ key: o.value, label: o.label }))}
+    />
+  );
+
   return (
-    <div className="@container/main flex flex-col gap-8">
-      {/* Header */}
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">Statistiques</h1>
-        <p className="text-muted-foreground text-sm mt-1">Performance de vos recrutements</p>
-      </div>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="Statistiques"
+        description="La performance de vos recrutements."
+        actions={!loading && jobs.length > 0 && periodSelector}
+      />
 
       {loading ? (
         <PageSkeleton />
+      ) : jobs.length === 0 && applications.length === 0 ? (
+        <EmptyState
+          icon={ChartColumn}
+          title="Aucune donnée pour l'instant"
+          description="Publiez des offres et recevez des candidatures pour voir vos statistiques."
+        />
       ) : (
         <>
-          {/* ── Period selector ── */}
-          <div className="flex items-center gap-3">
-            <span className="text-muted-foreground text-sm shrink-0">Période des graphiques :</span>
-            <ToggleGroup type="single" value={period} onValueChange={(v) => v && setPeriod(v)} className="gap-1">
-              {PERIOD_OPTIONS.map((o) => (
-                <ToggleGroupItem key={o.value} value={o.value} className="text-xs px-3 h-8">
-                  {o.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-
-          {/* ════════════════════ MISSIONS CLASSIQUES ════════════════════ */}
           <section className="flex flex-col gap-4">
-            <SectionTitle title="Missions classiques" />
-
-            {/* KPIs */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-              <KpiCard label="Missions publiées" value={classicActiveJobs.length} />
-              <KpiCard label="Candidatures reçues" value={classicApps.length} />
-              <KpiCard
+            <SectionTitle>Missions classiques</SectionTitle>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <Stat label="Missions publiées" value={classicActiveJobs.length} />
+              <Stat label="Candidatures reçues" value={classicApps.length} />
+              <Stat
                 label="Taux de pourvoi"
-                value={`${classicTauxPourvoi}%`}
-                sub={`${classicJobsWithContract} mission${classicJobsWithContract !== 1 ? "s" : ""} pourvue${classicJobsWithContract !== 1 ? "s" : ""}`}
+                value={`${classicTauxPourvoi} %`}
+                detail={`${plural(classicJobsWithContract, "mission")} pourvue${classicJobsWithContract !== 1 ? "s" : ""}`}
               />
-              <KpiCard
-                label="Temps moyen de recrutement"
+              <Stat
+                label="Délai moyen de recrutement"
                 value={formatDuration(classicAvgTime)}
-                sub="De la candidature au contrat signé"
+                detail="De la candidature au contrat signé"
               />
-              <KpiCard label="Agents recrutés" value={classicAgentsRecrutés} />
-              <KpiCard label="Moy. candidatures / mission" value={classicMoyApps} />
+              <Stat label="Agents recrutés" value={classicAgentsRecrutés} />
+              <Stat label="Candidatures par mission" value={classicMoyApps} detail="En moyenne" />
             </div>
-
-            {/* Charts */}
             {classicJobs.length > 0 ? (
               <div className="grid gap-4 lg:grid-cols-2">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <CardTitle className="text-sm font-medium">Missions créées</CardTitle>
-                        <CardDescription className="text-xs">Missions créées et candidatures reçues</CardDescription>
-                      </div>
-                      <ChartLegend />
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    {classicLineData.some((d) => d.missions > 0 || d.candidatures > 0) ? (
-                      <MissionsLineChart data={classicLineData} />
-                    ) : (
-                      <p className="text-center text-muted-foreground text-sm py-12">
-                        Aucune mission créée sur cette période.
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <CardTitle className="text-sm font-medium">Répartition par poste</CardTitle>
-                        <CardDescription className="text-xs">Missions et candidatures par catégorie</CardDescription>
-                      </div>
-                      <ChartLegend />
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    {classicCategoryData.length > 0 ? (
-                      <CategoryBarChart data={classicCategoryData} />
-                    ) : (
-                      <p className="text-center text-muted-foreground text-sm py-12">
-                        Aucune donnée pour cette période.
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
+                <ChartSurface
+                  title="Missions et candidatures"
+                  description="Créées et reçues sur la période"
+                  empty={
+                    !classicLineData.some((d) => d.missions > 0 || d.candidatures > 0) &&
+                    "Aucune mission créée sur cette période."
+                  }
+                >
+                  <MissionsLineChart data={classicLineData} />
+                </ChartSurface>
+                <ChartSurface
+                  title="Répartition par poste"
+                  description="Missions et candidatures par catégorie"
+                  empty={classicCategoryData.length === 0 && "Aucune donnée pour cette période."}
+                >
+                  <CategoryBarChart data={classicCategoryData} />
+                </ChartSurface>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed py-12 text-center">
-                <p className="text-muted-foreground text-sm">Aucune mission classique publiée.</p>
-              </div>
+              <p className="text-muted-foreground text-sm">Aucune mission classique publiée.</p>
             )}
           </section>
 
-          {/* ════════════════════ MISSIONS LAST MINUTE ════════════════════ */}
           {lmJobs.length > 0 && (
             <section className="flex flex-col gap-4">
-              <SectionTitle
-                title="Missions Last Minute"
-                badge={
-                  <Badge
-                    variant="secondary"
-                    className="bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 text-[11px]"
-                  >
-                    ⚡ Last Minute
-                  </Badge>
-                }
-              />
-
-              {/* KPIs LM */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-                <KpiCard label="Missions LM actives" value={lmActiveJobs.length} sub="Créées < 7j, démarrage à venir" />
-                <KpiCard label="Candidatures reçues" value={lmApps.length} />
-                <KpiCard
-                  label="Taux de pourvoi LM"
-                  value={`${lmTauxPourvoi}%`}
-                  sub={`${lmJobsWithContract} mission${lmJobsWithContract !== 1 ? "s" : ""} pourvue${lmJobsWithContract !== 1 ? "s" : ""}`}
+              <SectionTitle>Missions Last Minute</SectionTitle>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                <Stat label="Missions actives" value={lmActiveJobs.length} detail="Créées il y a moins de 7 jours" />
+                <Stat label="Candidatures reçues" value={lmApps.length} />
+                <Stat
+                  label="Taux de pourvoi"
+                  value={`${lmTauxPourvoi} %`}
+                  detail={`${plural(lmJobsWithContract, "mission")} pourvue${lmJobsWithContract !== 1 ? "s" : ""}`}
                 />
-                <KpiCard
-                  label="Temps moyen de pourvoi LM"
+                <Stat
+                  label="Délai moyen de pourvoi"
                   value={formatDuration(lmAvgTime)}
-                  sub="De la candidature au contrat signé"
+                  detail="De la candidature au contrat signé"
                 />
-                <KpiCard label="Agents recrutés LM" value={lmAgentsRecrutés} />
-                <KpiCard label="Moy. candidatures / mission LM" value={lmMoyApps} />
+                <Stat label="Agents recrutés" value={lmAgentsRecrutés} />
+                <Stat label="Candidatures par mission" value={lmMoyApps} detail="En moyenne" />
               </div>
-
-              {/* Charts LM */}
               <div className="grid gap-4 lg:grid-cols-2">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <CardTitle className="text-sm font-medium">Missions LM publiées</CardTitle>
-                        <CardDescription className="text-xs">Missions LM créées et candidatures reçues</CardDescription>
-                      </div>
-                      <ChartLegend />
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <MissionsLineChart data={lmLineData} />
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <CardTitle className="text-sm font-medium">Répartition postes LM</CardTitle>
-                        <CardDescription className="text-xs">Missions et candidatures par catégorie</CardDescription>
-                      </div>
-                      <ChartLegend />
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    {lmCategoryData.length > 0 ? (
-                      <CategoryBarChart data={lmCategoryData} />
-                    ) : (
-                      <p className="text-center text-muted-foreground text-sm py-12">
-                        Aucune donnée pour cette période.
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
+                <ChartSurface title="Missions et candidatures" description="Last Minute, sur la période">
+                  <MissionsLineChart data={lmLineData} />
+                </ChartSurface>
+                <ChartSurface
+                  title="Répartition par poste"
+                  description="Last Minute, par catégorie"
+                  empty={lmCategoryData.length === 0 && "Aucune donnée pour cette période."}
+                >
+                  <CategoryBarChart data={lmCategoryData} />
+                </ChartSurface>
               </div>
             </section>
           )}
 
-          {/* ════════════════════ TOP AGENTS ════════════════════ */}
           {topAgents.length > 0 && (
             <section className="flex flex-col gap-4">
-              <SectionTitle title="Top Agents" />
-              <div className="grid gap-3 sm:grid-cols-3">
-                {topAgents.map(({ profile, count }, i) => {
-                  const rankColors = ["text-amber-500", "text-slate-400", "text-amber-700"];
-                  return (
-                    <Card key={profile.id}>
-                      <CardContent className="flex items-center gap-4 pt-5 pb-5">
-                        <span
-                          className={`text-2xl font-black tabular-nums shrink-0 ${rankColors[i] ?? "text-muted-foreground"}`}
-                        >
-                          #{i + 1}
-                        </span>
-                        <Avatar className="size-12 shrink-0 border">
-                          <AvatarImage src={profile.avatar_url} />
-                          <AvatarFallback>{getInitials(profile.firstname, profile.lastname)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-sm truncate">
-                            {`${profile.firstname ?? ""} ${profile.lastname ?? ""}`.trim() || "—"}
-                          </p>
-                          <p className="text-muted-foreground text-xs mt-0.5">
-                            {count} contrat
-                            {count > 1 ? "s" : ""} signé
-                            {count > 1 ? "s" : ""}
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
+              <SectionTitle>Agents les plus recrutés</SectionTitle>
+              <ListGroup className="lg:max-w-xl">
+                {topAgents.map(({ profile, count }, i) => (
+                  <li key={profile.id} className="flex items-center gap-3.5 px-4 py-3">
+                    <span className="w-5 shrink-0 text-center font-semibold text-muted-foreground tabular-nums">
+                      {i + 1}
+                    </span>
+                    <Avatar className="size-9 shrink-0">
+                      <AvatarImage src={profile.avatar_url} />
+                      <AvatarFallback className="bg-primary/10 font-semibold text-primary text-xs">
+                        {getInitials(profile.firstname, profile.lastname)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 flex-1 truncate font-medium text-[0.9375rem]">
+                      {`${profile.firstname ?? ""} ${profile.lastname ?? ""}`.trim() || "—"}
+                    </span>
+                    <span className="shrink-0 text-muted-foreground text-sm tabular-nums">
+                      {plural(count, "contrat")} signé{count > 1 ? "s" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ListGroup>
             </section>
-          )}
-
-          {/* ── Empty state ── */}
-          {jobs.length === 0 && applications.length === 0 && (
-            <div className="rounded-xl border border-dashed py-20 text-center">
-              <p className="font-medium text-muted-foreground">Aucune donnée disponible</p>
-              <p className="text-muted-foreground text-sm mt-1">
-                Publiez des offres et recevez des candidatures pour voir vos statistiques.
-              </p>
-            </div>
           )}
         </>
       )}

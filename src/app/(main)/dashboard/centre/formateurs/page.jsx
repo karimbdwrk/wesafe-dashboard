@@ -5,6 +5,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Mail, Send, UserMinus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  EmptyState,
+  InitialsAvatar,
+  ListGroup,
+  Meter,
+  PageHeader,
+  PageSkeleton,
+  Pill,
+  SectionTitle,
+  Surface,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,17 +31,6 @@ import {
 } from "@/lib/training/catalog";
 import { formatDate } from "@/lib/training/training";
 
-import {
-  CenterPageSkeleton,
-  EmptyState,
-  InitialsAvatar,
-  ListGroup,
-  Meter,
-  PageHeader,
-  Pill,
-  SectionTitle,
-  Surface,
-} from "../_components/center-ui";
 import { useConfirm } from "../_components/confirm-dialog";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -78,7 +78,7 @@ export default function CenterTrainersPage() {
     load();
   }, [load]);
 
-  if (!data) return <CenterPageSkeleton />;
+  if (!data) return <PageSkeleton />;
 
   const normalizedEmail = email.trim().toLowerCase();
   const { usage } = data;

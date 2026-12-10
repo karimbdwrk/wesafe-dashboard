@@ -6,7 +6,6 @@ import Link from "next/link";
 
 import {
   Award,
-  Banknote,
   Briefcase,
   CalendarClock,
   Car,
@@ -14,7 +13,6 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Dumbbell,
   ExternalLink,
   FileCheck,
@@ -33,10 +31,20 @@ import {
   Trash2,
   User,
   Users,
-  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  DetailSection,
+  EmptyState,
+  ListGroup,
+  PageHeader,
+  SearchField,
+  Segmented,
+  SelectableRow,
+  SplitView,
+  StatusPill,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,7 +56,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
@@ -69,42 +76,42 @@ const STATUS_CONFIG = {
   applied: {
     title: "Candidature envoyée",
     description: "Un candidat a postulé à cette annonce.",
-    badgeClass: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
+    badgeClass: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
     dotClass: "bg-blue-500",
     isFinal: false,
   },
   selected: {
     title: "Profil sélectionné",
     description: "Vous avez sélectionné ce candidat pour la suite.",
-    badgeClass: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300",
+    badgeClass: "bg-primary/10 text-primary",
     dotClass: "bg-violet-500",
     isFinal: false,
   },
   contract_sent: {
     title: "Contrat envoyé",
     description: "Vous avez envoyé un contrat au candidat.",
-    badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+    badgeClass: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
     dotClass: "bg-amber-500",
     isFinal: false,
   },
   contract_signed_candidate: {
     title: "Contrat signé (candidat)",
     description: "Le candidat a signé le contrat.",
-    badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     dotClass: "bg-emerald-500",
     isFinal: false,
   },
   contract_signed_pro: {
     title: "Contrat finalisé",
     description: "Vous avez signé le contrat. La mission est confirmée.",
-    badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     dotClass: "bg-emerald-600",
     isFinal: true,
   },
   rejected: {
     title: "Candidature refusée",
     description: "Vous avez refusé cette candidature.",
-    badgeClass: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
+    badgeClass: "bg-red-500/10 text-red-700 dark:text-red-300",
     dotClass: "bg-red-500",
     isFinal: true,
   },
@@ -112,15 +119,31 @@ const STATUS_CONFIG = {
 
 const STATUS_ORDER = ["applied", "selected", "contract_sent", "contract_signed_candidate", "contract_signed_pro"];
 
-const STATUS_FILTER_OPTIONS = [
-  { value: "", label: "Tous" },
-  { value: "applied", label: "En attente" },
-  { value: "selected", label: "Sélectionnés" },
-  { value: "contract_sent", label: "Contrat envoyé" },
-  { value: "contract_signed_candidate", label: "Signé (candidat)" },
-  { value: "contract_signed_pro", label: "Finalisé" },
-  { value: "rejected", label: "Refusés" },
+/** Filtres : regroupent les étapes du contrat pour rester lisibles. */
+const FILTERS = [
+  { key: "all", label: "Toutes", statuses: null },
+  { key: "applied", label: "À examiner", statuses: ["applied"] },
+  { key: "selected", label: "Sélectionnés", statuses: ["selected"] },
+  {
+    key: "contract",
+    label: "Contrats",
+    statuses: ["contract_sent", "contract_signed_candidate", "contract_signed_pro"],
+  },
+  { key: "rejected", label: "Refusées", statuses: ["rejected"] },
 ];
+
+/** Libellés courts pour la liste et les pastilles. */
+const SHORT_STATUS = {
+  applied: "À examiner",
+  selected: "Sélectionné",
+  contract_sent: "Contrat envoyé",
+  contract_signed_candidate: "Signé par le candidat",
+  contract_signed_pro: "Contrat finalisé",
+  rejected: "Refusée",
+};
+const STATUS_PILLS = Object.fromEntries(
+  Object.entries(STATUS_CONFIG).map(([k, v]) => [k, { label: SHORT_STATUS[k] ?? v.title, className: v.badgeClass }]),
+);
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -2299,17 +2322,6 @@ function CandidateProfileSheet({ open, onClose, profile }) {
   );
 }
 
-// ─── Section wrapper ──────────────────────────────────────────────────────────
-
-function Section({ title, children }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">{title}</p>
-      {children}
-    </div>
-  );
-}
-
 // ─── Application detail panel ─────────────────────────────────────────────────
 
 function ApplicationDetail({
@@ -2327,7 +2339,6 @@ function ApplicationDetail({
   const [contractId, setContractId] = useState(null);
 
   const status = application.current_status;
-  const statusCfg = STATUS_CONFIG[status];
   const job = application.jobs;
   const profile = application.profiles;
   const salary = job ? formatSalary(job) : null;
@@ -2366,180 +2377,114 @@ function ApplicationDetail({
       .then(({ data }) => setContractId(data?.id ?? null));
   }, [application.id, hasContract]);
 
+  const jobMeta = job
+    ? [
+        getCatAcronym(job.category),
+        job.contract_type?.toUpperCase(),
+        job.city && `${job.city}${job.department_code ? ` (${job.department_code})` : ""}`,
+        salary && salary !== "Non spécifié" && salary,
+        job.work_time && (job.work_time === "fulltime" ? "Temps plein" : "Temps partiel"),
+      ].filter(Boolean)
+    : [];
+  const canMessage = status !== "applied" && status !== "rejected";
+
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="flex flex-col gap-6 p-6">
-        {/* Candidate header */}
-        <div className="flex items-start justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => setProfileOpen(true)}
-            className="flex items-center gap-4 rounded-xl text-left transition-opacity hover:opacity-80"
-          >
-            <Avatar className="size-14 border text-lg">
-              <AvatarImage src={profile?.avatar_url} />
-              <AvatarFallback>{getInitials(profile?.firstname, profile?.lastname)}</AvatarFallback>
-            </Avatar>
-            <div>
-              <h2 className="font-bold text-xl">{candidateName || "Candidat"}</h2>
-              <p className="text-muted-foreground text-sm">Candidature reçue le {formatDate(application.created_at)}</p>
-              <p className="mt-0.5 font-medium text-primary text-xs">Voir le profil →</p>
-            </div>
-          </button>
-          {statusCfg && (
-            <Badge className={`h-6 shrink-0 px-2 font-medium text-[11px] ${statusCfg.badgeClass}`}>
-              {statusCfg.title}
-            </Badge>
-          )}
+    <article className="flex flex-col">
+      {/* Candidat */}
+      <header className="flex flex-col gap-4 px-6 pt-6 pb-5">
+        <div className="flex items-start gap-4">
+          <Avatar className="size-14 border border-border/60 text-lg">
+            <AvatarImage src={profile?.avatar_url} />
+            <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+              {getInitials(profile?.firstname, profile?.lastname)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <StatusPill map={STATUS_PILLS} status={status} />
+            <h2 className="mt-1.5 font-semibold text-[1.375rem] leading-tight tracking-[-0.02em]">
+              {candidateName || "Candidat"}
+            </h2>
+            <p className="text-muted-foreground text-sm">Candidature reçue le {formatDate(application.created_at)}</p>
+          </div>
         </div>
 
-        <div className="h-px bg-border" />
-
-        {/* Job info */}
-        {job && (
-          <Section title="Offre concernée">
-            <div className="flex flex-col gap-2.5 rounded-xl border bg-muted/30 p-4">
-              <p className="font-semibold">{job.title}</p>
-              <div className="flex flex-wrap gap-2">
-                {job.category && (
-                  <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-[11px]">
-                    {getCatAcronym(job.category)}
-                  </span>
-                )}
-                {job.contract_type && (
-                  <Badge variant="outline" className="h-5 px-1.5 text-[11px]">
-                    {job.contract_type.toUpperCase()}
-                  </Badge>
-                )}
-                {job.city && (
-                  <span className="flex items-center gap-1 text-muted-foreground text-xs">
-                    <MapPin className="size-3" />
-                    {job.city}
-                    {job.department_code && ` (${job.department_code})`}
-                  </span>
-                )}
-                {salary && salary !== "Non spécifié" && (
-                  <span className="flex items-center gap-1 text-muted-foreground text-xs">
-                    <Banknote className="size-3" />
-                    {salary}
-                  </span>
-                )}
-                {job.work_time && (
-                  <span className="flex items-center gap-1 text-muted-foreground text-xs">
-                    <Clock className="size-3" />
-                    {job.work_time === "fulltime" ? "Temps plein" : "Temps partiel"}
-                  </span>
-                )}
-              </div>
-            </div>
-          </Section>
-        )}
-
-        {/* Timeline */}
-        <Section title="Suivi de la candidature">
-          <Timeline events={statusEvents} />
-        </Section>
-
-        {/* Messaging button — hidden if applied or rejected */}
-        {status !== "applied" && status !== "rejected" && (
-          <>
-            <div className="h-px bg-border" />
-            <Button onClick={() => setMessagingOpen(true)} className="w-full gap-2">
-              <MessagesSquare className="size-4" />
+        <div className="flex flex-wrap gap-2">
+          {status === "applied" && (
+            <Button className="rounded-full" onClick={() => onSelect(application)}>
+              <CheckCircle className="mr-1.5 size-4" aria-hidden="true" />
+              Sélectionner
+            </Button>
+          )}
+          {status === "selected" && (
+            <Button className="rounded-full" onClick={() => onGenerateContract(application)}>
+              {hasDraft ? (
+                <FileText className="mr-1.5 size-4" aria-hidden="true" />
+              ) : (
+                <FileCheck className="mr-1.5 size-4" aria-hidden="true" />
+              )}
+              {hasDraft ? "Modifier le brouillon de contrat" : "Générer le contrat"}
+            </Button>
+          )}
+          {canMessage && (
+            <Button variant="outline" className="rounded-full" onClick={() => setMessagingOpen(true)}>
+              <MessagesSquare className="mr-1.5 size-4" aria-hidden="true" />
               Messagerie
             </Button>
-          </>
-        )}
-
-        {/* Contract */}
-        {hasContract && (
-          <>
-            <div className="h-px bg-border" />
-            <Section title="Contrat de mission">
-              <Link
-                href={contractId ? `/contracts/${contractId}` : "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block flex items-center gap-3 rounded-xl border bg-card p-4 transition-shadow hover:shadow-sm"
-              >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-                  <FileText className="size-5 text-blue-600 dark:text-blue-400" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-sm">Contrat de mission</p>
-                  <p className="text-muted-foreground text-xs">
-                    {status === "contract_signed_pro" ? "Voir le contrat" : "Voir & finaliser le contrat"}
-                  </p>
-                </div>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-              </Link>
-            </Section>
-          </>
-        )}
-
-        {/* Actions */}
-        {(status === "applied" || status === "selected") && (
-          <>
-            <div className="h-px bg-border" />
-            <Section title="Actions">
-              {status === "applied" && (
-                <div className="flex flex-col gap-2">
-                  <Button
-                    onClick={() => onSelect(application)}
-                    variant="outline"
-                    className="w-full border-violet-500 text-violet-600 hover:bg-violet-50 dark:border-violet-400 dark:text-violet-400 dark:hover:bg-violet-950"
-                  >
-                    <CheckCircle className="mr-2 size-4" />
-                    Sélectionner le candidat
-                  </Button>
-                  <Button
-                    onClick={() => onReject(application)}
-                    variant="outline"
-                    className="w-full border-destructive text-destructive hover:bg-destructive/5"
-                  >
-                    <XCircle className="mr-2 size-4" />
-                    Refuser la candidature
-                  </Button>
-                </div>
-              )}
-              {status === "selected" && (
-                <div className="flex flex-col gap-2">
-                  <Button
-                    onClick={() => onGenerateContract(application)}
-                    variant="outline"
-                    className="w-full border-blue-500 text-blue-600 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-950"
-                  >
-                    {hasDraft ? (
-                      <>
-                        <FileText className="mr-2 size-4" />
-                        Modifier le brouillon
-                      </>
-                    ) : (
-                      <>
-                        <FileCheck className="mr-2 size-4" />
-                        Générer le contrat
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    onClick={() => onReject(application)}
-                    variant="outline"
-                    className="w-full border-destructive text-destructive hover:bg-destructive/5"
-                  >
-                    <XCircle className="mr-2 size-4" />
-                    Refuser la candidature
-                  </Button>
-                </div>
-              )}
-            </Section>
-          </>
-        )}
-
+          )}
+          <Button variant="outline" className="rounded-full" onClick={() => setProfileOpen(true)}>
+            <User className="mr-1.5 size-4" aria-hidden="true" />
+            Voir le profil
+          </Button>
+          {(status === "applied" || status === "selected") && (
+            <Button
+              variant="ghost"
+              className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => onReject(application)}
+            >
+              Refuser
+            </Button>
+          )}
+        </div>
         {status === "rejected" && <p className="text-muted-foreground text-sm">Cette candidature a été refusée.</p>}
         {status === "contract_signed_pro" && (
           <p className="text-muted-foreground text-sm">La mission est confirmée. Aucune action requise.</p>
         )}
-      </div>
+      </header>
+
+      {hasContract && (
+        <DetailSection title="Contrat de mission">
+          <Link
+            href={contractId ? `/contracts/${contractId}` : "#"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="-mx-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-muted/60 active:bg-muted active:duration-0"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
+              <FileText className="size-[1.125rem]" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-sm">Contrat de mission</span>
+              <span className="block text-muted-foreground text-sm">
+                {status === "contract_signed_pro" ? "Voir le contrat" : "Voir et finaliser le contrat"}
+              </span>
+            </span>
+            <ExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        </DetailSection>
+      )}
+
+      {job && (
+        <DetailSection title="Offre concernée">
+          <div>
+            <p className="font-medium">{job.title}</p>
+            {jobMeta.length > 0 && <p className="mt-0.5 text-muted-foreground text-sm">{jobMeta.join(" · ")}</p>}
+          </div>
+        </DetailSection>
+      )}
+
+      <DetailSection title="Suivi de la candidature">
+        <Timeline events={statusEvents} />
+      </DetailSection>
 
       <MessagingSheet
         open={messagingOpen}
@@ -2548,7 +2493,7 @@ function ApplicationDetail({
         companyId={companyId}
       />
       <CandidateProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} profile={profile} />
-    </div>
+    </article>
   );
 }
 
@@ -2560,8 +2505,9 @@ export default function MyApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedApp, setSelectedApp] = useState(null);
   const [statusEvents, setStatusEvents] = useState([]);
-  const [statusFilter, setStatusFilter] = useState("");
+  const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   // Confirmation dialogs
   const [selectTarget, setSelectTarget] = useState(null);
@@ -2610,6 +2556,7 @@ export default function MyApplicationsPage() {
 
   async function handleSelectApp(app) {
     setSelectedApp(app);
+    setMobileOpen(true);
     await loadStatusEvents(app.id);
   }
 
@@ -2687,142 +2634,77 @@ export default function MyApplicationsPage() {
     }
   }
 
-  // Filtered list
-  const filtered = applications.filter((app) => {
-    const matchStatus = !statusFilter || app.current_status === statusFilter;
-    const name = `${app.profiles?.firstname ?? ""} ${app.profiles?.lastname ?? ""}`.toLowerCase();
-    const matchSearch =
-      !search || name.includes(search.toLowerCase()) || app.jobs?.title?.toLowerCase().includes(search.toLowerCase());
-    return matchStatus && matchSearch;
-  });
-
-  // Stats
-  const stats = {
-    total: applications.length,
-    applied: applications.filter((a) => a.current_status === "applied").length,
-    selected: applications.filter((a) => a.current_status === "selected").length,
-    finalized: applications.filter((a) =>
-      ["contract_sent", "contract_signed_candidate", "contract_signed_pro"].includes(a.current_status),
-    ).length,
+  // Liste filtrée
+  const statusesOf = (key) => FILTERS.find((f) => f.key === key)?.statuses;
+  const matchesFilter = (app, key) => {
+    const statuses = statusesOf(key);
+    return !statuses || statuses.includes(app.current_status);
   };
+  const query = search.trim().toLowerCase();
+  const filtered = applications.filter((app) => {
+    const name = `${app.profiles?.firstname ?? ""} ${app.profiles?.lastname ?? ""}`.toLowerCase();
+    const matchSearch = !query || name.includes(query) || app.jobs?.title?.toLowerCase().includes(query);
+    return matchesFilter(app, filter) && matchSearch;
+  });
+  const toReview = applications.filter((a) => a.current_status === "applied").length;
 
   return (
-    <div className="flex flex-col gap-6" style={{ height: "calc(100dvh - 96px)" }}>
-      {/* Header */}
-      <div>
-        <h1 className="font-bold text-2xl tracking-tight">Candidatures</h1>
-        <p className="text-muted-foreground text-sm">
-          {applications.length} candidature
-          {applications.length !== 1 ? "s" : ""} reçue
-          {applications.length !== 1 ? "s" : ""}
-        </p>
-      </div>
+    <div className="flex flex-col gap-6 lg:h-[calc(100dvh-7rem)]">
+      <PageHeader
+        title="Candidatures"
+        description={
+          applications.length === 0
+            ? "Les candidatures reçues sur vos offres apparaîtront ici."
+            : toReview > 0
+              ? `${toReview} candidature${toReview > 1 ? "s" : ""} à examiner sur ${applications.length} reçue${applications.length > 1 ? "s" : ""}.`
+              : `${applications.length} candidature${applications.length > 1 ? "s" : ""} reçue${applications.length > 1 ? "s" : ""}, toutes traitées.`
+        }
+      />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-muted-foreground text-sm">Total</p>
-          <p className="font-bold text-2xl">{stats.total}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-muted-foreground text-sm">En attente</p>
-          <p className="font-bold text-2xl text-blue-600 dark:text-blue-400">{stats.applied}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-muted-foreground text-sm">Sélectionnés</p>
-          <p className="font-bold text-2xl text-violet-600 dark:text-violet-400">{stats.selected}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-muted-foreground text-sm">Contrats</p>
-          <p className="font-bold text-2xl text-emerald-600 dark:text-emerald-400">{stats.finalized}</p>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          placeholder="Rechercher un candidat ou une offre…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-64 shrink-0"
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_FILTER_OPTIONS.map((opt) => (
-            <Button
-              key={opt.value}
-              size="sm"
-              variant={statusFilter === opt.value ? "default" : "outline"}
-              onClick={() => setStatusFilter(opt.value)}
-            >
-              {opt.label}
-            </Button>
+      {loading ? (
+        <div className="flex flex-col gap-3" aria-busy="true">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
-      </div>
-
-      {/* Two-column layout */}
-      <div className="min-h-0 flex-1 overflow-hidden">
-        {loading ? (
-          <div className="flex flex-col gap-3">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-20 rounded-xl" />
-            ))}
+      ) : applications.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Aucune candidature pour l'instant"
+          description="Publiez une offre : les candidatures reçues apparaîtront ici."
+          action={
+            <Button asChild className="rounded-full">
+              <Link href="/dashboard/my-jobs">Voir mes offres</Link>
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Segmented
+              label="Filtrer les candidatures"
+              value={filter}
+              onChange={setFilter}
+              options={FILTERS.map((f) => ({
+                key: f.key,
+                label: f.label,
+                count: applications.filter((a) => matchesFilter(a, f.key)).length,
+              }))}
+            />
+            <SearchField value={search} onChange={setSearch} placeholder="Candidat ou offre" className="sm:w-72" />
           </div>
-        ) : applications.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-16 text-center">
-            <Users className="size-10 text-muted-foreground/40" />
-            <p className="font-medium">Aucune candidature pour l'instant</p>
-            <p className="text-muted-foreground text-sm">Les candidatures reçues sur vos offres apparaîtront ici.</p>
-          </div>
-        ) : (
-          <div className="flex h-full gap-4">
-            {/* Left : list */}
-            <div className="flex w-full flex-col gap-2 overflow-y-auto lg:w-96 lg:shrink-0 xl:w-105">
-              {filtered.length === 0 ? (
-                <p className="py-8 text-center text-muted-foreground text-sm">Aucune candidature pour ce filtre.</p>
-              ) : (
-                filtered.map((app) => {
-                  const cfg = STATUS_CONFIG[app.current_status];
-                  const isActive = selectedApp?.id === app.id;
-                  const name = `${app.profiles?.firstname ?? ""} ${app.profiles?.lastname ?? ""}`.trim();
-                  return (
-                    <button
-                      type="button"
-                      key={app.id}
-                      onClick={() => handleSelectApp(app)}
-                      className={`group w-full rounded-xl border bg-card p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        isActive ? "border-primary shadow-sm bg-primary/3" : "hover:shadow-sm"
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <Avatar className="mt-0.5 size-9 shrink-0">
-                          <AvatarImage src={app.profiles?.avatar_url} />
-                          <AvatarFallback className="text-xs">
-                            {getInitials(app.profiles?.firstname, app.profiles?.lastname)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="truncate font-semibold text-sm">{name || "Candidat"}</span>
-                            {cfg && (
-                              <Badge className={`h-5 shrink-0 px-1.5 font-medium text-[10px] ${cfg.badgeClass}`}>
-                                {cfg.title}
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="mt-0.5 truncate text-muted-foreground text-xs">{app.jobs?.title ?? "—"}</p>
-                          <p className="mt-1 text-[11px] text-muted-foreground/60">{formatDate(app.created_at)}</p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
 
-            {/* Right : detail */}
-            <div className="hidden min-h-0 flex-1 overflow-hidden rounded-xl border bg-card lg:flex">
-              {selectedApp ? (
+          <SplitView
+            detailLabel="Détail de la candidature"
+            mobileOpen={mobileOpen}
+            onMobileClose={() => setMobileOpen(false)}
+            empty={
+              <div className="flex h-full items-center justify-center p-10 text-muted-foreground text-sm">
+                Sélectionnez une candidature.
+              </div>
+            }
+            detail={
+              selectedApp && (
                 <ApplicationDetail
                   application={selectedApp}
                   statusEvents={statusEvents}
@@ -2832,15 +2714,45 @@ export default function MyApplicationsPage() {
                   onGenerateContract={(app) => setContractSheetApp(app)}
                   draftRefreshKey={draftRefreshKey}
                 />
+              )
+            }
+            list={
+              filtered.length === 0 ? (
+                <p className="py-10 text-center text-muted-foreground text-sm">Aucune candidature pour ce filtre.</p>
               ) : (
-                <div className="flex w-full items-center justify-center text-muted-foreground text-sm">
-                  Sélectionnez une candidature
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+                <ListGroup>
+                  {filtered.map((app) => {
+                    const name = `${app.profiles?.firstname ?? ""} ${app.profiles?.lastname ?? ""}`.trim();
+                    return (
+                      <SelectableRow
+                        key={app.id}
+                        selected={selectedApp?.id === app.id}
+                        onSelect={() => handleSelectApp(app)}
+                        leading={
+                          <Avatar className="mt-0.5 size-9 shrink-0">
+                            <AvatarImage src={app.profiles?.avatar_url} />
+                            <AvatarFallback className="bg-primary/10 font-semibold text-primary text-xs">
+                              {getInitials(app.profiles?.firstname, app.profiles?.lastname)}
+                            </AvatarFallback>
+                          </Avatar>
+                        }
+                        title={name || "Candidat"}
+                        trailing={
+                          <span className="shrink-0 pt-0.5 text-muted-foreground text-xs">
+                            {formatDate(app.created_at)}
+                          </span>
+                        }
+                        subtitle={app.jobs?.title ?? "—"}
+                        badges={<StatusPill map={STATUS_PILLS} status={app.current_status} />}
+                      />
+                    );
+                  })}
+                </ListGroup>
+              )
+            }
+          />
+        </>
+      )}
 
       {/* Dialog — sélectionner */}
       <AlertDialog open={!!selectTarget} onOpenChange={(v) => !v && setSelectTarget(null)}>

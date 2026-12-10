@@ -8,6 +8,17 @@ import { useParams, useRouter } from "next/navigation";
 import { CalendarPlus, MoreHorizontal, Pencil, Plus, UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  EmptyState,
+  ListGroup,
+  Meter,
+  PageHeader,
+  PageSkeleton,
+  Pill,
+  SectionTitle,
+  StatusPill,
+  Surface,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,17 +48,6 @@ import {
 } from "@/lib/training/catalog";
 import { documentLabel, formatDate } from "@/lib/training/training";
 
-import {
-  CenterPageSkeleton,
-  EmptyState,
-  ListGroup,
-  Meter,
-  PageHeader,
-  Pill,
-  SectionTitle,
-  StatusPill,
-  Surface,
-} from "../../_components/center-ui";
 import { useConfirm } from "../../_components/confirm-dialog";
 import { SessionDialog } from "../_components/session-dialog";
 
@@ -124,7 +124,7 @@ export default function CenterTrainingPage() {
     load();
   }, [load]);
 
-  if (!training) return <CenterPageSkeleton />;
+  if (!training) return <PageSkeleton />;
 
   // À venir d'abord (de la plus proche à la plus lointaine), puis passées et annulées (récentes d'abord)
   const upcoming = upcomingSessions(training.training_sessions ?? []);

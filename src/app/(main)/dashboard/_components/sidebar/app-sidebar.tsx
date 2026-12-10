@@ -18,8 +18,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
+import { LOGO_EVENT } from "@/lib/supabase/logo";
 import { supabase } from "@/lib/supabase/supabaseClient";
-import { CENTER_LOGO_EVENT } from "@/lib/training/center";
 import {
   candidateSidebarItems,
   centerSidebarItems,
@@ -104,14 +104,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     });
   }, []);
 
-  // Logo changé depuis « Mon centre » : mise à jour immédiate
+  // Logo changé depuis « Mon centre » ou « Mon entreprise » : mise à jour immédiate
   useEffect(() => {
     const onLogo = (e: Event) => {
       const url = (e as CustomEvent<string>).detail;
       setNavUser((u) => ({ ...u, avatar: url }));
     };
-    window.addEventListener(CENTER_LOGO_EVENT, onLogo);
-    return () => window.removeEventListener(CENTER_LOGO_EVENT, onLogo);
+    window.addEventListener(LOGO_EVENT, onLogo);
+    return () => window.removeEventListener(LOGO_EVENT, onLogo);
   }, []);
 
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
@@ -130,10 +130,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            {role === "center" ? (
-              // Espace centre : on dit où l'on est (le centre), pas « WeSafe Admin »
-              <SidebarMenuButton asChild size="lg" tooltip={navUser.name || "Mon centre"}>
-                <Link prefetch={false} href="/dashboard/centre">
+            {role === "center" || role === "company" ? (
+              // Espace centre ou entreprise : on dit où l'on est (son nom et son logo), pas « WeSafe Admin »
+              <SidebarMenuButton
+                asChild
+                size="lg"
+                tooltip={navUser.name || (role === "center" ? "Mon centre" : "Mon entreprise")}
+              >
+                <Link prefetch={false} href={role === "center" ? "/dashboard/centre" : "/dashboard/company"}>
                   {navUser.avatar ? (
                     <span className="flex size-8 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-white">
                       {/* biome-ignore lint/performance/noImgElement: logo hébergé sur Supabase Storage, domaine non déclaré pour next/image */}
@@ -145,8 +149,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     </span>
                   )}
                   <span className="grid min-w-0 leading-tight">
-                    <span className="truncate font-semibold text-sm">{navUser.name || "Mon centre"}</span>
-                    <span className="truncate text-muted-foreground text-xs">Espace centre de formation</span>
+                    <span className="truncate font-semibold text-sm">
+                      {navUser.name || (role === "center" ? "Mon centre" : "Mon entreprise")}
+                    </span>
+                    <span className="truncate text-muted-foreground text-xs">
+                      {role === "center" ? "Espace centre de formation" : "Espace entreprise"}
+                    </span>
                   </span>
                 </Link>
               </SidebarMenuButton>

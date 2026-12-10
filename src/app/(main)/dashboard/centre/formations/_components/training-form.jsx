@@ -8,6 +8,14 @@ import { useRouter } from "next/navigation";
 import { Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  FormActions,
+  FormSection,
+  PageHeader,
+  PageSkeleton,
+  Segmented,
+  ToggleChip,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,14 +45,6 @@ import { fetchMyCenter } from "@/lib/training/center";
 import { documentLabel } from "@/lib/training/training";
 
 import { AddressField, addressColumns, addressFromRow } from "../../_components/address-field";
-import {
-  CenterPageSkeleton,
-  FormActions,
-  FormSection,
-  PageHeader,
-  Segmented,
-  ToggleChip,
-} from "../../_components/center-ui";
 
 const decimalInput = (n) => (n == null ? "" : String(n).replace(".", ","));
 
@@ -99,7 +99,7 @@ export function TrainingForm({ trainingId }) {
     load();
   }, [isEdit, trainingId, router]);
 
-  if (!form) return <CenterPageSkeleton />;
+  if (!form) return <PageSkeleton />;
 
   const category = categories.find((c) => c.code === form.category_code);
   const requirements = trainerRequirements(category);

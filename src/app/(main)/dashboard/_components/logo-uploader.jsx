@@ -14,15 +14,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { uploadCenterLogo } from "@/lib/training/center";
+import { uploadLogo } from "@/lib/supabase/logo";
 import { cn } from "@/lib/utils";
 
-import { Segmented } from "./center-ui";
+import { Segmented } from "./space-ui";
 
 const OUTPUT_SIZE = 512;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-/** Initiales du nom du centre (« Académie Sécurité » → « AS »). */
+/** Initiales d'un nom (« Aizen Sécurité » → « AS »). */
 function initials(name) {
   return (name || "")
     .split(/\s+/)
@@ -33,10 +33,11 @@ function initials(name) {
 }
 
 /**
- * Logo du centre : carré arrondi (un logo n'est pas une personne, ses coins ne
- * sont pas rognés en cercle), fond blanc derrière l'image, initiales sinon.
+ * Logo d'une entreprise ou d'un centre : carré arrondi (un logo n'est pas une
+ * personne, ses coins ne sont pas rognés en cercle), fond blanc derrière
+ * l'image, initiales sinon.
  */
-export function CenterLogo({ url, name, className }) {
+export function LogoMark({ url, name, className }) {
   // URL en échec (fichier supprimé, réseau) : repli sur les initiales
   const [failedUrl, setFailedUrl] = useState(null);
   const src = url && url !== failedUrl ? url : null;
@@ -52,7 +53,7 @@ export function CenterLogo({ url, name, className }) {
         // biome-ignore lint/performance/noImgElement: logo hébergé sur Supabase Storage, domaine non déclaré pour next/image
         <img
           src={src}
-          alt={name ? `Logo de ${name}` : "Logo du centre"}
+          alt={name ? `Logo de ${name}` : "Logo"}
           className="size-full object-cover"
           onError={() => setFailedUrl(src)}
         />
@@ -105,12 +106,19 @@ function renderSquare(img, fit) {
 
 /**
  * Logo cliquable avec pastille appareil photo (comme dans l'app) : ouvre une
- * fenêtre pour choisir une image, l'ajuster au carré et l'enregistrer.
+ * fenêtre pour choisir une image, l'ajuster au carré et l'enregistrer dans
+ * `<table>.logo_url` (companies ou training_centers).
  */
-export function CenterLogoUploader({ center, onUploaded }) {
+export function LogoUploader({
+  table,
+  owner,
+  title = "Logo",
+  note = "Utilisez une image nette, de préférence sur fond blanc.",
+  onUploaded,
+}) {
   const inputId = useId();
   const inputRef = useRef(null);
-  const [logoUrl, setLogoUrl] = useState(center?.logo_url ?? null);
+  const [logoUrl, setLogoUrl] = useState(owner?.logo_url ?? null);
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState(null); // { img, url }
   const [fit, setFit] = useState("contain");
@@ -137,11 +145,11 @@ export function CenterLogoUploader({ center, onUploaded }) {
   }
 
   async function save() {
-    if (!source || !center?.id) return;
+    if (!source || !owner?.id) return;
     setSaving(true);
     try {
       const blob = await renderSquare(source.img, fit);
-      const url = await uploadCenterLogo(center.id, blob);
+      const url = await uploadLogo({ table, id: owner.id, blob });
       setLogoUrl(url);
       onUploaded?.(url);
       toast.success("Logo enregistré.");
@@ -166,10 +174,10 @@ export function CenterLogoUploader({ center, onUploaded }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={logoUrl ? "Modifier le logo du centre" : "Ajouter un logo"}
+        aria-label={logoUrl ? "Modifier le logo" : "Ajouter un logo"}
         className="group relative w-fit rounded-[22%] outline-none transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 active:scale-95 active:duration-0"
       >
-        <CenterLogo url={logoUrl} name={center?.name} className="size-24 text-3xl" />
+        <LogoMark url={logoUrl} name={owner?.name} className="size-24 text-3xl" />
         <span
           className="absolute -right-1.5 -bottom-1.5 flex size-8 items-center justify-center rounded-full border-[3px] border-card bg-primary text-primary-foreground transition-transform group-hover:scale-105"
           aria-hidden="true"
@@ -181,11 +189,8 @@ export function CenterLogoUploader({ center, onUploaded }) {
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Logo du centre</DialogTitle>
-            <DialogDescription>
-              Utilisez une image nette, de préférence sur fond blanc. Le logo apparaît sur vos formations et sur la page
-              publique de votre centre.
-            </DialogDescription>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{note}</DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col items-center gap-4 py-2">

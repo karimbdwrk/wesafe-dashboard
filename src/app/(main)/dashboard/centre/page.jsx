@@ -17,6 +17,19 @@ import {
   Users,
 } from "lucide-react";
 
+import { LogoMark } from "@/app/(main)/dashboard/_components/logo-uploader";
+import {
+  ListGroup,
+  ListRow,
+  Meter,
+  PageHeader,
+  PageSkeleton,
+  SectionTitle,
+  Stat,
+  StatusBanner,
+  StatusPill,
+  Surface,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { getCenterPlan } from "@/constants/centerPlans";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -32,20 +45,6 @@ import {
 } from "@/lib/training/center";
 import { CENTER_STATUS, DOCUMENT_STATUS } from "@/lib/training/training";
 import { cn } from "@/lib/utils";
-
-import { CenterLogo } from "./_components/center-logo";
-import {
-  CenterBanner,
-  CenterPageSkeleton,
-  ListGroup,
-  ListRow,
-  Meter,
-  PageHeader,
-  SectionTitle,
-  Stat,
-  StatusPill,
-  Surface,
-} from "./_components/center-ui";
 
 const DOC_STATUS = { ...DOCUMENT_STATUS, missing: { label: "À envoyer", className: "bg-primary/10 text-primary" } };
 
@@ -82,7 +81,7 @@ export default function CenterHomePage() {
     load();
   }, []);
 
-  if (!data) return <CenterPageSkeleton />;
+  if (!data) return <PageSkeleton />;
 
   const { center, documents, usage, pendingBookings, trainings } = data;
   const verified = isCenterVerified(center);
@@ -96,7 +95,7 @@ export default function CenterHomePage() {
             aria-label="Modifier le logo"
             className="rounded-[22%] active:opacity-70"
           >
-            <CenterLogo url={center?.logo_url} name={center?.name} className="size-14" />
+            <LogoMark url={center?.logo_url} name={center?.name} className="size-14" />
           </Link>
         }
         title={center?.name || "Mon centre"}
@@ -163,7 +162,7 @@ function Onboarding({ center, documents }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="flex flex-col gap-6">
-        {blocked && <CenterBanner banner={banner} />}
+        {blocked && <StatusBanner banner={banner} />}
 
         <Surface
           title="Faites valider votre centre"
@@ -292,7 +291,7 @@ function VerifiedHome({ center, documents, usage, pendingBookings, trainings }) 
     <div className="flex flex-col gap-8">
       {/* Un document expiré masque les formations : on ne le montre que s'il y a quelque chose à faire */}
       {banner.tone !== "success" && (
-        <CenterBanner
+        <StatusBanner
           banner={banner}
           action={
             <Button asChild size="sm" variant="outline" className="rounded-full">

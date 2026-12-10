@@ -1,16 +1,17 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 
 import Link from "next/link";
 
-import { ArrowLeft, Ban, Check, ChevronRight, CircleCheck, Clock, FileText, XCircle } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronRight, CircleCheck, Clock, FileText, Search, XCircle } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 /*
- * Briques visuelles de l'espace centre de formation.
+ * Briques visuelles des espaces centre de formation et entreprise.
  * Principes : une seule surface par groupe (liste groupée façon réglages iOS),
  * typographie qui porte la hiérarchie, retour immédiat à l'appui, et seulement
  * des springs critiques (aucun rebond) pour le peu de mouvement qu'il y a.
@@ -334,7 +335,7 @@ const TONES = {
 };
 
 /** Bandeau d'état du centre (voir centerBanner). `action` : bouton optionnel. */
-export function CenterBanner({ banner, action }) {
+export function StatusBanner({ banner, action }) {
   const tone = TONES[banner.tone] ?? TONES.muted;
   const Icon = tone.icon;
   return (
@@ -357,7 +358,7 @@ export function CenterBanner({ banner, action }) {
 }
 
 /** Squelette de chargement d'une page centre. */
-export function CenterPageSkeleton() {
+export function PageSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
       <span className="sr-only">Chargement…</span>
@@ -419,5 +420,113 @@ export function FormActions({ status, children }) {
       )}
       {children}
     </div>
+  );
+}
+
+// ─── Liste + détail (façon Mail) ───────────────────────────────────────────
+
+/** Vrai à partir de 1024 px (colonne de détail affichée à côté de la liste). */
+function useWide() {
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const update = () => setWide(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
+/**
+ * Liste à gauche, détail à droite sur grand écran ; sur mobile, le détail
+ * s'ouvre dans un panneau qui glisse depuis la droite (et y repart).
+ * `mobileOpen` / `onMobileClose` pilotent ce panneau.
+ */
+export function SplitView({ list, detail, empty, mobileOpen, onMobileClose, detailLabel = "Détail" }) {
+  const wide = useWide();
+  return (
+    <div className="flex min-h-0 flex-1 gap-5">
+      <div className="flex w-full min-w-0 flex-col gap-3 overflow-y-auto pb-2 lg:w-[22rem] lg:shrink-0 xl:w-96">
+        {list}
+      </div>
+      {wide ? (
+        <div className="hidden min-w-0 flex-1 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-xs lg:block">
+          <div className="h-full overflow-y-auto">{detail ?? empty}</div>
+        </div>
+      ) : (
+        <Sheet open={!!mobileOpen && !!detail} onOpenChange={(o) => !o && onMobileClose?.()}>
+          <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg">
+            <SheetTitle className="sr-only">{detailLabel}</SheetTitle>
+            {detail}
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** Ligne sélectionnable d'une liste maître (bouton, état « sélectionné » teinté). */
+export function SelectableRow({ selected, onSelect, leading, title, badges, subtitle, meta, trailing }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={selected || undefined}
+        className={cn(
+          "flex w-full items-start gap-3 px-4 py-3.5 text-left outline-none transition-colors duration-200 focus-visible:bg-muted/70 active:duration-0 [-webkit-tap-highlight-color:transparent]",
+          selected ? "bg-primary/[0.07] dark:bg-primary/15" : "hover:bg-muted/50 active:bg-muted",
+        )}
+      >
+        {leading}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-start justify-between gap-2">
+            <span
+              className={cn(
+                "min-w-0 font-medium text-[0.9375rem] leading-snug tracking-[-0.005em]",
+                selected && "text-primary",
+              )}
+            >
+              {title}
+            </span>
+            {trailing}
+          </span>
+          {subtitle && <span className="mt-0.5 block truncate text-muted-foreground text-sm">{subtitle}</span>}
+          {badges && <span className="mt-1.5 flex flex-wrap gap-1.5">{badges}</span>}
+          {meta && <span className="mt-1 block text-muted-foreground/80 text-xs">{meta}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Champ de recherche arrondi avec loupe. */
+export function SearchField({ value, onChange, placeholder, className }) {
+  return (
+    <label className={cn("relative block", className)}>
+      <span className="sr-only">{placeholder}</span>
+      <Search
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-9 w-full rounded-full border border-border/70 bg-background pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+      />
+    </label>
+  );
+}
+
+/** Bloc de détail : titre discret en petites capitales, contenu dessous. */
+export function DetailSection({ title, children, className }) {
+  return (
+    <section className={cn("flex flex-col gap-3 border-border/60 border-t px-6 py-5", className)}>
+      <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">{title}</h3>
+      {children}
+    </section>
   );
 }

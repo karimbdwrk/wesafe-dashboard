@@ -36,5 +36,6 @@ export function CompanyGuard({ children }: { children: React.ReactNode }) {
 
   if (!allowed) return null;
 
-  return <>{children}</>;
+  // Largeur confortable pour tout l'espace entreprise (listes + détail comprises)
+  return <div className="mx-auto w-full max-w-6xl pb-10">{children}</div>;
 }

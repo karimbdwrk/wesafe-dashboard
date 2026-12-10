@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, FileUp, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
+import { ListGroup, Meter, PageHeader, PageSkeleton, StatusPill } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,6 @@ import {
 import { DOCUMENT_STATUS, errorMessage, formatDate } from "@/lib/training/training";
 
 import { ViewDocumentButton } from "../../formation/_components/training-ui";
-import { CenterPageSkeleton, ListGroup, Meter, PageHeader, StatusPill } from "../_components/center-ui";
 
 const MISSING = { missing: { label: "À envoyer", className: "bg-primary/10 text-primary" } };
 
@@ -220,7 +220,7 @@ export default function CenterDocumentsPage() {
     load();
   }, [load]);
 
-  if (loading) return <CenterPageSkeleton />;
+  if (loading) return <PageSkeleton />;
 
   const validated = CENTER_DOCUMENTS.filter(
     (def) => getCurrentCenterDocument(documents, def.code)?.status === "verified",

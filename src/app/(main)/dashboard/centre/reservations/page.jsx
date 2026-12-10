@@ -7,6 +7,14 @@ import Link from "next/link";
 import { Inbox, Phone } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  EmptyState,
+  ListGroup,
+  PageHeader,
+  PageSkeleton,
+  Segmented,
+  StatusPill,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
@@ -19,7 +27,6 @@ import {
 } from "@/lib/training/catalog";
 import { formatDate } from "@/lib/training/training";
 
-import { CenterPageSkeleton, EmptyState, ListGroup, PageHeader, Segmented, StatusPill } from "../_components/center-ui";
 import { useConfirm } from "../_components/confirm-dialog";
 
 const initials = (p) =>
@@ -57,7 +64,7 @@ export default function CenterBookingsPage() {
     load();
   }, [load]);
 
-  if (!bookings) return <CenterPageSkeleton />;
+  if (!bookings) return <PageSkeleton />;
 
   const today = todayISO();
   const isCurrent = (b) => b.training_sessions?.end_date >= today;

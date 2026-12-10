@@ -7,6 +7,15 @@ import Link from "next/link";
 import { BookOpen, Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  EmptyState,
+  ListGroup,
+  ListRow,
+  PageHeader,
+  PageSkeleton,
+  Pill,
+  Segmented,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
@@ -18,16 +27,6 @@ import {
   trainingVisibility,
   upcomingSessions,
 } from "@/lib/training/catalog";
-
-import {
-  CenterPageSkeleton,
-  EmptyState,
-  ListGroup,
-  ListRow,
-  PageHeader,
-  Pill,
-  Segmented,
-} from "../_components/center-ui";
 
 const FILTERS = [
   { key: "published", label: "Publiées" },
@@ -67,7 +66,7 @@ export default function CenterTrainingsPage() {
     load();
   }, []);
 
-  if (!trainings) return <CenterPageSkeleton />;
+  if (!trainings) return <PageSkeleton />;
 
   const visible = trainings.filter((t) => t.status === filter);
 

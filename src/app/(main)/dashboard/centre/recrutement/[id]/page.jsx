@@ -8,6 +8,17 @@ import { useParams, useRouter } from "next/navigation";
 import { Inbox, Mail, MoreHorizontal, Pencil, Phone, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  EmptyState,
+  InitialsAvatar,
+  ListGroup,
+  PageHeader,
+  PageSkeleton,
+  Pill,
+  SectionTitle,
+  StatusPill,
+  Surface,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -30,17 +41,6 @@ import {
 import { fetchMyCenter } from "@/lib/training/center";
 import { formatDate } from "@/lib/training/training";
 
-import {
-  CenterPageSkeleton,
-  EmptyState,
-  InitialsAvatar,
-  ListGroup,
-  PageHeader,
-  Pill,
-  SectionTitle,
-  StatusPill,
-  Surface,
-} from "../../_components/center-ui";
 import { useConfirm } from "../../_components/confirm-dialog";
 
 /** Fiche d'une offre de formateur : publication et candidatures. */
@@ -79,7 +79,7 @@ export default function CenterJobOfferPage() {
     load();
   }, [load]);
 
-  if (!offer) return <CenterPageSkeleton />;
+  if (!offer) return <PageSkeleton />;
 
   async function setStatus(status, successMessage) {
     setBusy(true);

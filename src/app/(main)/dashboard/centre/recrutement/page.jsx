@@ -7,19 +7,18 @@ import Link from "next/link";
 import { Briefcase, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { supabase } from "@/lib/supabase/supabaseClient";
-import { contractLabel, currentUserId, JOB_OFFER_STATUS, locationLabel } from "@/lib/training/catalog";
-
 import {
-  CenterPageSkeleton,
   EmptyState,
   ListGroup,
   ListRow,
   PageHeader,
+  PageSkeleton,
   Segmented,
   StatusPill,
-} from "../_components/center-ui";
+} from "@/app/(main)/dashboard/_components/space-ui";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/lib/supabase/supabaseClient";
+import { contractLabel, currentUserId, JOB_OFFER_STATUS, locationLabel } from "@/lib/training/catalog";
 
 const FILTERS = [
   { key: "published", label: "Publiées" },
@@ -53,7 +52,7 @@ export default function CenterJobOffersPage() {
     load();
   }, []);
 
-  if (!offers) return <CenterPageSkeleton />;
+  if (!offers) return <PageSkeleton />;
 
   const visible = offers.filter((o) => o.status === filter);
 

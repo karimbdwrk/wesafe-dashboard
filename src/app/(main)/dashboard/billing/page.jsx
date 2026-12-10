@@ -4,31 +4,28 @@ import { useEffect, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { CheckCircle2, CreditCard, ExternalLink, Loader2, Zap } from "lucide-react";
+import { Check, CreditCard, Loader2, Zap } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
+import { PageHeader, PageSkeleton, Pill, SectionTitle, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
 import { logActivity } from "@/lib/supabase/activity";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { cn } from "@/lib/utils";
 
 const PLANS = {
   standard: {
     label: "Standard",
+    subtitle: "Pour démarrer",
     free: true,
-    color: "border-border",
-    badgeClass: "bg-muted text-muted-foreground",
     features: ["3 offres publiées par mois", "Suivi des candidatures", "Support par email"],
   },
   standard_plus: {
     label: "Standard+",
+    subtitle: "Pour recruter régulièrement",
     monthly: 19,
     yearly: 199,
-    color: "border-blue-400 dark:border-blue-600",
-    badgeClass: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
     features: [
       "10 offres publiées par mois",
       "Annonces prioritaires",
@@ -41,10 +38,9 @@ const PLANS = {
   },
   premium: {
     label: "Premium",
+    subtitle: "Pour recruter sans limite",
     monthly: 25,
     yearly: 249,
-    color: "border-amber-400 dark:border-amber-600",
-    badgeClass: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
     features: [
       "Annonces illimitées",
       "Annonces prioritaires",
@@ -151,86 +147,96 @@ export default function BillingPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex flex-col gap-6">
-        <div className="h-8 w-48 animate-pulse rounded-lg bg-muted" />
-        <div className="grid gap-4 md:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-64 animate-pulse rounded-xl bg-muted" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton />;
 
   const currentPlan = company?.subscription_status ?? "standard";
   const hasStripeCustomer = !!company?.stripe_customer_id;
+  const credits = company?.last_minute_credits ?? 0;
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* Header */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-bold text-2xl tracking-tight">Facturation</h1>
-          <p className="text-muted-foreground text-sm">Gérez votre abonnement et vos paiements.</p>
-        </div>
-        {hasStripeCustomer && (
-          <Button variant="outline" size="sm" onClick={handlePortal} disabled={portalLoading}>
-            {portalLoading ? (
-              <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-            ) : (
-              <ExternalLink className="mr-1.5 size-3.5" />
-            )}
-            Gérer l&apos;abonnement
-          </Button>
-        )}
-      </div>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="Facturation" description="Votre abonnement, vos paiements et vos crédits Last Minute." />
 
-      {/* Plan actuel */}
-      <div className="rounded-xl border bg-card p-5">
-        <div className="flex items-center justify-between">
-          <div className="flex flex-col gap-0.5">
-            <p className="text-muted-foreground text-xs">Plan actuel</p>
-            <p className="font-bold text-lg">{PLANS[currentPlan]?.label ?? currentPlan}</p>
-          </div>
-          <Badge variant="outline" className={`px-3 py-1 ${PLANS[currentPlan]?.badgeClass ?? ""}`}>
-            Actif
-          </Badge>
-        </div>
-        {currentPlan !== "standard" && (
-          <>
-            <Separator className="my-4" />
-            <p className="text-muted-foreground text-sm">
-              Pour modifier, annuler ou mettre à jour votre abonnement, utilisez le portail de facturation.
+      {/* Offre actuelle + crédits */}
+      <section className="grid gap-4 md:grid-cols-2">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:p-6">
+          <div>
+            <p className="text-muted-foreground text-sm">Offre actuelle</p>
+            <p className="mt-0.5 font-semibold text-2xl tracking-[-0.02em]">
+              {PLANS[currentPlan]?.label ?? currentPlan}
             </p>
-          </>
-        )}
-      </div>
-
-      {/* Plans */}
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="font-semibold text-lg">Choisir un plan</h2>
-
-          {/* Cycle toggle */}
-          <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-2.5">
-            <span
-              className={`text-sm font-medium transition-colors ${!yearly ? "text-foreground" : "text-muted-foreground"}`}
-            >
-              Mensuel
-            </span>
-            <Switch checked={yearly} onCheckedChange={setYearly} />
-            <span
-              className={`text-sm font-medium transition-colors ${yearly ? "text-foreground" : "text-muted-foreground"}`}
-            >
-              Annuel
-            </span>
-            {yearly && (
-              <Badge className="bg-green-100 font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">
-                2 mois offerts
-              </Badge>
+            {currentPlan !== "standard" && (
+              <p className="mt-1 text-muted-foreground text-sm">
+                Changement d&apos;offre, résiliation et factures : depuis le portail de paiement.
+              </p>
             )}
+          </div>
+          {hasStripeCustomer && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-fit rounded-full"
+              onClick={handlePortal}
+              disabled={portalLoading}
+            >
+              {portalLoading ? (
+                <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <CreditCard className="mr-1.5 size-3.5" aria-hidden="true" />
+              )}
+              Gérer mon abonnement
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-muted-foreground text-sm">Crédits Last Minute</p>
+              <p className="mt-0.5 font-semibold text-2xl tabular-nums tracking-[-0.02em]">
+                {credits}{" "}
+                <span className="font-normal text-base text-muted-foreground tracking-normal">
+                  crédit{credits !== 1 ? "s" : ""}
+                </span>
+              </p>
+              <p className="mt-1 text-muted-foreground text-sm">Une offre urgente mise en avant pendant 48 h.</p>
+            </div>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Zap className="size-[1.125rem]" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
+            <div className="text-sm">
+              <p className="font-medium">
+                Pack 10 crédits · 30 € <span className="font-normal text-muted-foreground line-through">50 €</span>
+              </p>
+              <p className="text-muted-foreground text-xs">3 € le crédit au lieu de 5 €</p>
+            </div>
+            <Button size="sm" className="rounded-full" disabled={creditsLoading} onClick={handleBuyCredits}>
+              {creditsLoading && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
+              Acheter le pack
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Offres */}
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionTitle>Choisir une offre</SectionTitle>
+          <div className="flex items-center gap-3">
+            {yearly && (
+              <span className="font-medium text-emerald-600 text-xs dark:text-emerald-400">2 mois offerts</span>
+            )}
+            <Segmented
+              label="Période de facturation"
+              value={yearly ? "yearly" : "monthly"}
+              onChange={(key) => setYearly(key === "yearly")}
+              options={[
+                { key: "monthly", label: "Mensuel" },
+                { key: "yearly", label: "Annuel" },
+              ]}
+            />
           </div>
         </div>
 
@@ -239,52 +245,50 @@ export default function BillingPage() {
             const isCurrent = key === currentPlan;
             const isLoading = checkoutLoading === key;
             const isFree = !!plan.free;
-
             return (
               <div
                 key={key}
-                className={`relative flex flex-col gap-4 rounded-xl border-2 bg-card p-5 transition-shadow ${
-                  plan.highlight ? plan.color : isCurrent ? "border-primary" : "border-border"
-                } ${plan.highlight && !isCurrent ? "shadow-md" : ""}`}
-              >
-                {plan.highlight && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-blue-500 px-3 py-0.5 font-semibold text-white text-xs">
-                    Populaire
-                  </span>
+                className={cn(
+                  "flex flex-col gap-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6",
+                  isCurrent ? "border-primary ring-1 ring-primary" : "border-border/60",
                 )}
-
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-bold text-base">{plan.label}</p>
-                    {isFree ? (
-                      <p className="font-bold text-foreground text-xl">Gratuit</p>
-                    ) : yearly ? (
-                      <div className="flex flex-col gap-0.5">
-                        <p className="text-muted-foreground text-sm">
-                          <span className="font-bold text-foreground text-xl">{plan.yearly}€</span> / an
-                        </p>
-                        <p className="text-muted-foreground text-xs">
-                          soit {Math.round(plan.yearly / 12)}
-                          €/mois · économisez {savings(plan)}%
-                        </p>
-                      </div>
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold text-[1.0625rem] tracking-[-0.01em]">{plan.label}</p>
+                    {isCurrent ? (
+                      <Pill className="bg-primary/10 text-primary">Actuelle</Pill>
                     ) : (
-                      <p className="text-muted-foreground text-sm">
-                        <span className="font-bold text-foreground text-xl">{plan.monthly}€</span> / mois
-                      </p>
+                      plan.highlight && <Pill className="bg-foreground/5 text-foreground">Populaire</Pill>
                     )}
                   </div>
-                  {isCurrent && (
-                    <Badge variant="outline" className={plan.badgeClass}>
-                      Actuel
-                    </Badge>
+                  <p className="text-muted-foreground text-sm">{plan.subtitle}</p>
+                </div>
+
+                <div className="min-h-12">
+                  {isFree ? (
+                    <p className="font-semibold text-3xl tracking-[-0.03em]">Gratuit</p>
+                  ) : (
+                    <>
+                      <p className="text-muted-foreground text-sm">
+                        <span className="font-semibold text-3xl text-foreground tabular-nums tracking-[-0.03em]">
+                          {yearly ? plan.yearly : plan.monthly} €
+                        </span>{" "}
+                        / {yearly ? "an" : "mois"}
+                      </p>
+                      {yearly && (
+                        <p className="mt-0.5 font-medium text-emerald-600 text-xs dark:text-emerald-400">
+                          Soit {Math.round(plan.yearly / 12)} € par mois · économisez {savings(plan)} %
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
 
-                <ul className="flex flex-col gap-1.5">
+                <ul className="flex flex-col gap-2 border-border/60 border-t pt-5">
                   {plan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm">
-                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-green-500" />
+                    <li key={f} className="flex items-start gap-2.5 text-sm">
+                      <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                       {f}
                     </li>
                   ))}
@@ -292,32 +296,27 @@ export default function BillingPage() {
 
                 <div className="mt-auto">
                   {isCurrent ? (
-                    <Button variant="outline" className="w-full" disabled>
-                      Plan actuel
+                    <Button variant="outline" className="w-full rounded-full" disabled>
+                      Offre actuelle
                     </Button>
                   ) : isFree ? (
                     <Button
                       variant="outline"
-                      className="w-full"
+                      className="w-full rounded-full"
                       disabled={!!checkoutLoading}
                       onClick={() => handleCheckout(key)}
                     >
-                      <CreditCard className="mr-1.5 size-3.5" />
-                      Rétrograder
+                      Passer à Standard
                     </Button>
                   ) : (
                     <Button
-                      className="w-full"
+                      className="w-full rounded-full"
                       variant={plan.highlight ? "default" : "outline"}
                       disabled={isLoading || !!checkoutLoading}
                       onClick={() => handleCheckout(key)}
                     >
-                      {isLoading ? (
-                        <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                      ) : (
-                        <CreditCard className="mr-1.5 size-3.5" />
-                      )}
-                      Souscrire
+                      {isLoading && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
+                      Choisir {plan.label}
                     </Button>
                   )}
                 </div>
@@ -325,64 +324,9 @@ export default function BillingPage() {
             );
           })}
         </div>
-      </section>
-
-      {/* Crédits Last Minute */}
-      <section className="flex flex-col gap-4">
-        <h2 className="font-semibold text-lg">Crédits Last Minute</h2>
-        <div className="rounded-xl border bg-card p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/30">
-                <Zap className="size-5 text-amber-500" />
-              </div>
-              <div>
-                <p className="font-semibold">Solde actuel</p>
-                <p className="text-muted-foreground text-sm">
-                  Utilisés pour mettre en avant une offre pendant 48h avec badge urgence.
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="font-bold text-2xl tabular-nums">{company?.last_minute_credits ?? 0}</p>
-              <p className="text-muted-foreground text-xs">
-                crédit
-                {(company?.last_minute_credits ?? 0) !== 1 ? "s" : ""}
-              </p>
-            </div>
-          </div>
-
-          <Separator className="my-4" />
-
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <p className="font-semibold text-base">Pack 10 crédits</p>
-                <Badge className="bg-green-100 font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">
-                  -40%
-                </Badge>
-              </div>
-              <div className="flex items-baseline gap-2">
-                <span className="font-bold text-2xl">30€</span>
-                <span className="text-muted-foreground text-sm line-through">50€</span>
-                <span className="text-muted-foreground text-xs">(au lieu de 5€/crédit)</span>
-              </div>
-              <p className="text-muted-foreground text-xs">Économisez 20€ par rapport au tarif unitaire</p>
-            </div>
-            <Button
-              className="shrink-0 bg-amber-500 text-white hover:bg-amber-600"
-              disabled={creditsLoading}
-              onClick={handleBuyCredits}
-            >
-              {creditsLoading ? (
-                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-              ) : (
-                <Zap className="mr-1.5 size-3.5" />
-              )}
-              Acheter le pack
-            </Button>
-          </div>
-        </div>
+        <p className="px-1 text-muted-foreground text-xs">
+          Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment depuis le portail.
+        </p>
       </section>
     </div>
   );

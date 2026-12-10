@@ -8,6 +8,14 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  FormActions,
+  FormSection,
+  PageHeader,
+  PageSkeleton,
+  Segmented,
+  ToggleChip,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,14 +34,6 @@ import {
 import { fetchMyCenter } from "@/lib/training/center";
 
 import { AddressField, addressColumns, addressFromRow } from "../../_components/address-field";
-import {
-  CenterPageSkeleton,
-  FormActions,
-  FormSection,
-  PageHeader,
-  Segmented,
-  ToggleChip,
-} from "../../_components/center-ui";
 
 /** Création (enregistrée en brouillon) ou modification d'une offre « Formateur … ». */
 export function OfferForm({ offerId }) {
@@ -82,7 +82,7 @@ export function OfferForm({ offerId }) {
     load();
   }, [isEdit, offerId, router]);
 
-  if (!form) return <CenterPageSkeleton />;
+  if (!form) return <PageSkeleton />;
 
   const needsAddress = form.location_type !== "remote";
   const labelOf = (code) => categories.find((c) => c.code === code)?.label ?? code;

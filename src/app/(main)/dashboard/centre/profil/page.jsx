@@ -5,6 +5,14 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { LogoUploader } from "@/app/(main)/dashboard/_components/logo-uploader";
+import {
+  FormActions,
+  FormSection,
+  PageHeader,
+  PageSkeleton,
+  StatusPill,
+} from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,8 +22,6 @@ import { fetchMyCenter, formatNda, formatSiret } from "@/lib/training/center";
 import { CENTER_STATUS, errorMessage } from "@/lib/training/training";
 
 import { AddressField } from "../_components/address-field";
-import { CenterLogoUploader } from "../_components/center-logo";
-import { CenterPageSkeleton, FormActions, FormSection, PageHeader, StatusPill } from "../_components/center-ui";
 
 /** Fiche du centre : coordonnées modifiables, SIRET/NDA figés une fois le centre vérifié. */
 export default function CenterProfilePage() {
@@ -54,7 +60,7 @@ export default function CenterProfilePage() {
     });
   }, []);
 
-  if (!form) return <CenterPageSkeleton />;
+  if (!form) return <PageSkeleton />;
 
   // SIRET et NDA ont servi à la vérification : un centre vérifié passe par le support.
   const identityLocked = center?.status === "verified";
@@ -107,7 +113,13 @@ export default function CenterProfilePage() {
       <div className="flex flex-col gap-8">
         <FormSection title="Logo" description="Affiché sur vos formations et sur la page publique de votre centre.">
           <div className="flex items-center gap-5">
-            <CenterLogoUploader center={center} onUploaded={(url) => setCenter((c) => ({ ...c, logo_url: url }))} />
+            <LogoUploader
+              table="training_centers"
+              owner={center}
+              title="Logo du centre"
+              note="Utilisez une image nette, de préférence sur fond blanc. Le logo apparaît sur vos formations et sur la page publique de votre centre."
+              onUploaded={(url) => setCenter((c) => ({ ...c, logo_url: url }))}
+            />
             <p className="max-w-xs text-muted-foreground text-sm leading-relaxed">
               Image nette, de préférence sur fond blanc. Cliquez sur le logo pour le changer.
             </p>
