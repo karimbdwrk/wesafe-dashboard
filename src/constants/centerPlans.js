@@ -27,6 +27,7 @@ export const CENTER_PLANS = [
       "15 formateurs rattachés",
       "Badge « Centre vérifié »",
       "Rappels J-7 et J-1 aux inscrits",
+      "Statistiques d'activité",
     ],
   },
   {
