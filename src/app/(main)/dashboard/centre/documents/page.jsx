@@ -179,7 +179,7 @@ function DocumentCard({ def, center, documents, onChange }) {
   );
 }
 
-/** Documents légaux du centre (NDA, K-bis, URSSAF, RC pro). */
+/** Documents légaux du centre (NDA, K-BIS, URSSAF, RC PRO). */
 export default function CenterDocumentsPage() {
   const [center, setCenter] = useState(null);
   const [documents, setDocuments] = useState([]);

@@ -26,8 +26,8 @@ export const CENTER_DOCUMENTS = [
   },
   {
     code: "kbis",
-    label: "Extrait K-bis",
-    shortLabel: "K-bis",
+    label: "Extrait K-BIS",
+    shortLabel: "K-BIS",
     description: "Extrait d'immatriculation au RCS de moins de 3 mois.",
     needsIssuedAt: true,
     maxAgeMonths: 3,
@@ -44,8 +44,8 @@ export const CENTER_DOCUMENTS = [
   },
   {
     code: "rc_pro",
-    label: "Attestation d'assurance RC pro",
-    shortLabel: "RC pro",
+    label: "Attestation d'assurance RC PRO",
+    shortLabel: "RC PRO",
     description: "Attestation de responsabilité civile professionnelle en cours de validité.",
     needsIssuedAt: false,
     needsExpiresAt: true,
