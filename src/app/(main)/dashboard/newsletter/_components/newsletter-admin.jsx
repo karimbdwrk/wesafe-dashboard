@@ -1,0 +1,399 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { Check, Copy, Download, Mail, RefreshCw } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
+
+import {
+  PageHeader,
+  PageSkeleton,
+  Pill,
+  SearchField,
+  Segmented,
+  Stat,
+  Surface,
+} from "@/app/(main)/dashboard/_components/space-ui";
+import { Button } from "@/components/ui/button";
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { supabase } from "@/lib/supabase/supabaseClient";
+import { cn } from "@/lib/utils";
+
+/**
+ * Newsletter (super admin) : abonnés inscrits depuis le site (section
+ * newsletter du pied de page), évolution mensuelle et export.
+ */
+
+const PAGE_SIZE = 100;
+
+const ROLES = {
+  candidat: { label: "Candidat", className: "bg-primary/10 text-primary" },
+  company: { label: "Entreprise", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+};
+
+const FILTERS = [
+  { key: "all", label: "Tous" },
+  { key: "candidat", label: "Candidats" },
+  { key: "company", label: "Entreprises" },
+];
+
+const chartConfig = {
+  candidat: { label: "Candidats", color: "var(--primary)" },
+  company: { label: "Entreprises", color: "oklch(0.78 0.15 75)" },
+};
+
+const plural = (n, word) => `${n.toLocaleString("fr-FR")} ${word}${n > 1 ? "s" : ""}`;
+const frDate = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+
+// ─── Export ──────────────────────────────────────────────────────────────────
+
+const csvCell = (v) => (/[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+function toCsv(rows) {
+  const lines = rows.map((s) =>
+    [s.email, ROLES[s.role]?.label ?? s.role ?? "", new Date(s.created_at).toLocaleDateString("fr-FR")]
+      .map((v) => csvCell(String(v)))
+      .join(","),
+  );
+  return ["email,profil,inscrit_le", ...lines].join("\n");
+}
+
+function toJson(rows) {
+  return JSON.stringify(
+    rows.map((s) => ({ email: s.email, profil: s.role, inscrit_le: s.created_at.slice(0, 10) })),
+    null,
+    2,
+  );
+}
+
+const FORMATS = {
+  emails: {
+    label: "Adresses",
+    hint: "Une adresse par ligne, à coller dans un outil d'envoi.",
+    build: (r) => r.map((s) => s.email).join("\n"),
+  },
+  csv: {
+    label: "CSV",
+    hint: "Pour Excel, Numbers ou un outil d'e-mailing.",
+    build: toCsv,
+    mime: "text/csv;charset=utf-8",
+    ext: "csv",
+  },
+  json: { label: "JSON", hint: "Pour un import technique.", build: toJson, mime: "application/json", ext: "json" },
+};
+
+function ExportDialog({ open, onOpenChange, rows, scopeLabel }) {
+  const [format, setFormat] = useState("csv");
+  const [copied, setCopied] = useState(false);
+  const content = useMemo(() => (open ? FORMATS[format].build(rows) : ""), [open, format, rows]);
+
+  async function copy() {
+    await navigator.clipboard.writeText(content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+
+  function download() {
+    const f = FORMATS[format];
+    // BOM : Excel lit alors correctement les accents du CSV
+    const blob = new Blob([f.ext === "csv" ? "﻿" : "", content], { type: f.mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `newsletter-${new Date().toISOString().slice(0, 10)}.${f.ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[min(90dvh,44rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-2xl"
+      >
+        <header className="flex flex-col gap-1 px-6 pt-6 pb-4">
+          <DialogTitle className="font-semibold text-[1.0625rem] tracking-[-0.01em]">Exporter les abonnés</DialogTitle>
+          <DialogDescription>
+            {plural(rows.length, "adresse")} · {scopeLabel}
+          </DialogDescription>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-6">
+          <Segmented
+            label="Format"
+            value={format}
+            onChange={(f) => {
+              setFormat(f);
+              setCopied(false);
+            }}
+            options={Object.entries(FORMATS).map(([key, f]) => ({ key, label: f.label }))}
+          />
+          <p className="px-1 text-muted-foreground text-xs">{FORMATS[format].hint}</p>
+          <pre className="min-h-32 flex-1 overflow-auto rounded-xl bg-muted/60 p-4 font-mono text-xs leading-relaxed">
+            {content || "Aucune adresse."}
+          </pre>
+        </div>
+        <footer className="mt-4 flex items-center justify-end gap-2 border-border/60 border-t bg-muted/30 px-6 py-3.5">
+          <DialogClose className="h-9 rounded-full px-4 font-medium text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-60">
+            Fermer
+          </DialogClose>
+          <Button variant="outline" className="h-9 rounded-full" onClick={copy} disabled={!rows.length}>
+            {copied ? <Check className="mr-1.5 size-4 text-emerald-500" /> : <Copy className="mr-1.5 size-4" />}
+            {copied ? "Copié" : "Copier"}
+          </Button>
+          {FORMATS[format].ext && (
+            <Button className="h-9 rounded-full" onClick={download} disabled={!rows.length}>
+              <Download className="mr-1.5 size-4" />
+              Télécharger
+            </Button>
+          )}
+        </footer>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Graphique ───────────────────────────────────────────────────────────────
+
+function SignupChart({ subscribers }) {
+  const series = useMemo(() => {
+    const now = new Date();
+    const months = Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
+      return {
+        key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+        label: d.toLocaleDateString("fr-FR", { month: "short" }),
+        full: d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }),
+        candidat: 0,
+        company: 0,
+      };
+    });
+    const byKey = Object.fromEntries(months.map((m) => [m.key, m]));
+    for (const s of subscribers) {
+      const m = byKey[s.created_at?.slice(0, 7)];
+      if (m && (s.role === "candidat" || s.role === "company")) m[s.role] += 1;
+    }
+    return months;
+  }, [subscribers]);
+  const total = series.reduce((n, m) => n + m.candidat + m.company, 0);
+
+  return (
+    <Surface
+      title="Inscriptions"
+      description={`${total.toLocaleString("fr-FR")} ${total > 1 ? "nouveaux abonnés" : "nouvel abonné"} sur 12 mois`}
+    >
+      <ChartContainer config={chartConfig} className="aspect-auto h-52 w-full">
+        <BarChart data={series} margin={{ left: 0, right: 4, top: 8 }}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} />
+          <ChartTooltip
+            cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+            content={<ChartTooltipContent labelFormatter={(_, p) => p?.[0]?.payload?.full} />}
+          />
+          <ChartLegend content={<ChartLegendContent />} />
+          <Bar dataKey="candidat" stackId="a" fill="var(--color-candidat)" radius={[0, 0, 4, 4]} />
+          <Bar dataKey="company" stackId="a" fill="var(--color-company)" radius={[4, 4, 0, 0]} />
+        </BarChart>
+      </ChartContainer>
+    </Surface>
+  );
+}
+
+// ─── Page ────────────────────────────────────────────────────────────────────
+
+export function NewsletterAdmin() {
+  const [subscribers, setSubscribers] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setRefreshing(true);
+    const { data, error } = await supabase
+      .from("newsletter_subscribers")
+      .select("id, email, role, created_at")
+      .order("created_at", { ascending: false });
+    setRefreshing(false);
+    if (error) {
+      toast.error("Les abonnés n'ont pas pu être chargés.", { description: error.message });
+      setSubscribers((prev) => prev ?? []);
+      return;
+    }
+    setSubscribers(data ?? []);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const stats = useMemo(() => {
+    const list = subscribers ?? [];
+    const now = new Date();
+    const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const count = (from, to) =>
+      list.filter((s) => new Date(s.created_at) >= from && new Date(s.created_at) < to).length;
+    return {
+      total: list.length,
+      candidat: list.filter((s) => s.role === "candidat").length,
+      company: list.filter((s) => s.role === "company").length,
+      month: count(thisMonth, new Date(8.64e15)),
+      previous: count(lastMonth, thisMonth),
+      monthName: thisMonth.toLocaleDateString("fr-FR", { month: "long" }),
+      lastMonthName: lastMonth.toLocaleDateString("fr-FR", { month: "long" }),
+    };
+  }, [subscribers]);
+
+  if (!subscribers) return <PageSkeleton />;
+
+  const query = search.trim().toLowerCase();
+  const visible = subscribers.filter(
+    (s) => (filter === "all" || s.role === filter) && (!query || s.email?.toLowerCase().includes(query)),
+  );
+  const scopeLabel = [
+    filter === "all" ? "tous les profils" : FILTERS.find((f) => f.key === filter).label.toLowerCase(),
+    query && `recherche « ${search.trim()} »`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // Groupes par mois (liste déjà triée du plus récent au plus ancien)
+  const groups = [];
+  for (const s of visible.slice(0, limit)) {
+    const key = s.created_at.slice(0, 7);
+    if (groups.at(-1)?.key !== key) groups.push({ key, rows: [] });
+    groups.at(-1).rows.push(s);
+  }
+  const monthCount = Object.fromEntries(
+    groups.map((g) => [g.key, visible.filter((s) => s.created_at.startsWith(g.key)).length]),
+  );
+  const share = (n) => (stats.total ? `${Math.round((n / stats.total) * 100)} % des abonnés` : "—");
+
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Newsletter"
+        description="Adresses inscrites depuis le formulaire newsletter du site."
+        actions={
+          <>
+            <Button variant="ghost" size="sm" className="rounded-full" onClick={load} disabled={refreshing}>
+              <RefreshCw className={cn("mr-1.5 size-3.5", refreshing && "animate-spin")} aria-hidden="true" />
+              Actualiser
+            </Button>
+            <Button size="sm" className="h-9 rounded-full px-4" onClick={() => setExportOpen(true)}>
+              <Download className="mr-1.5 size-4" aria-hidden="true" />
+              Exporter
+            </Button>
+          </>
+        }
+      />
+
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Chiffres clés">
+        <Stat label="Abonnés" value={stats.total.toLocaleString("fr-FR")} detail="Toutes les inscriptions" />
+        <Stat label="Candidats" value={stats.candidat.toLocaleString("fr-FR")} detail={share(stats.candidat)} />
+        <Stat label="Entreprises" value={stats.company.toLocaleString("fr-FR")} detail={share(stats.company)} />
+        <Stat
+          label={`Nouveaux en ${stats.monthName}`}
+          value={stats.month.toLocaleString("fr-FR")}
+          detail={`${stats.previous.toLocaleString("fr-FR")} en ${stats.lastMonthName}`}
+        />
+      </section>
+
+      <SignupChart subscribers={subscribers} />
+
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <h2 className="font-semibold text-[1.0625rem] tracking-[-0.01em] sm:mr-2">Abonnés</h2>
+          <Segmented
+            label="Profil"
+            value={filter}
+            onChange={(k) => {
+              setFilter(k);
+              setLimit(PAGE_SIZE);
+            }}
+            options={FILTERS.map((f) => ({ ...f, count: f.key === "all" ? null : stats[f.key] }))}
+          />
+          <SearchField
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setLimit(PAGE_SIZE);
+            }}
+            placeholder="Rechercher une adresse"
+            className="sm:ml-auto sm:w-72"
+          />
+        </div>
+
+        {visible.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/60 border-dashed px-6 py-16 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+              <Mail className="size-5 text-muted-foreground" aria-hidden="true" />
+            </span>
+            <p className="text-muted-foreground text-sm">
+              {subscribers.length === 0
+                ? "Personne ne s'est encore inscrit à la newsletter."
+                : "Aucune adresse ne correspond."}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-6">
+            {groups.map((g) => (
+              <section key={g.key} className="flex flex-col gap-2" aria-label={g.key}>
+                <h3 className="flex items-baseline justify-between px-1 text-sm">
+                  <span className="font-medium text-muted-foreground first-letter:uppercase">
+                    {new Date(`${g.key}-01T12:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                  </span>
+                  <span className="text-muted-foreground tabular-nums">{plural(monthCount[g.key], "inscription")}</span>
+                </h3>
+                <ul className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-xs [&>li+li]:border-border/60 [&>li+li]:border-t">
+                  {g.rows.map((s) => (
+                    <li key={s.id} className="flex items-center gap-3 px-4 py-3">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground text-sm uppercase">
+                        {s.email?.[0] ?? "?"}
+                      </span>
+                      <a
+                        href={`mailto:${s.email}`}
+                        className="min-w-0 flex-1 truncate font-medium text-[0.9375rem] outline-none hover:text-primary focus-visible:text-primary"
+                      >
+                        {s.email}
+                      </a>
+                      {ROLES[s.role] ? (
+                        <Pill className={ROLES[s.role].className}>{ROLES[s.role].label}</Pill>
+                      ) : (
+                        s.role && <Pill className="bg-muted text-muted-foreground">{s.role}</Pill>
+                      )}
+                      <span className="hidden w-24 shrink-0 text-right text-muted-foreground text-sm tabular-nums sm:block">
+                        {frDate(s.created_at)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            {visible.length > limit && (
+              <Button
+                variant="ghost"
+                className="self-center rounded-full text-muted-foreground"
+                onClick={() => setLimit((l) => l + PAGE_SIZE)}
+              >
+                Afficher {Math.min(PAGE_SIZE, visible.length - limit)} de plus ({visible.length - limit} restantes)
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+
+      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} rows={visible} scopeLabel={scopeLabel} />
+    </div>
+  );
+}
