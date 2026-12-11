@@ -1,70 +1,281 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 
-import { CheckCheck, MessageSquare, Send } from "lucide-react";
+import { ArrowUp, ChevronLeft, ExternalLink, MessageSquare } from "lucide-react";
+import { MotionConfig, motion } from "motion/react";
+import { toast } from "sonner";
 
 import { useNotifications } from "@/app/(main)/dashboard/_components/notification-context";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { cn } from "@/lib/utils";
 import { sendSupportNotification } from "@/server/server-actions";
 
-const SUPERADMIN_ID = "c5f72d6f-7ab4-4e19-8b3b-12714740efad";
+/**
+ * Messagerie support (super admin) : liste des conversations à gauche,
+ * fil de discussion à droite (plein écran sur mobile). Présence, saisie en
+ * cours et accusés de lecture passent par des canaux broadcast Supabase.
+ */
 
-function TypingIndicator() {
-  return (
-    <div className="flex justify-start">
-      <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-muted px-4 py-3">
-        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:0ms]" />
-        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:150ms]" />
-        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:300ms]" />
-      </div>
-    </div>
-  );
-}
+const SUPERADMIN_ID = "c5f72d6f-7ab4-4e19-8b3b-12714740efad";
+const SPRING = { type: "spring", bounce: 0, duration: 0.35 };
+// Deux messages du même auteur à moins de 5 min forment un groupe
+const GROUP_GAP_MS = 5 * 60 * 1000;
+
+const KIND_LABEL = {
+  candidate: "Candidat",
+  company: "Entreprise",
+  center: "Centre de formation",
+  unknown: "Utilisateur",
+};
+
+const FILTERS = [
+  { key: "all", label: "Toutes" },
+  { key: "unread", label: "Non lues" },
+];
+
+const byLastMessage = (a, b) => (b.lastMessage?.created_at ?? "").localeCompare(a.lastMessage?.created_at ?? "");
 
 function timeLabel(dateStr) {
   const d = new Date(dateStr);
   const now = new Date();
-  const diffDays = Math.floor((now - d) / 86400000);
-  if (diffDays === 0)
-    return d.toLocaleTimeString("fr-FR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  if (diffDays === 1) return "Hier";
-  if (diffDays < 7) return d.toLocaleDateString("fr-FR", { weekday: "short" });
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.ceil((startOfToday - d) / 86400000);
+  if (d >= startOfToday) return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (diffDays <= 1) return "Hier";
+  if (diffDays < 7) return d.toLocaleDateString("fr-FR", { weekday: "long" });
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
-function fullTime(dateStr) {
-  return new Date(dateStr).toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
+function dayLabel(dateStr) {
+  const d = new Date(dateStr);
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (d >= startOfToday) return "Aujourd'hui";
+  if (d >= new Date(startOfToday - 86400000)) return "Hier";
+  return d.toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }),
   });
 }
 
+const fullTime = (dateStr) => new Date(dateStr).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+function Avatar({ info, online, size = "md" }) {
+  const [failed, setFailed] = useState(null);
+  const name = info?.name ?? "";
+  const letters =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join("") || "?";
+  const box = size === "sm" ? "size-9 text-xs" : "size-11 text-sm";
+  return (
+    <span className="relative shrink-0">
+      {info?.avatar && failed !== info.avatar ? (
+        // biome-ignore lint/performance/noImgElement: avatar Supabase Storage
+        <img
+          src={info.avatar}
+          alt=""
+          onError={() => setFailed(info.avatar)}
+          className={cn(box, "rounded-full border border-border/60 bg-white object-cover")}
+        />
+      ) : (
+        <span
+          className={cn(
+            box,
+            "flex items-center justify-center rounded-full bg-gradient-to-b from-muted-foreground/45 to-muted-foreground/70 font-semibold text-white",
+          )}
+        >
+          {letters}
+        </span>
+      )}
+      {online && (
+        <span
+          className="absolute right-0 bottom-0 size-3 rounded-full bg-green-500 ring-2 ring-background"
+          role="img"
+          aria-label="En ligne"
+        />
+      )}
+    </span>
+  );
+}
+
+function TypingIndicator() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={SPRING}
+      style={{ transformOrigin: "bottom left" }}
+      className="mt-1 flex w-fit items-center gap-1 rounded-[1.15rem] bg-muted px-4 py-3 dark:bg-white/10"
+      aria-label="En train d'écrire"
+    >
+      {[0, 150, 300].map((delay) => (
+        <span
+          key={delay}
+          className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 motion-reduce:animate-none"
+          style={{ animationDelay: `${delay}ms` }}
+        />
+      ))}
+    </motion.div>
+  );
+}
+
+function ConversationRow({ conv, info, active, online, onSelect }) {
+  const last = conv.lastMessage;
+  const fromMe = last?.sender_id === SUPERADMIN_ID;
+  const unread = conv.unread > 0;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onSelect(conv)}
+        aria-current={active ? "true" : undefined}
+        className={cn(
+          "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 [-webkit-tap-highlight-color:transparent]",
+          active ? "bg-primary/10" : "hover:bg-muted/70 active:bg-muted",
+        )}
+      >
+        <Avatar info={info} online={online} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className={cn("truncate text-[0.9375rem]", unread ? "font-semibold" : "font-medium")}>
+              {conv.participantId ? (info?.name ?? "…") : "Conversation"}
+            </span>
+            {last && (
+              <span
+                className={cn(
+                  "ml-auto shrink-0 text-xs tabular-nums",
+                  unread ? "font-medium text-primary" : "text-muted-foreground",
+                )}
+              >
+                {timeLabel(last.created_at)}
+              </span>
+            )}
+          </span>
+          <span className="mt-0.5 flex items-center gap-2">
+            <span className={cn("line-clamp-1 flex-1 text-sm", unread ? "text-foreground" : "text-muted-foreground")}>
+              {last ? `${fromMe ? "Vous : " : ""}${last.content}` : "Pas encore de message"}
+            </span>
+            {unread && (
+              <span className="min-w-5 shrink-0 rounded-full bg-primary px-1.5 text-center font-semibold text-[0.6875rem] text-primary-foreground tabular-nums leading-5">
+                {conv.unread}
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Fil de messages : séparateurs par jour, bulles groupées, accusé « Lu » sous le dernier envoi. */
+function MessageThread({ messages, isTyping, freshIds }) {
+  const lastMineId = messages.findLast((m) => m.sender_id === SUPERADMIN_ID)?.id;
+  return (
+    <ol className="flex flex-col">
+      {messages.map((msg, i) => {
+        const prev = messages[i - 1];
+        const next = messages[i + 1];
+        const isMe = msg.sender_id === SUPERADMIN_ID;
+        const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(msg.created_at).toDateString();
+        const joinsPrev =
+          !newDay &&
+          prev.sender_id === msg.sender_id &&
+          new Date(msg.created_at) - new Date(prev.created_at) < GROUP_GAP_MS;
+        const joinsNext =
+          next &&
+          next.sender_id === msg.sender_id &&
+          new Date(next.created_at).toDateString() === new Date(msg.created_at).toDateString() &&
+          new Date(next.created_at) - new Date(msg.created_at) < GROUP_GAP_MS;
+        const fresh = freshIds.has(msg.id);
+        return (
+          <li key={msg.id} className="flex flex-col">
+            {newDay && (
+              <p className="py-4 text-center font-medium text-muted-foreground text-xs first-letter:uppercase">
+                {dayLabel(msg.created_at)}
+              </p>
+            )}
+            <motion.div
+              initial={fresh ? { opacity: 0, y: 12, scale: 0.96 } : false}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={SPRING}
+              style={{ transformOrigin: isMe ? "bottom right" : "bottom left" }}
+              className={cn(
+                "flex max-w-[min(75%,34rem)] flex-col",
+                isMe ? "items-end self-end" : "items-start self-start",
+                joinsPrev ? "mt-0.5" : "mt-2",
+              )}
+            >
+              <p
+                title={fullTime(msg.created_at)}
+                className={cn(
+                  "whitespace-pre-wrap break-words rounded-[1.15rem] px-3.5 py-2 text-[0.9375rem] leading-snug",
+                  isMe ? "bg-primary text-primary-foreground" : "bg-muted text-foreground dark:bg-white/10",
+                  isMe && joinsPrev && "rounded-tr-md",
+                  isMe && joinsNext && "rounded-br-md",
+                  !isMe && joinsPrev && "rounded-tl-md",
+                  !isMe && joinsNext && "rounded-bl-md",
+                )}
+              >
+                {msg.content}
+              </p>
+              {!joinsNext && (
+                <span className="mt-1 px-1 text-[0.6875rem] text-muted-foreground tabular-nums">
+                  {fullTime(msg.created_at)}
+                  {msg.id === lastMineId && (
+                    <span className={cn("font-medium", msg.is_read && "text-foreground/70")}>
+                      {" · "}
+                      {msg.is_read ? "Lu" : "Distribué"}
+                    </span>
+                  )}
+                </span>
+              )}
+            </motion.div>
+          </li>
+        );
+      })}
+      {isTyping && (
+        <li>
+          <TypingIndicator />
+        </li>
+      )}
+    </ol>
+  );
+}
+
 export default function Page() {
-  const _router = useRouter();
   const { fetchCount, setActiveConversationId } = useNotifications();
 
-  const [isAuthorized, _setIsAuthorized] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [conversations, setConversations] = useState([]);
-  const [actorNames, setActorNames] = useState({});
+  // userId → { name, kind, avatar }
+  const [actorInfo, setActorInfo] = useState({});
   const [selected, setSelected] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [loadingThread, setLoadingThread] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
-  // true quand une activité récente (typing ou message) a été reçue du participant
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
   // Présence globale : userId → boolean, persisté entre les changements de conv
   const [onlineUsers, setOnlineUsers] = useState({});
   const messagesContainerRef = useRef(null);
+  const inputRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  // Suivre le bas du fil tant que l'admin n'est pas remonté dans l'historique
+  const stickToBottomRef = useRef(true);
+  // Messages présents à l'ouverture : affichés sans animation
+  const [freshIds, setFreshIds] = useState(() => new Set());
   // Timeouts de présence par userId
   const onlineTimeoutsRef = useRef({});
   // Canaux broadcast persistants par convId (ne sont JAMAIS détruits pendant la session)
@@ -73,27 +284,10 @@ export default function Page() {
   const convChannelRef = useRef(null);
   const selectedRef = useRef(null);
 
-  // useEffect(() => {
-  //   async function checkAuth() {
-  //     const { data: auth } = await supabase.auth.getUser();
-  //     const user = auth?.user;
-  //     if (!user) {
-  //       router.replace("/dashboard/default");
-  //       return;
-  //     }
-  //     const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
-  //     if (admin?.role !== "super_admin") {
-  //       router.replace("/dashboard/default");
-  //       return;
-  //     }
-  //     setIsAuthorized(true);
-  //   }
-  //   checkAuth();
-  // }, [router]);
+  const markFresh = (id) => setFreshIds((prev) => new Set(prev).add(id));
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: isAuthorized is the intentional trigger
+  // biome-ignore lint/correctness/useExhaustiveDependencies: chargement initial unique ; loadActorInfo change à chaque rendu
   useEffect(() => {
-    if (!isAuthorized) return;
     supabase
       .from("support_conversations")
       .select("*, support_messages(id, content, created_at, sender_id, is_read)")
@@ -106,6 +300,7 @@ export default function Page() {
             .select("*")
             .order("created_at", { ascending: false });
 
+          setLoaded(true);
           if (!msgs) return;
 
           // Grouper par conversation_id
@@ -124,91 +319,66 @@ export default function Page() {
             }
           });
 
-          const convList = Object.values(convMap).sort((a, b) => {
-            const ta = a.lastMessage?.created_at ?? "";
-            const tb = b.lastMessage?.created_at ?? "";
-            return tb.localeCompare(ta);
-          });
+          const convList = Object.values(convMap).sort(byLastMessage);
           setConversations(convList);
-          await loadActorNames(convList.map((c) => c.participantId).filter(Boolean));
+          await loadActorInfo(convList.map((c) => c.participantId).filter(Boolean));
         } else {
           const convList = (data ?? [])
             .map((c) => {
               const msgs = c.support_messages ?? [];
               const sorted = [...msgs].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
               const unread = msgs.filter((m) => !m.is_read && m.sender_id !== SUPERADMIN_ID).length;
-              const participantId = msgs.find((m) => m.sender_id !== SUPERADMIN_ID)?.sender_id ?? null;
-              return {
-                ...c,
-                lastMessage: sorted[0] ?? null,
-                unread,
-                participantId,
-              };
+              // L'interlocuteur est le propriétaire de la conversation (user_id), même sans message de sa part
+              const participantId = c.user_id ?? msgs.find((m) => m.sender_id !== SUPERADMIN_ID)?.sender_id ?? null;
+              return { ...c, lastMessage: sorted[0] ?? null, unread, participantId };
             })
-            .sort((a, b) => {
-              const ta = a.lastMessage?.created_at ?? "";
-              const tb = b.lastMessage?.created_at ?? "";
-              return tb.localeCompare(ta);
-            });
+            .sort(byLastMessage);
           setConversations(convList);
-          await loadActorNames(convList.map((c) => c.participantId).filter(Boolean));
+          setLoaded(true);
+          await loadActorInfo(convList.map((c) => c.participantId).filter(Boolean));
         }
       });
-  }, [isAuthorized]);
+  }, []);
 
   // ── Realtime global : mise à jour de la liste des conversations ──────
-  // biome-ignore lint/correctness/useExhaustiveDependencies: isAuthorized is the intentional trigger
+  // biome-ignore lint/correctness/useExhaustiveDependencies: abonnement unique pour la session ; loadActorInfo change à chaque rendu
   useEffect(() => {
-    if (!isAuthorized) return;
     const listChannel = supabase
       .channel("all-messages-list")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "support_messages",
-        },
-        (payload) => {
-          const msg = payload.new;
-          setConversations((prev) => {
-            const convId = msg.conversation_id;
-            const exists = prev.find((c) => c.id === convId);
-            let updated;
-            if (exists) {
-              updated = prev.map((c) => {
-                if (c.id !== convId) return c;
-                const isSelected = selectedRef.current?.id === convId;
-                const isFromOther = msg.sender_id !== SUPERADMIN_ID;
-                return {
-                  ...c,
-                  lastMessage: msg,
-                  // Incrémenter non-lu seulement si conv non active et message entrant
-                  unread: isFromOther && !isSelected ? (c.unread ?? 0) + 1 : c.unread,
-                };
-              });
-            } else {
-              // Nouvelle conversation inconnue : l'ajouter
-              const newConv = {
-                id: convId,
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages" }, (payload) => {
+        const msg = payload.new;
+        const isFromOther = msg.sender_id !== SUPERADMIN_ID;
+        setConversations((prev) => {
+          const convId = msg.conversation_id;
+          const exists = prev.find((c) => c.id === convId);
+          let updated;
+          if (exists) {
+            if (!exists.participantId && isFromOther) loadActorInfo([msg.sender_id]);
+            updated = prev.map((c) => {
+              if (c.id !== convId) return c;
+              const isSelected = selectedRef.current?.id === convId;
+              return {
+                ...c,
                 lastMessage: msg,
-                unread: msg.sender_id !== SUPERADMIN_ID ? 1 : 0,
-                participantId: msg.sender_id !== SUPERADMIN_ID ? msg.sender_id : null,
+                participantId: c.participantId ?? (isFromOther ? msg.sender_id : null),
+                // Incrémenter non-lu seulement si conv non active et message entrant
+                unread: isFromOther && !isSelected ? (c.unread ?? 0) + 1 : c.unread,
               };
-              updated = [...prev, newConv];
-              // Charger le nom du nouveau participant
-              if (newConv.participantId) {
-                loadActorNames([newConv.participantId]);
-              }
-            }
-            return updated.sort((a, b) => {
-              const ta = a.lastMessage?.created_at ?? "";
-              const tb = b.lastMessage?.created_at ?? "";
-              return tb.localeCompare(ta);
             });
-          });
-        },
-      )
+          } else {
+            // Nouvelle conversation inconnue : l'ajouter
+            const newConv = {
+              id: convId,
+              lastMessage: msg,
+              unread: isFromOther ? 1 : 0,
+              participantId: isFromOther ? msg.sender_id : null,
+            };
+            updated = [...prev, newConv];
+            if (newConv.participantId) loadActorInfo([newConv.participantId]);
+          }
+          return updated.sort(byLastMessage);
+        });
+      })
       .subscribe();
 
     return () => {
@@ -230,33 +400,52 @@ export default function Page() {
     }, 30_000);
   }
 
-  async function loadActorNames(ids) {
+  async function loadActorInfo(ids) {
     if (!ids.length) return;
     const unique = [...new Set(ids)];
-    const [{ data: profiles }, { data: companies }] = await Promise.all([
-      supabase.from("profiles").select("id, firstname, lastname").in("id", unique),
-      supabase.from("companies").select("id, name").in("id", unique),
+    const [{ data: profiles }, { data: companies }, { data: centers }] = await Promise.all([
+      supabase.from("profiles").select("id, firstname, lastname, avatar_url").in("id", unique),
+      supabase.from("companies").select("id, name, logo_url").in("id", unique),
+      supabase.from("training_centers").select("id, name, logo_url").in("id", unique),
     ]);
-    const map = {};
+    // Compte introuvable (supprimé, ou rôle sans fiche lisible) : libellé neutre plutôt que « … »
+    const map = Object.fromEntries(unique.map((id) => [id, { name: "Utilisateur", kind: "unknown", avatar: null }]));
     profiles?.forEach((p) => {
-      map[p.id] = `${p.firstname || ""} ${p.lastname || ""}`.trim() || "Candidat";
+      map[p.id] = {
+        name: `${p.firstname || ""} ${p.lastname || ""}`.trim() || "Candidat",
+        kind: "candidate",
+        avatar: p.avatar_url,
+      };
     });
     companies?.forEach((c) => {
-      map[c.id] = c.name || "Entreprise";
+      map[c.id] = { name: c.name || "Entreprise", kind: "company", avatar: c.logo_url };
     });
-    setActorNames((prev) => ({ ...prev, ...map }));
+    centers?.forEach((c) => {
+      map[c.id] = { name: c.name || "Centre de formation", kind: "center", avatar: c.logo_url };
+    });
+    setActorInfo((prev) => ({ ...prev, ...map }));
   }
 
   // Charger les messages d'une conversation
   async function selectConversation(conv) {
+    if (selected?.id === conv.id) return;
     setActiveConversationId(conv.id);
+    selectedRef.current = conv;
     setSelected(conv);
+    setMessages([]);
+    setFreshIds(new Set());
+    setLoadingThread(true);
+    stickToBottomRef.current = true;
     const { data } = await supabase
       .from("support_messages")
       .select("*")
       .eq("conversation_id", conv.id)
       .order("created_at", { ascending: true });
+    // L'admin a pu changer de conversation pendant le chargement
+    if (selectedRef.current?.id !== conv.id) return;
     setMessages(data ?? []);
+    setLoadingThread(false);
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
 
     // Marquer comme lus
     await supabase
@@ -272,57 +461,56 @@ export default function Page() {
     setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unread: 0 } : c)));
   }
 
-  // Envoyer un message
+  function closeConversation() {
+    selectedRef.current = null;
+    setSelected(null);
+  }
+
+  // Envoyer un message (le champ est vidé tout de suite, restauré en cas d'échec)
   async function sendMessage(e) {
-    e.preventDefault();
-    if (!input.trim() || !selected || sending) return;
+    e?.preventDefault();
+    const content = input.trim();
+    if (!content || !selected || sending) return;
+    const conv = selected;
     setSending(true);
+    setInput("");
+    stickToBottomRef.current = true;
     const { data, error } = await supabase
       .from("support_messages")
-      .insert({
-        conversation_id: selected.id,
-        sender_id: SUPERADMIN_ID,
-        content: input.trim(),
-        is_read: false,
-      })
+      .insert({ conversation_id: conv.id, sender_id: SUPERADMIN_ID, content, is_read: false })
       .select()
       .single();
     setSending(false);
-    if (!error && data) {
-      setMessages((prev) => [...prev, data]);
-      setInput("");
-      // Broadcaster le message pour que l'app user le reçoive immédiatement
-      // sans dépendre du CDC postgres_changes (plus fiable)
-      convChannelRef.current?.send({
-        type: "broadcast",
-        event: "new_message",
-        payload: data,
-      });
-      // Notification uniquement si le participant n'est pas en ligne sur la conversation
-      // Passe par une server action (service_role) pour bypasser les RLS Supabase
-      if (!onlineUsers[selected.participantId] && selected.participantId) {
-        sendSupportNotification({
-          recipientId: selected.participantId,
-          conversationId: selected.id,
-          messageContent: data.content,
-        });
-      }
-      setConversations((prev) => {
-        const updated = prev.map((c) => (c.id === selected.id ? { ...c, lastMessage: data } : c));
-        return [...updated].sort((a, b) => {
-          const ta = a.lastMessage?.created_at ?? "";
-          const tb = b.lastMessage?.created_at ?? "";
-          return tb.localeCompare(ta);
-        });
+    if (error || !data) {
+      setInput((current) => current || content);
+      toast.error("Le message n'a pas été envoyé.", { description: error?.message });
+      return;
+    }
+    markFresh(data.id);
+    if (selectedRef.current?.id === conv.id) setMessages((prev) => [...prev, data]);
+    // Broadcaster le message pour que l'app user le reçoive immédiatement
+    // sans dépendre du CDC postgres_changes (plus fiable)
+    convChannelRef.current?.send({ type: "broadcast", event: "new_message", payload: data });
+    // Notification uniquement si le participant n'est pas en ligne sur la conversation
+    // Passe par une server action (service_role) pour bypasser les RLS Supabase
+    if (conv.participantId && !onlineUsers[conv.participantId]) {
+      sendSupportNotification({
+        recipientId: conv.participantId,
+        conversationId: conv.id,
+        messageContent: data.content,
       });
     }
+    setConversations((prev) =>
+      prev.map((c) => (c.id === conv.id ? { ...c, lastMessage: data } : c)).sort(byLastMessage),
+    );
   }
 
-  // Scroll to bottom quand les messages changent
-  useEffect(() => {
+  // Défilement : en bas à l'ouverture et à chaque nouveau message, sauf si l'admin relit l'historique
+  // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché par l'arrivée de messages
+  useLayoutEffect(() => {
     const el = messagesContainerRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, []);
+    if (el && stickToBottomRef.current) el.scrollTop = el.scrollHeight;
+  }, [messages.length, isTyping, selected?.id]);
 
   // ── Canaux broadcast persistants pour TOUTES les convs ────────────────
   // Chaque canal reste abonné toute la session → présence reçue même quand
@@ -364,11 +552,7 @@ export default function Page() {
         .subscribe((status) => {
           if (status === "SUBSCRIBED") {
             // Ping pour détecter si le participant est déjà en ligne
-            ch.send({
-              type: "broadcast",
-              event: "ping",
-              payload: { sender_id: SUPERADMIN_ID },
-            });
+            ch.send({ type: "broadcast", event: "ping", payload: { sender_id: SUPERADMIN_ID } });
           }
         });
 
@@ -400,11 +584,7 @@ export default function Page() {
       const ch = channelsByConvIdRef.current[selected.id];
       convChannelRef.current = ch ?? null;
       // Ping immédiat en entrant dans la conv
-      ch?.send({
-        type: "broadcast",
-        event: "ping",
-        payload: { sender_id: SUPERADMIN_ID },
-      });
+      ch?.send({ type: "broadcast", event: "ping", payload: { sender_id: SUPERADMIN_ID } });
     }, 150);
 
     // Ping continu toutes les 5s pour maintenir la détection
@@ -431,36 +611,26 @@ export default function Page() {
           const msg = payload.new;
           if (msg.sender_id === SUPERADMIN_ID) return;
           markUserOnline(selected.participantId);
-          setMessages((prev) => [...prev, msg]);
+          markFresh(msg.id);
+          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
           setIsTyping(false);
           supabase
             .from("support_messages")
             .update({ is_read: true })
             .eq("id", msg.id)
             .then(() => fetchCount());
-          setConversations((prev) => {
-            const updated = prev.map((c) => (c.id === selectedRef.current?.id ? { ...c, lastMessage: msg } : c));
-            return [...updated].sort((a, b) => {
-              const ta = a.lastMessage?.created_at ?? "";
-              const tb = b.lastMessage?.created_at ?? "";
-              return tb.localeCompare(ta);
-            });
-          });
+          setConversations((prev) =>
+            prev
+              .map((c) => (c.id === selectedRef.current?.id ? { ...c, lastMessage: msg, unread: 0 } : c))
+              .sort(byLastMessage),
+          );
         },
       )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "support_messages",
-        },
-        (payload) => {
-          const updated = payload.new;
-          if (updated.conversation_id !== selectedRef.current?.id) return;
-          setMessages((prev) => prev.map((m) => (m.id === updated.id ? { ...m, is_read: updated.is_read } : m)));
-        },
-      )
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "support_messages" }, (payload) => {
+        const updated = payload.new;
+        if (updated.conversation_id !== selectedRef.current?.id) return;
+        setMessages((prev) => prev.map((m) => (m.id === updated.id ? { ...m, is_read: updated.is_read } : m)));
+      })
       .subscribe();
 
     return () => {
@@ -486,143 +656,198 @@ export default function Page() {
     // Pas de broadcast typing côté admin pour ne pas polluer l'app user
   }, []);
 
-  if (!isAuthorized) return null;
+  // Entrée envoie, Maj+Entrée ajoute une ligne (sauf pendant une composition IME)
+  function handleKeyDown(e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  const unreadTotal = conversations.filter((c) => c.unread > 0).length;
+  const query = search.trim().toLowerCase();
+  const visible = conversations.filter(
+    (c) =>
+      (filter === "all" || c.unread > 0 || c.id === selected?.id) &&
+      (!query ||
+        [actorInfo[c.participantId]?.name, c.lastMessage?.content].some((v) => v?.toLowerCase().includes(query))),
+  );
+
+  const selectedInfo = selected?.participantId ? actorInfo[selected.participantId] : null;
+  const selectedOnline = !!(selected?.participantId && onlineUsers[selected.participantId]);
 
   return (
-    <div className="flex h-[calc(100vh-7rem)] overflow-hidden rounded-xl border bg-background">
-      {/* ─── Colonne gauche : liste des conversations ─── */}
-      <div className="flex w-72 shrink-0 flex-col border-r">
-        <div className="border-b px-4 py-3">
-          <h2 className="font-semibold text-sm">Conversations</h2>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {conversations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
-              <MessageSquare className="h-8 w-8 opacity-20" />
-              Aucune conversation
+    <MotionConfig reducedMotion="user">
+      <div className="flex h-[calc(100dvh-7rem)] min-h-[28rem] overflow-hidden rounded-2xl border border-border/60 bg-card shadow-xs">
+        {/* ─── Liste des conversations ─── */}
+        <aside
+          className={cn(
+            "w-full shrink-0 flex-col border-border/60 md:flex md:w-80 md:border-r lg:w-96",
+            selected ? "hidden" : "flex",
+          )}
+          aria-label="Conversations"
+        >
+          <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
+            <div className="flex items-baseline justify-between px-1">
+              <h1 className="font-semibold text-2xl tracking-[-0.02em]">Messages</h1>
+              {unreadTotal > 0 && (
+                <span className="text-muted-foreground text-sm">
+                  {unreadTotal} non lue{unreadTotal > 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+            <SearchField value={search} onChange={setSearch} placeholder="Rechercher" />
+            <Segmented
+              label="Filtre"
+              value={filter}
+              onChange={setFilter}
+              options={FILTERS.map((f) => ({ ...f, count: f.key === "unread" && unreadTotal ? unreadTotal : null }))}
+            />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            {!loaded ? (
+              <ul className="flex flex-col gap-1 px-1" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <li key={i} className="flex items-center gap-3 px-2 py-2.5">
+                    <span className="size-11 animate-pulse rounded-full bg-muted" />
+                    <span className="flex flex-1 flex-col gap-2">
+                      <span className="h-3.5 w-2/5 animate-pulse rounded-full bg-muted" />
+                      <span className="h-3 w-4/5 animate-pulse rounded-full bg-muted" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : visible.length === 0 ? (
+              <p className="px-6 py-16 text-center text-muted-foreground text-sm">
+                {query
+                  ? "Aucune conversation ne correspond."
+                  : filter === "unread"
+                    ? "Tout est lu."
+                    : "Aucune conversation pour l'instant."}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-0.5">
+                {visible.map((conv) => (
+                  <ConversationRow
+                    key={conv.id}
+                    conv={conv}
+                    info={actorInfo[conv.participantId]}
+                    active={selected?.id === conv.id}
+                    online={!!(conv.participantId && onlineUsers[conv.participantId])}
+                    onSelect={selectConversation}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
+
+        {/* ─── Conversation ─── */}
+        <section
+          className={cn("relative min-w-0 flex-1 flex-col", selected ? "flex" : "hidden md:flex")}
+          aria-label="Conversation"
+        >
+          {!selected ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+              <span className="flex size-14 items-center justify-center rounded-full bg-muted">
+                <MessageSquare className="size-6 text-muted-foreground" aria-hidden="true" />
+              </span>
+              <p className="font-medium">Aucune conversation sélectionnée</p>
+              <p className="max-w-xs text-muted-foreground text-sm">
+                Choisissez une conversation pour lire les messages et répondre.
+              </p>
             </div>
           ) : (
-            conversations.map((conv) => {
-              const name = conv.participantId ? (actorNames[conv.participantId] ?? "…") : "Conversation";
-              const isActive = selected?.id === conv.id;
-              // Vert si une activité récente a été reçue du participant (toutes convs)
-              const isOnline = !!(conv.participantId && onlineUsers[conv.participantId]);
-              return (
+            <>
+              {/* En-tête translucide : le fil défile dessous */}
+              <header className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 border-border/50 border-b bg-card/75 px-3 py-2.5 backdrop-blur-xl backdrop-saturate-150 md:px-5">
                 <button
-                  key={conv.id}
                   type="button"
-                  onClick={() => selectConversation(conv)}
-                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted ${isActive ? "bg-muted" : ""}`}
+                  onClick={closeConversation}
+                  className="-ml-1 flex items-center rounded-full p-1.5 text-primary outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-60 md:hidden"
+                  aria-label="Retour aux conversations"
                 >
-                  {/* Avatar initiales + indicateur en ligne */}
-                  <div className="relative shrink-0">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-black font-semibold text-white text-xs">
-                      {name.slice(0, 2).toUpperCase()}
-                    </div>
-                    {isOnline && (
-                      <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-background" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="truncate font-medium text-sm">{name}</span>
-                      {conv.lastMessage && (
-                        <span className="ml-1 shrink-0 text-[10px] text-muted-foreground">
-                          {timeLabel(conv.lastMessage.created_at)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-muted-foreground text-xs">
-                      {conv.lastMessage?.content ?? "Pas encore de message"}
-                    </p>
-                  </div>
-                  {conv.unread > 0 && (
-                    <Badge className="h-4 min-w-4 shrink-0 rounded-full px-1 text-[10px]">{conv.unread}</Badge>
-                  )}
+                  <ChevronLeft className="size-6" />
                 </button>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* ─── Colonne droite : messages ─── */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {!selected ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
-            <MessageSquare className="h-10 w-10 opacity-20" />
-            <p className="text-sm">Sélectionne une conversation</p>
-          </div>
-        ) : (
-          <>
-            {/* Header conversation */}
-            <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
-              <div className="relative">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-black font-semibold text-white text-xs">
-                  {(selected.participantId ? (actorNames[selected.participantId] ?? "?") : "?")
-                    .slice(0, 2)
-                    .toUpperCase()}
+                <Avatar info={selectedInfo} online={selectedOnline} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-[0.9375rem] leading-tight">
+                    {selected.participantId ? (selectedInfo?.name ?? "…") : "Conversation"}
+                  </p>
+                  <p
+                    className={cn(
+                      "text-xs",
+                      selectedOnline ? "text-green-600 dark:text-green-500" : "text-muted-foreground",
+                    )}
+                  >
+                    {selectedOnline ? "En ligne" : KIND_LABEL[selectedInfo?.kind ?? "unknown"]}
+                  </p>
                 </div>
-                {!!(selected?.participantId && onlineUsers[selected.participantId]) && (
-                  <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-background" />
+                {selectedInfo?.kind === "candidate" && (
+                  <Link
+                    href={`/profile/${selected.participantId}`}
+                    target="_blank"
+                    className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-primary text-sm outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-60"
+                  >
+                    Profil
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </Link>
                 )}
-              </div>
-              <div>
-                <p className="font-semibold text-sm leading-none">
-                  {selected.participantId ? (actorNames[selected.participantId] ?? "…") : "Conversation"}
-                </p>
-                {!!(selected?.participantId && onlineUsers[selected.participantId]) && (
-                  <p className="mt-0.5 text-[11px] text-green-500">En ligne</p>
-                )}
-              </div>
-            </div>
+              </header>
 
-            {/* Bulles de messages */}
-            <div ref={messagesContainerRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-              <div className="flex flex-col gap-2">
-                {messages.map((msg) => {
-                  const isMe = msg.sender_id === SUPERADMIN_ID;
-                  return (
-                    <div key={msg.id} className={`flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
-                      <div
-                        className={`max-w-[70%] rounded-2xl px-3 py-2 text-sm leading-snug ${
-                          isMe
-                            ? "rounded-br-sm bg-primary text-primary-foreground"
-                            : "rounded-bl-sm bg-muted text-foreground"
-                        }`}
-                      >
-                        <p>{msg.content}</p>
-                      </div>
-                      <div className="flex items-center gap-0.5 px-1">
-                        <span className="text-[10px] text-muted-foreground">{fullTime(msg.created_at)}</span>
-                        {isMe && (
-                          <CheckCheck
-                            className={`h-3 w-3 ${msg.is_read ? "text-green-500" : "text-muted-foreground/50"}`}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-                {isTyping && <TypingIndicator />}
+              <div
+                ref={messagesContainerRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                }}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-20 pb-4 md:px-6"
+                aria-live="polite"
+              >
+                {loadingThread ? (
+                  <div className="flex flex-col gap-3 pt-4" aria-hidden="true">
+                    {["w-1/2", "ml-auto w-2/5", "w-3/5", "ml-auto w-1/3"].map((w) => (
+                      <span key={w} className={cn("h-9 animate-pulse rounded-[1.15rem] bg-muted", w)} />
+                    ))}
+                  </div>
+                ) : messages.length === 0 ? (
+                  <p className="py-16 text-center text-muted-foreground text-sm">
+                    Pas encore de message. Écrivez le premier.
+                  </p>
+                ) : (
+                  <MessageThread messages={messages} isTyping={isTyping} freshIds={freshIds} />
+                )}
               </div>
-            </div>
-            {/* Input réponse */}
-            <form onSubmit={sendMessage} className="flex shrink-0 gap-2 border-t px-4 py-3">
-              <Input
-                value={input}
-                onChange={handleInputChange}
-                placeholder="Écrire un message…"
-                className="flex-1"
-                autoFocus
-              />
-              <Button type="submit" size="icon" disabled={!input.trim() || sending}>
-                <Send className="h-4 w-4" />
-              </Button>
-            </form>
-          </>
-        )}
+
+              <form
+                onSubmit={sendMessage}
+                className="flex shrink-0 items-end gap-2 border-border/50 border-t bg-card px-3 py-3 md:px-5"
+              >
+                <label className="flex min-w-0 flex-1 items-end rounded-[1.25rem] border border-border/70 bg-background px-4 py-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+                  <span className="sr-only">Votre réponse</span>
+                  <textarea
+                    ref={inputRef}
+                    value={input}
+                    onChange={handleInputChange}
+                    onKeyDown={handleKeyDown}
+                    rows={1}
+                    placeholder="Message"
+                    className="field-sizing-content max-h-40 min-h-6 w-full resize-none bg-transparent text-[0.9375rem] leading-6 outline-none placeholder:text-muted-foreground"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={!input.trim() || sending}
+                  aria-label="Envoyer"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none transition-[transform,opacity] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-90 disabled:opacity-30"
+                >
+                  <ArrowUp className="size-5" strokeWidth={2.5} />
+                </button>
+              </form>
+            </>
+          )}
+        </section>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
