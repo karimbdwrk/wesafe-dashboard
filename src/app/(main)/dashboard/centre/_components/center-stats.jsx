@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
 
-import { BookOpen, ChartPie, Inbox, Lock, UserCheck } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
+import { SectionTitle, Surface } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
   ChartLegend,
@@ -22,7 +22,8 @@ import { supabase } from "@/lib/supabase/supabaseClient";
 
 /**
  * Statistiques de l'accueil centre (miroir de wesafe-app/components/HomeChartsCenter.jsx) :
- * 4 chiffres clés et courbe des demandes d'inscription par mois. Réservé aux
+ * courbe des demandes d'inscription par mois, formations en ligne et inscrits
+ * confirmés (demandes en attente et remplissage sont déjà en tête de l'accueil). Réservé aux
  * offres Plus et Premium ; en Standard, encart qui renvoie vers les offres.
  * La RLS limite les données au centre connecté.
  */
@@ -53,23 +54,9 @@ function lastMonths(count) {
   });
 }
 
-function Kpi({ icon: Icon, label, value, sub, href }) {
-  const body = (
-    <div className="flex h-full flex-col gap-2 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40">
-      <span className="flex items-center gap-2 text-muted-foreground text-sm">
-        <Icon className="size-4" aria-hidden="true" />
-        {label}
-      </span>
-      <span className="font-semibold text-2xl tabular-nums tracking-tight">{value}</span>
-      {sub && <span className="text-muted-foreground text-xs">{sub}</span>}
-    </div>
-  );
-  return href ? <Link href={href}>{body}</Link> : body;
-}
-
 function LockedStats() {
   return (
-    <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:flex-row sm:items-center">
       <div className="flex flex-1 items-start gap-3">
         <Lock className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
         <div>
@@ -80,7 +67,7 @@ function LockedStats() {
           </p>
         </div>
       </div>
-      <Button asChild size="sm">
+      <Button asChild size="sm" className="rounded-full">
         <Link href="/dashboard/abonnement-centre">Voir les offres</Link>
       </Button>
     </div>
@@ -98,10 +85,7 @@ export function CenterStats({ centerId, plan }) {
     if (!unlocked || !centerId) return;
     async function load() {
       const [trainingsRes, bookingsRes] = await Promise.all([
-        supabase
-          .from("trainings")
-          .select("id, status, is_publishable, training_sessions(id, start_date, capacity, seats_taken, status)")
-          .eq("center_id", centerId),
+        supabase.from("trainings").select("id, status, is_publishable").eq("center_id", centerId),
         supabase.from("training_bookings").select("id, status, created_at, status_changed_at"),
       ]);
       if (trainingsRes.error) console.warn("Stats centre (formations) :", trainingsRes.error);
@@ -113,22 +97,13 @@ export function CenterStats({ centerId, plan }) {
     load();
   }, [unlocked, centerId]);
 
-  const kpis = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    const upcoming = trainings
-      .flatMap((t) => t.training_sessions ?? [])
-      .filter((s) => s.status === "scheduled" && s.start_date >= today);
-    const capacity = upcoming.reduce((acc, s) => acc + (s.capacity ?? 0), 0);
-    const taken = upcoming.reduce((acc, s) => acc + (s.seats_taken ?? 0), 0);
-    return {
+  const kpis = useMemo(
+    () => ({
       online: trainings.filter((t) => t.status === "published" && t.is_publishable).length,
-      upcomingSessions: upcoming.length,
-      fillRate: capacity ? Math.round((taken / capacity) * 100) : null,
-      seatsLeft: capacity - taken,
-      pending: bookings.filter((b) => b.status === "pending").length,
       confirmed: bookings.filter((b) => b.status === "confirmed").length,
-    };
-  }, [trainings, bookings]);
+    }),
+    [trainings, bookings],
+  );
 
   const series = useMemo(() => {
     const months = lastMonths(Number(period));
@@ -149,103 +124,68 @@ export function CenterStats({ centerId, plan }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="font-semibold">Statistiques</h2>
-        <p className="text-muted-foreground text-sm">Formations, sessions et inscriptions</p>
-      </div>
+      <SectionTitle>Statistiques</SectionTitle>
 
       {!unlocked ? (
         <LockedStats />
       ) : loading ? (
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
-            ))}
-          </div>
-          <div className="h-80 animate-pulse rounded-xl bg-muted" />
-        </div>
+        <div className="h-96 animate-pulse rounded-2xl bg-muted" />
       ) : (
-        <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Kpi
-              icon={BookOpen}
-              label="Formations en ligne"
-              value={kpis.online}
-              sub={`${plural(kpis.upcomingSessions, "session")} à venir`}
-              href="/dashboard/centre/formations"
-            />
-            <Kpi
-              icon={Inbox}
-              label="Demandes à traiter"
-              value={kpis.pending}
-              sub="En attente de votre réponse"
-              href="/dashboard/centre/reservations"
-            />
-            <Kpi
-              icon={ChartPie}
-              label="Remplissage"
-              value={kpis.fillRate == null ? "—" : `${kpis.fillRate} %`}
-              sub={
-                kpis.fillRate == null
-                  ? "Aucune session à venir"
-                  : `${plural(kpis.seatsLeft, "place")} libre${kpis.seatsLeft > 1 ? "s" : ""}`
-              }
-            />
-            <Kpi icon={UserCheck} label="Inscrits confirmés" value={kpis.confirmed} sub="Toutes sessions" />
-          </div>
-
-          <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex flex-col gap-1.5">
-                <CardTitle>Demandes d&apos;inscription</CardTitle>
-                <CardDescription>
-                  {plural(totalRequests, "demande")}, dont {plural(totalConfirmed, "confirmation")} sur la période
-                </CardDescription>
-              </div>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                value={period}
-                onValueChange={(v) => v && setPeriod(v)}
-              >
-                {PERIODS.map((p) => (
-                  <ToggleGroupItem key={p.value} value={p.value} className="px-3">
-                    {p.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </CardHeader>
-            <CardContent>
-              <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
-                <AreaChart data={series}>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  <Area
-                    dataKey="requests"
-                    type="monotone"
-                    stroke="var(--color-requests)"
-                    fill="var(--color-requests)"
-                    fillOpacity={0.15}
-                    strokeWidth={2}
-                  />
-                  <Area
-                    dataKey="confirmed"
-                    type="monotone"
-                    stroke="var(--color-confirmed)"
-                    fill="var(--color-confirmed)"
-                    fillOpacity={0.15}
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ChartContainer>
-            </CardContent>
-          </Card>
-        </>
+        <Surface
+          title="Demandes d'inscription"
+          description={`${plural(totalRequests, "demande")}, dont ${plural(totalConfirmed, "confirmation")} sur la période`}
+          action={
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={period}
+              onValueChange={(v) => v && setPeriod(v)}
+            >
+              {PERIODS.map((p) => (
+                <ToggleGroupItem key={p.value} value={p.value} className="px-3">
+                  {p.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          }
+        >
+          <dl className="mb-4 flex flex-wrap gap-x-8 gap-y-2">
+            <div className="flex flex-col">
+              <dt className="text-muted-foreground text-xs">Formations en ligne</dt>
+              <dd className="font-semibold text-xl tabular-nums">{kpis.online}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-muted-foreground text-xs">Inscrits confirmés, toutes sessions</dt>
+              <dd className="font-semibold text-xl tabular-nums">{kpis.confirmed}</dd>
+            </div>
+          </dl>
+          <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
+            <AreaChart data={series}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Area
+                dataKey="requests"
+                type="monotone"
+                stroke="var(--color-requests)"
+                fill="var(--color-requests)"
+                fillOpacity={0.15}
+                strokeWidth={2}
+              />
+              <Area
+                dataKey="confirmed"
+                type="monotone"
+                stroke="var(--color-confirmed)"
+                fill="var(--color-confirmed)"
+                fillOpacity={0.15}
+                strokeWidth={2}
+              />
+            </AreaChart>
+          </ChartContainer>
+        </Surface>
       )}
     </section>
   );
