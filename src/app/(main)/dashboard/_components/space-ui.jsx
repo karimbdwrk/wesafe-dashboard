@@ -447,7 +447,7 @@ export function SplitView({ list, detail, empty, mobileOpen, onMobileClose, deta
   const wide = useWide();
   return (
     <div className="flex min-h-0 flex-1 gap-5">
-      <div className="flex w-full min-w-0 flex-col gap-3 overflow-y-auto pb-2 lg:w-[22rem] lg:shrink-0 xl:w-96">
+      <div className="flex w-full min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain pb-2 lg:w-[22rem] lg:shrink-0 xl:w-96 [&>*]:shrink-0">
         {list}
       </div>
       {wide ? (
