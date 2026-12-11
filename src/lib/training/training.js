@@ -91,3 +91,32 @@ export async function openTrainingDocument(filePath) {
 export function errorMessage(error, fallback = "Une erreur est survenue.") {
   return error?.message || fallback;
 }
+
+/**
+ * Retire le statut de formateur d'un candidat créé par erreur : supprime la
+ * ligne `trainers` (policy admin `is_wesafe_admin()`), ce qui efface en cascade
+ * justificatifs, spécialités, rattachements aux centres et affectations aux
+ * formations. Le profil candidat (`profiles`) est conservé.
+ * Les fichiers des justificatifs sont supprimés du bucket au préalable.
+ * @returns {Promise<{ error: object | null, removedFiles: number }>}
+ */
+export async function removeTrainerRole(trainerId) {
+  const { data: docs, error: docsError } = await supabase
+    .from("trainer_documents")
+    .select("file_path")
+    .eq("trainer_id", trainerId);
+  if (docsError) return { error: docsError, removedFiles: 0 };
+
+  const paths = [...new Set((docs ?? []).map((d) => d.file_path).filter(Boolean))];
+  if (paths.length > 0) {
+    const { error: storageError } = await supabase.storage.from(TRAINING_DOCUMENTS_BUCKET).remove(paths);
+    // Fichiers orphelins sans gravité : on n'empêche pas le retrait du statut
+    if (storageError) console.warn("[removeTrainerRole] fichiers non supprimés :", storageError);
+  }
+
+  const { data, error } = await supabase.from("trainers").delete().eq("id", trainerId).select("id");
+  if (error) return { error, removedFiles: 0 };
+  if (!data?.length)
+    return { error: { message: "Aucun formateur supprimé (droits insuffisants ?)." }, removedFiles: 0 };
+  return { error: null, removedFiles: paths.length };
+}

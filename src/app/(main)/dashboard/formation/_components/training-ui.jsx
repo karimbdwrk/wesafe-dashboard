@@ -3,7 +3,17 @@
 import { useEffect, useState } from "react";
 
 import { ExternalLink, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +26,14 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { documentLabel, formatDate, isPast, openTrainingDocument } from "@/lib/training/training";
+import {
+  documentLabel,
+  errorMessage,
+  formatDate,
+  isPast,
+  openTrainingDocument,
+  removeTrainerRole,
+} from "@/lib/training/training";
 
 /** Badge de statut à partir d'une table { statut: { label, className } }. */
 export function StatusBadge({ map, status }) {
@@ -145,5 +162,57 @@ export function ReasonDialog({ open, onOpenChange, title, description, confirmLa
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Retire le statut de formateur (compte créé par erreur) : le candidat reste
+ * candidat. Irréversible, d'où la confirmation qui détaille ce qui est effacé.
+ */
+export function RemoveTrainerDialog({ open, onOpenChange, trainerId, name, onRemoved }) {
+  const [saving, setSaving] = useState(false);
+
+  async function confirm() {
+    setSaving(true);
+    const { error } = await removeTrainerRole(trainerId);
+    setSaving(false);
+    if (error) {
+      toast.error(errorMessage(error, "Impossible de retirer le statut de formateur."));
+      return;
+    }
+    toast.success(`${name || "Ce compte"} n'est plus formateur.`);
+    onOpenChange(false);
+    onRemoved?.();
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={(v) => !saving && onOpenChange(v)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Retirer le statut de formateur ?</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="flex flex-col gap-2 text-muted-foreground text-sm">
+              <p>
+                {name || "Ce compte"} redeviendra uniquement candidat. Son profil, ses candidatures et ses documents de
+                candidat sont conservés.
+              </p>
+              <p>Seront supprimés définitivement :</p>
+              <ul className="list-disc pl-5">
+                <li>ses justificatifs et spécialités de formateur ;</li>
+                <li>ses rattachements aux centres de formation ;</li>
+                <li>ses affectations aux formations.</li>
+              </ul>
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={saving}>Annuler</AlertDialogCancel>
+          <Button variant="destructive" onClick={confirm} disabled={saving}>
+            {saving && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
+            Retirer le statut
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

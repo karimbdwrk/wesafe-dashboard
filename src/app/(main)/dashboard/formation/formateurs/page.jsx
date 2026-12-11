@@ -17,12 +17,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { DOCUMENT_STATUS, errorMessage, fetchCategoryLabels, formatDate } from "@/lib/training/training";
 
-import { DocumentList, StatusBadge } from "../_components/training-ui";
+import { DocumentList, RemoveTrainerDialog, StatusBadge } from "../_components/training-ui";
 
 const fullName = (profile) => [profile?.firstname, profile?.lastname].filter(Boolean).join(" ") || "Sans nom";
 
-function TrainerSheet({ trainer, categoryLabels, onClose }) {
+function TrainerSheet({ trainer, categoryLabels, onClose, onRemoved }) {
   const [documents, setDocuments] = useState(null);
+  const [removing, setRemoving] = useState(false);
   const [centers, setCenters] = useState(null);
 
   // Voir CenterSheet : `trainer.id` lu une seule fois, le panneau est rendu fermé avec trainer = null.
@@ -138,7 +139,32 @@ function TrainerSheet({ trainer, categoryLabels, onClose }) {
                   </ul>
                 )}
               </section>
+
+              <Separator />
+
+              <section className="flex flex-col gap-2">
+                <h3 className="font-semibold text-sm">Compte créé par erreur ?</h3>
+                <p className="text-muted-foreground text-sm">
+                  Retirer le statut de formateur : la personne reste candidate, ses données de formateur sont
+                  supprimées.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-fit text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setRemoving(true)}
+                >
+                  Retirer le statut de formateur
+                </Button>
+              </section>
             </div>
+            <RemoveTrainerDialog
+              open={removing}
+              onOpenChange={setRemoving}
+              trainerId={trainer.id}
+              name={fullName(trainer.profiles)}
+              onRemoved={onRemoved}
+            />
           </>
         )}
       </SheetContent>
@@ -285,7 +311,15 @@ export default function TrainersPage() {
         </div>
       )}
 
-      <TrainerSheet trainer={selected} categoryLabels={categoryLabels} onClose={() => setSelectedId(null)} />
+      <TrainerSheet
+        trainer={selected}
+        categoryLabels={categoryLabels}
+        onClose={() => setSelectedId(null)}
+        onRemoved={() => {
+          setTrainers((list) => list.filter((t) => t.id !== selected?.id));
+          setSelectedId(null);
+        }}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Pencil, Zap } from "lucide-react";
 
@@ -14,8 +14,10 @@ import {
   SelectableRow,
   SplitView,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { RemoveTrainerDialog } from "@/app/(main)/dashboard/formation/_components/training-ui";
 import { Button } from "@/components/ui/button";
 import { isPendingCompany, isPendingProfile } from "@/lib/admin/pending";
+import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
 import { IdVerificationModal, SocialSecurityModal, StatusChip, StatusModal, UserDocumentsSheet } from "./columns";
@@ -176,13 +178,30 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
   const row = { original: profile };
   const touch = () => onProfilesChange((prev) => prev.map((p) => (p.id === profile.id ? { ...p } : p)));
   const signature = DOC_STATUS[profile.signature_status];
+  // Compte formateur éventuel (table trainers, même id que le profil)
+  const [isTrainer, setIsTrainer] = useState(false);
+  const [removingTrainer, setRemovingTrainer] = useState(false);
+  useEffect(() => {
+    supabase
+      .from("trainers")
+      .select("id", { count: "exact", head: true })
+      .eq("id", profile.id)
+      .then(({ count }) => setIsTrainer((count ?? 0) > 0));
+  }, [profile.id]);
 
   return (
     <div>
       <DetailHeader
         avatar={<Avatar url={profile.avatar_url} name={fullName(profile)} className="size-16 text-lg" />}
         title={fullName(profile)}
-        badges={profile.is_beginner && <BeginnerPill />}
+        badges={
+          (profile.is_beginner || isTrainer) && (
+            <>
+              {profile.is_beginner && <BeginnerPill />}
+              {isTrainer && <Pill className="bg-primary/10 text-primary">Formateur</Pill>}
+            </>
+          )
+        }
         lines={[
           [profile.email, profile.phone].filter(Boolean).join(" · "),
           [
@@ -264,6 +283,32 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
           ))}
         </ListGroup>
       </DetailSection>
+
+      {isTrainer && (
+        <DetailSection title="Formateur">
+          <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 sm:flex-row sm:items-center">
+            <p className="flex-1 text-muted-foreground text-sm">
+              Ce candidat a aussi un compte formateur. S&apos;il a été créé par erreur, retirez ce statut : il restera
+              candidat.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setRemovingTrainer(true)}
+            >
+              Retirer le statut
+            </Button>
+          </div>
+          <RemoveTrainerDialog
+            open={removingTrainer}
+            onOpenChange={setRemovingTrainer}
+            trainerId={profile.id}
+            name={fullName(profile)}
+            onRemoved={() => setIsTrainer(false)}
+          />
+        </DetailSection>
+      )}
 
       <DetailSection title="Informations">
         <InfoList
