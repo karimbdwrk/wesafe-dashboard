@@ -91,3 +91,35 @@ export async function loadFinanceTransactions() {
     })),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
+
+const TRANSACTION_LABELS = {
+  credit_purchase: "Pack de crédits",
+  job_post_oneshot: "Publication d'offre",
+  subscription_standard_plus_monthly: "Standard+ mensuel",
+  subscription_premium_monthly: "Premium mensuel",
+  subscription_standard_plus_annual: "Standard+ annuel",
+  subscription_premium_annual: "Premium annuel",
+  sponsorhip_purchase_one_week: "Sponsoring 1 semaine",
+  sponsorhip_purchase_two_week: "Sponsoring 2 semaines",
+  sponsorhip_purchase_one_month: "Sponsoring 1 mois",
+  subscription: "Abonnement",
+  credit_usage: "Crédit utilisé",
+};
+
+const PAYMENT_EVENT_LABELS = {
+  sponsored_job_payment: "Sponsoring",
+  last_minute_oneshot_payment: "Last Minute à l'unité",
+};
+
+const CENTER_PLAN_LABELS = { center_plus: "Plus", center_premium: "Premium", center_standard: "Standard" };
+const CYCLE_LABELS = { monthly: "mensuel", annual: "annuel", yearly: "annuel" };
+
+/** Libellé lisible d'une transaction (entreprise ou centre). */
+export function transactionLabel(t) {
+  if (t._source === "center") {
+    const plan = CENTER_PLAN_LABELS[t.plan];
+    return ["Abonnement centre", plan, CYCLE_LABELS[t.billing_cycle]].filter(Boolean).join(" ");
+  }
+  if (t.transaction_type === "payment") return PAYMENT_EVENT_LABELS[t.event_type] ?? "Paiement";
+  return TRANSACTION_LABELS[t.transaction_type] ?? t.transaction_type ?? "Transaction";
+}
