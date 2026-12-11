@@ -53,7 +53,7 @@ export default function CenterBookingsPage() {
     const { data, error } = await supabase
       .from("training_bookings")
       .select(
-        "id, status, cancelled_by, candidate_message, created_at, profiles(firstname, lastname, phone), training_sessions(id, start_date, end_date, capacity, seats_taken, trainings(id, title))",
+        "id, candidate_id, status, cancelled_by, candidate_message, created_at, profiles(firstname, lastname, phone), training_sessions(id, start_date, end_date, capacity, seats_taken, trainings(id, title))",
       )
       .order("created_at", { ascending: false });
     if (error) toast.error("Impossible de charger les réservations.");
@@ -143,7 +143,15 @@ export default function CenterBookingsPage() {
                 <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                     <div className="min-w-0">
-                      <p className="font-medium text-[0.9375rem] tracking-[-0.005em]">{name}</p>
+                      {/* Profil du candidat (cartes CNAPS, diplômes…), comme pour les candidatures */}
+                      <Link
+                        href={`/profile/${b.candidate_id}`}
+                        target="_blank"
+                        rel="noopener"
+                        className="font-medium text-[0.9375rem] tracking-[-0.005em] underline-offset-4 hover:underline"
+                      >
+                        {name}
+                      </Link>
                       <p className="text-muted-foreground text-sm">
                         <Link
                           href={`/dashboard/centre/formations/${session?.trainings?.id}`}
