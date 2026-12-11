@@ -4,17 +4,14 @@ import { useEffect, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { PageSkeleton } from "@/app/(main)/dashboard/_components/space-ui";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
-import { ChartAreaInteractive } from "./_components/chart-area-interactive";
-import { DataTable } from "./_components/data-table";
-import { SectionCards } from "./_components/section-cards";
+import { JobsAdmin } from "./_components/jobs-admin";
 
 export default function Page() {
   const router = useRouter();
   const [isAuthorized, setIsAuthorized] = useState(false);
-  const [profiles, setProfiles] = useState([]);
-  const [companiesData, setCompaniesData] = useState([]);
 
   useEffect(() => {
     async function init() {
@@ -29,30 +26,14 @@ export default function Page() {
         router.replace("/unauthorized");
         return;
       }
-
       setIsAuthorized(true);
-
-      const [{ data: profilesData, error: profilesError }, { data: companies, error: companiesError }] =
-        await Promise.all([
-          supabase
-            .from("profiles")
-            .select("*, signature_status, signature_url")
-            .order("created_at", { ascending: false }),
-          supabase.from("companies").select("*"),
-        ]);
-      if (!profilesError) setProfiles(profilesData ?? []);
-      if (!companiesError) setCompaniesData(companies ?? []);
     }
     init();
   }, [router]);
 
-  if (!isAuthorized) return null;
-
   return (
-    <div className="@container/main flex flex-col gap-4 md:gap-6">
-      <SectionCards />
-      <ChartAreaInteractive />
-      <DataTable data={profiles} companies={companiesData} />
+    <div className="mx-auto flex w-full max-w-7xl flex-col pb-10">
+      {isAuthorized ? <JobsAdmin /> : <PageSkeleton />}
     </div>
   );
 }
