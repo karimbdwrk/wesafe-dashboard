@@ -26,6 +26,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
 
+import { AdminHome } from "./_components/admin-home";
+
 // ─── Quick links par rôle ─────────────────────────────────────────────────────
 
 const COMPANY_LINKS = [
@@ -166,6 +168,7 @@ export default function DefaultPage() {
   const [userName, setUserName] = useState(null);
   const [companyStatus, setCompanyStatus] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authUser, setAuthUser] = useState(null);
 
   useEffect(() => {
     async function detectRole() {
@@ -203,6 +206,7 @@ export default function DefaultPage() {
       const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
 
       if (admin) {
+        setAuthUser(user);
         const meta = user.user_metadata;
         setUserName(meta?.full_name || meta?.name || null);
         setRole(admin.role === "super_admin" ? "super_admin" : "admin");
@@ -226,6 +230,9 @@ export default function DefaultPage() {
     }
     detectRole();
   }, [router]);
+
+  // Back-office : accueil dédié (tâches à traiter, chiffres clés, raccourcis)
+  if (authUser && (role === "admin" || role === "super_admin")) return <AdminHome user={authUser} role={role} />;
 
   const isCompany = role === "company";
   const isCandidate = role === "candidate";
