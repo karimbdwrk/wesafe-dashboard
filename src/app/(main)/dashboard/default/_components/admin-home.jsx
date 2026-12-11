@@ -26,6 +26,7 @@ import {
   Stat,
 } from "@/app/(main)/dashboard/_components/space-ui";
 import { revenueCategory, sumRevenue } from "@/app/(main)/dashboard/finance/_components/revenue";
+import { countPendingProfiles, PENDING_COMPANY_FIELDS, pendingOrFilter, pendingUsersHref } from "@/lib/admin/pending";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +59,8 @@ async function loadTrainingQueue() {
 async function loadPlatform(userId) {
   const since = monthStart();
   const [
+    companiesToReview,
+    profilesToReview,
     pendingCompanies,
     pendingKbis,
     pendingIds,
@@ -75,6 +78,9 @@ async function loadPlatform(userId) {
     { data: lastCompanies },
     { data: lastCenters },
   ] = await Promise.all([
+    // Comptes avec au moins un élément en attente (même règle que le filtre de la page Utilisateurs)
+    count(head("companies").or(pendingOrFilter(PENDING_COMPANY_FIELDS))),
+    countPendingProfiles(),
     count(head("companies").eq("company_status", "pending")),
     count(head("companies").eq("kbis_verification_status", "pending")),
     count(head("profiles").eq("id_verification_status", "pending")),
@@ -131,7 +137,15 @@ async function loadPlatform(userId) {
     .slice(0, 5);
 
   return {
-    tasks: { pendingCompanies, pendingKbis, pendingIds, pendingSocial, unreadSupport },
+    tasks: {
+      companiesToReview,
+      profilesToReview,
+      pendingCompanies,
+      pendingKbis,
+      pendingIds,
+      pendingSocial,
+      unreadSupport,
+    },
     stats: {
       candidates,
       newCandidates,
@@ -178,19 +192,25 @@ export function AdminHome({ user, role }) {
     ...(isSuper
       ? [
           {
-            href: "/dashboard/users",
+            href: pendingUsersHref("entreprises"),
             icon: Building2,
-            title: "Entreprises à valider",
-            count: platform.tasks.pendingCompanies,
-            detail: platform.tasks.pendingKbis
-              ? plural(platform.tasks.pendingKbis, "K-BIS à vérifier", "K-BIS à vérifier")
-              : null,
+            title: "Entreprises en attente",
+            count: platform.tasks.companiesToReview,
+            detail:
+              [
+                platform.tasks.pendingCompanies &&
+                  plural(platform.tasks.pendingCompanies, "compte à valider", "comptes à valider"),
+                platform.tasks.pendingKbis &&
+                  plural(platform.tasks.pendingKbis, "K-BIS à vérifier", "K-BIS à vérifier"),
+              ]
+                .filter(Boolean)
+                .join(" · ") || null,
           },
           {
-            href: "/dashboard/users",
+            href: pendingUsersHref("candidats"),
             icon: IdCard,
-            title: "Documents des candidats",
-            count: platform.tasks.pendingIds + platform.tasks.pendingSocial,
+            title: "Candidats en attente",
+            count: platform.tasks.profilesToReview,
             detail:
               platform.tasks.pendingIds + platform.tasks.pendingSocial
                 ? [

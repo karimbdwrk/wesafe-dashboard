@@ -1,0 +1,574 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import { Pencil, Zap } from "lucide-react";
+
+import {
+  DetailSection,
+  ListGroup,
+  PageHeader,
+  Pill,
+  SearchField,
+  Segmented,
+  SelectableRow,
+  SplitView,
+} from "@/app/(main)/dashboard/_components/space-ui";
+import { Button } from "@/components/ui/button";
+import { isPendingCompany, isPendingProfile } from "@/lib/admin/pending";
+import { cn } from "@/lib/utils";
+
+import { IdVerificationModal, SocialSecurityModal, StatusChip, StatusModal, UserDocumentsSheet } from "./columns";
+
+/**
+ * Back-office des comptes : liste maître (recherche, filtre « En attente »)
+ * et fiche détaillée où se prennent les décisions. Les modales de décision
+ * sont celles de columns.jsx (candidats) et de data-table.jsx (entreprises,
+ * ouvertes par événement window).
+ */
+
+const PAGE_SIZE = 50;
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+const fullName = (p) => [p.firstname, p.lastname].filter(Boolean).join(" ") || p.email || "Candidat";
+const formatDate = (iso, opts = { day: "numeric", month: "short", year: "numeric" }) =>
+  iso ? new Date(iso).toLocaleDateString("fr-FR", opts) : null;
+const emit = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
+
+const PLANS = {
+  standard: "Standard",
+  standard_plus: "Standard Plus",
+  premium: "Premium",
+};
+
+const COMPANY_STATUS = {
+  active: { chip: "verified", label: "Active" },
+  pending: { chip: "pending", label: "À valider" },
+  rejected: { chip: "rejected", label: "Refusée" },
+  suspended: { chip: "suspended", label: "Suspendue" },
+};
+
+const DOC_STATUS = {
+  pending: { chip: "pending", label: "À vérifier" },
+  verified: { chip: "verified", label: "Vérifiée" },
+  rejected: { chip: "rejected", label: "Refusée" },
+};
+
+const ID_TYPES = {
+  national_id: "Carte nationale d'identité",
+  passport: "Passeport",
+  residence_permit: "Titre de séjour",
+};
+
+const GENDERS = { male: "Homme", female: "Femme", homme: "Homme", femme: "Femme" };
+
+// ─── Briques ─────────────────────────────────────────────────────────────────
+
+function Avatar({ url, name, square, className }) {
+  const [failed, setFailed] = useState(null);
+  const letters = (name || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+  const shape = square ? "rounded-[22%]" : "rounded-full";
+  if (url && failed !== url) {
+    return (
+      // biome-ignore lint/performance/noImgElement: image hébergée sur Supabase Storage, domaine non déclaré pour next/image
+      <img
+        src={url}
+        alt=""
+        onError={() => setFailed(url)}
+        className={cn("size-9 shrink-0 bg-white object-cover", shape, square && "border border-border/60", className)}
+      />
+    );
+  }
+  return (
+    <span
+      className={cn(
+        "flex size-9 shrink-0 items-center justify-center bg-primary/10 font-semibold text-primary text-xs",
+        shape,
+        className,
+      )}
+      aria-hidden="true"
+    >
+      {letters}
+    </span>
+  );
+}
+
+/** Pastille de statut qui ouvre la modale de décision correspondante. */
+function ChipButton({ status, label, onClick, title }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className="group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
+      <StatusChip status={status} label={label} />
+    </button>
+  );
+}
+
+const Missing = ({ children }) => <span className="text-muted-foreground text-sm">{children}</span>;
+
+/** Ligne « libellé — contrôle » d'une liste groupée. */
+function CheckRow({ label, hint, children }) {
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm">{label}</span>
+        {hint && <span className="mt-0.5 block truncate text-muted-foreground text-xs">{hint}</span>}
+      </span>
+      {children}
+    </li>
+  );
+}
+
+function InfoList({ rows }) {
+  const visible = rows.filter(([, value]) => value != null && value !== "");
+  if (!visible.length) return <Missing>Aucune information renseignée.</Missing>;
+  return (
+    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      {visible.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-muted-foreground text-xs">{label}</dt>
+          <dd className="mt-0.5 break-words text-sm">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function DetailHeader({ avatar, title, badges, lines, onEdit }) {
+  return (
+    // Sous lg, la fiche s'ouvre en panneau avec une croix en haut à droite : marge pour elle
+    <header className="flex flex-wrap items-start gap-4 px-6 pt-6 pb-5 max-lg:pr-12">
+      {avatar}
+      <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-5rem)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold text-xl leading-tight tracking-[-0.015em]">{title}</h2>
+          {badges}
+        </div>
+        {lines.filter(Boolean).map((line) => (
+          <p key={line} className="mt-1 break-words text-muted-foreground text-sm">
+            {line}
+          </p>
+        ))}
+      </div>
+      <Button variant="outline" size="sm" className="shrink-0 rounded-full max-sm:ml-20" onClick={onEdit}>
+        <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
+        Modifier
+      </Button>
+    </header>
+  );
+}
+
+const BeginnerPill = () => <Pill className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-400">Débutant</Pill>;
+
+// ─── Fiches ──────────────────────────────────────────────────────────────────
+
+function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
+  // Les modales modifient row.original puis appellent onChange : on clone la
+  // ligne pour que la liste (filtre « En attente ») se mette à jour.
+  const row = { original: profile };
+  const touch = () => onProfilesChange((prev) => prev.map((p) => (p.id === profile.id ? { ...p } : p)));
+  const signature = DOC_STATUS[profile.signature_status];
+
+  return (
+    <div>
+      <DetailHeader
+        avatar={<Avatar url={profile.avatar_url} name={fullName(profile)} className="size-16 text-lg" />}
+        title={fullName(profile)}
+        badges={profile.is_beginner && <BeginnerPill />}
+        lines={[
+          [profile.email, profile.phone].filter(Boolean).join(" · "),
+          [
+            profile.city && `${profile.city}${profile.department_code ? ` (${profile.department_code})` : ""}`,
+            profile.created_at && `Inscrit le ${formatDate(profile.created_at)}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ]}
+        onEdit={() => emit("openProfileDrawer", profile)}
+      />
+
+      {profile.profile_status === "rejected" && profile.reject_message && (
+        <p className="mx-6 mb-5 rounded-xl bg-red-500/8 px-4 py-3 text-red-700 text-sm dark:text-red-300">
+          <span className="font-medium">Motif du refus : </span>
+          {profile.reject_message}
+        </p>
+      )}
+
+      <DetailSection title="Vérifications">
+        <ListGroup>
+          <CheckRow label="Profil" hint="Ouvre l'accès aux candidatures une fois vérifié">
+            <StatusModal
+              row={row}
+              updateRowStatus={(status) =>
+                onProfilesChange((prev) =>
+                  prev.map((p) => (p.id === profile.id ? { ...p, profile_status: status } : p)),
+                )
+              }
+            />
+          </CheckRow>
+          <CheckRow label="Pièce d'identité" hint={ID_TYPES[profile.id_type]}>
+            {profile.id_type ? <IdVerificationModal row={row} onChange={touch} /> : <Missing>Non envoyée</Missing>}
+          </CheckRow>
+          <CheckRow label="Sécurité sociale">
+            {profile.social_security_verification_status ? (
+              <SocialSecurityModal row={row} onChange={touch} />
+            ) : (
+              <Missing>Non envoyée</Missing>
+            )}
+          </CheckRow>
+          <CheckRow label="Signature">
+            {signature ? (
+              <ChipButton
+                status={signature.chip}
+                label={signature.label}
+                onClick={() => emit("openSignatureDialog", profile)}
+              />
+            ) : (
+              <Missing>Non envoyée</Missing>
+            )}
+          </CheckRow>
+        </ListGroup>
+      </DetailSection>
+
+      <DetailSection title="Documents professionnels">
+        {profile.is_beginner && (
+          <p className="text-muted-foreground text-sm">
+            Débute dans la sécurité : aucune carte pro ni diplôme n&apos;est attendu.
+          </p>
+        )}
+        <ListGroup>
+          {[
+            ["user_cnaps_cards", "Cartes CNAPS", "CNAPS"],
+            ["user_diplomas", "Diplômes", "Diplômes"],
+            ["user_certifications", "Certifications", "Certifs"],
+          ].map(([table, label, badge]) => (
+            <li key={table}>
+              <UserDocumentsSheet
+                variant="row"
+                userId={profile.id}
+                tableName={table}
+                typeLabel={label}
+                badgeLabel={badge}
+                ownerName={fullName(profile)}
+                onChange={onProDocsChange}
+              />
+            </li>
+          ))}
+        </ListGroup>
+      </DetailSection>
+
+      <DetailSection title="Informations">
+        <InfoList
+          rows={[
+            ["Genre", GENDERS[profile.gender?.toLowerCase?.()] ?? profile.gender],
+            ["Date de naissance", formatDate(profile.birthday, { day: "numeric", month: "long", year: "numeric" })],
+            ["Nationalité", profile.nationality],
+            ["Code postal", profile.postcode],
+            ["Ancien militaire", profile.former_soldier == null ? null : profile.former_soldier ? "Oui" : "Non"],
+          ]}
+        />
+      </DetailSection>
+    </div>
+  );
+}
+
+function CompanyDetail({ company }) {
+  const status = COMPANY_STATUS[company.company_status];
+  const kbis = DOC_STATUS[company.kbis_verification_status];
+  const signature = DOC_STATUS[company.signature_status];
+  const stamp = DOC_STATUS[company.stamp_status];
+  const credits = company.last_minute_credits ?? 0;
+
+  return (
+    <div>
+      <DetailHeader
+        avatar={<Avatar url={company.logo_url} name={company.name} square className="size-16 text-lg" />}
+        title={company.name || "Entreprise"}
+        lines={[
+          company.email,
+          [
+            company.siret && `SIRET ${company.siret}`,
+            company.created_at && `Inscrite le ${formatDate(company.created_at)}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ]}
+        onEdit={() => emit("openCompanySheet", company)}
+      />
+
+      <DetailSection title="Vérifications">
+        <ListGroup>
+          <CheckRow label="Compte" hint="Une entreprise active peut publier des offres">
+            <ChipButton
+              status={status?.chip ?? "none"}
+              label={status?.label ?? "Non défini"}
+              onClick={() => emit("openCompanyStatusDialog", company)}
+            />
+          </CheckRow>
+          <CheckRow label="Extrait K-BIS">
+            {company.kbis_url ? (
+              <ChipButton
+                status={kbis?.chip ?? "none"}
+                label={kbis?.label ?? "Non vérifié"}
+                onClick={() => emit("openKbisStatusDialog", company)}
+              />
+            ) : (
+              <Missing>Non envoyé</Missing>
+            )}
+          </CheckRow>
+          <CheckRow label="Signature">
+            {signature ? (
+              <ChipButton
+                status={signature.chip}
+                label={signature.label}
+                onClick={() => emit("openCompanySignatureDialog", company)}
+              />
+            ) : (
+              <Missing>Non envoyée</Missing>
+            )}
+          </CheckRow>
+          <CheckRow label="Tampon">
+            {stamp ? (
+              <ChipButton
+                status={stamp.chip}
+                label={stamp.label}
+                onClick={() => emit("openCompanyStampDialog", company)}
+              />
+            ) : (
+              <Missing>Non envoyé</Missing>
+            )}
+          </CheckRow>
+        </ListGroup>
+      </DetailSection>
+
+      <DetailSection title="Abonnement">
+        <InfoList
+          rows={[
+            ["Offre", PLANS[company.subscription_status] ?? "Aucune"],
+            [
+              "Crédits Last Minute",
+              <span key="credits" className="inline-flex items-center gap-1 tabular-nums">
+                <Zap
+                  className={cn("size-3.5", credits ? "text-amber-500" : "text-muted-foreground")}
+                  aria-hidden="true"
+                />
+                {credits}
+              </span>,
+            ],
+          ]}
+        />
+      </DetailSection>
+
+      {company.description && (
+        <DetailSection title="Présentation">
+          <p className="whitespace-pre-line text-sm leading-relaxed">{company.description}</p>
+        </DetailSection>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ────────────────────────────────────────────────────────────────────
+
+export function UsersBrowser({
+  profiles,
+  companies,
+  proDocs,
+  tab,
+  onTabChange,
+  pendingOnly,
+  onPendingOnlyChange,
+  onProfilesChange,
+  onProDocsChange,
+}) {
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState({ profiles: null, companies: null });
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const isCompanies = tab === "companies";
+  const pendingProfiles = useMemo(() => profiles.filter((p) => isPendingProfile(p, proDocs)), [profiles, proDocs]);
+  const pendingCompanies = useMemo(() => companies.filter(isPendingCompany), [companies]);
+
+  const query = search.trim().toLowerCase();
+  const source = isCompanies ? (pendingOnly ? pendingCompanies : companies) : pendingOnly ? pendingProfiles : profiles;
+  const visible = useMemo(() => {
+    if (!query) return source;
+    return source.filter((r) =>
+      (isCompanies
+        ? [r.name, r.email, r.siret]
+        : [r.firstname, r.lastname, `${r.firstname ?? ""} ${r.lastname ?? ""}`, r.email, r.phone, r.city]
+      ).some((v) => v?.toString().toLowerCase().includes(query)),
+    );
+  }, [source, query, isCompanies]);
+
+  // Premier compte de la liste sélectionné par défaut (comme une boîte mail)
+  const selectedId = selected[tab];
+  const current = visible.find((r) => r.id === selectedId) ?? (selectedId ? null : visible[0]) ?? null;
+
+  const select = (id) => {
+    setSelected((s) => ({ ...s, [tab]: id }));
+    setMobileOpen(true);
+  };
+  const changeTab = (next) => {
+    onTabChange(next);
+    setLimit(PAGE_SIZE);
+  };
+
+  const pendingCount = isCompanies ? pendingCompanies.length : pendingProfiles.length;
+  const totalPending = pendingProfiles.length + pendingCompanies.length;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Utilisateurs"
+        description={`${plural(profiles.length, "candidat")} et ${plural(companies.length, "entreprise")}${
+          totalPending ? ` · ${plural(totalPending, "compte attend", "comptes attendent")} une vérification` : ""
+        }.`}
+      />
+
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <Segmented
+          label="Type de compte"
+          value={tab}
+          onChange={changeTab}
+          options={[
+            { key: "profiles", label: "Candidats", count: profiles.length },
+            { key: "companies", label: "Entreprises", count: companies.length },
+          ]}
+        />
+        <Segmented
+          label="Filtrer les comptes"
+          value={pendingOnly ? "pending" : "all"}
+          onChange={(v) => {
+            onPendingOnlyChange(v === "pending");
+            setLimit(PAGE_SIZE);
+          }}
+          options={[
+            { key: "all", label: "Tous" },
+            { key: "pending", label: "En attente", count: pendingCount },
+          ]}
+        />
+        <SearchField
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setLimit(PAGE_SIZE);
+          }}
+          placeholder={isCompanies ? "Nom, e-mail ou SIRET" : "Nom, e-mail, téléphone ou ville"}
+          className="md:ml-auto md:w-72"
+        />
+      </div>
+
+      <div className="flex min-h-0 flex-col lg:h-[calc(100dvh-15rem)] lg:min-h-[32rem]">
+        <SplitView
+          detailLabel={isCompanies ? "Fiche entreprise" : "Fiche candidat"}
+          mobileOpen={mobileOpen}
+          onMobileClose={() => setMobileOpen(false)}
+          empty={
+            <div className="flex h-full items-center justify-center p-10 text-muted-foreground text-sm">
+              {isCompanies ? "Sélectionnez une entreprise." : "Sélectionnez un candidat."}
+            </div>
+          }
+          detail={
+            current &&
+            (isCompanies ? (
+              <CompanyDetail key={current.id} company={current} />
+            ) : (
+              <CandidateDetail
+                key={current.id}
+                profile={current}
+                onProfilesChange={onProfilesChange}
+                onProDocsChange={onProDocsChange}
+              />
+            ))
+          }
+          list={
+            visible.length === 0 ? (
+              <p className="py-10 text-center text-muted-foreground text-sm">
+                {query
+                  ? "Aucun résultat pour cette recherche."
+                  : pendingOnly
+                    ? "Aucun compte en attente : tout est à jour."
+                    : "Aucun compte."}
+              </p>
+            ) : (
+              <>
+                <ListGroup>
+                  {visible.slice(0, limit).map((r) => {
+                    const pending = isCompanies ? isPendingCompany(r) : isPendingProfile(r, proDocs);
+                    const blocked = isCompanies
+                      ? COMPANY_STATUS[r.company_status]?.chip
+                      : { rejected: "rejected", suspended: "suspended" }[r.profile_status];
+                    const name = isCompanies ? r.name || "Entreprise" : fullName(r);
+                    const plan = isCompanies && r.subscription_status !== "standard" && PLANS[r.subscription_status];
+                    return (
+                      <SelectableRow
+                        key={r.id}
+                        selected={current?.id === r.id}
+                        onSelect={() => select(r.id)}
+                        leading={
+                          <Avatar
+                            url={isCompanies ? r.logo_url : r.avatar_url}
+                            name={name}
+                            square={isCompanies}
+                            className="mt-0.5"
+                          />
+                        }
+                        title={name}
+                        trailing={
+                          pending ? (
+                            <Pill className="bg-amber-500/12 text-amber-700 dark:text-amber-300">À vérifier</Pill>
+                          ) : r.profile_status === "deleted" || r.company_status === "deleted" ? (
+                            <Pill className="bg-muted text-muted-foreground">Supprimé</Pill>
+                          ) : blocked === "rejected" || blocked === "suspended" ? (
+                            <Pill className="bg-red-500/10 text-red-700 dark:text-red-400">
+                              {blocked === "rejected" ? "Refusé" : "Suspendu"}
+                            </Pill>
+                          ) : null
+                        }
+                        subtitle={
+                          isCompanies
+                            ? r.email
+                            : r.city
+                              ? `${r.city}${r.department_code ? ` (${r.department_code})` : ""}`
+                              : r.email
+                        }
+                        badges={
+                          (!isCompanies && r.is_beginner) || plan ? (
+                            <>
+                              {!isCompanies && r.is_beginner && <BeginnerPill />}
+                              {plan && <Pill className="bg-primary/10 text-primary">{plan}</Pill>}
+                            </>
+                          ) : null
+                        }
+                        meta={r.created_at && `Inscrit${isCompanies ? "e" : ""} le ${formatDate(r.created_at)}`}
+                      />
+                    );
+                  })}
+                </ListGroup>
+                {visible.length > limit && (
+                  <Button
+                    variant="ghost"
+                    className="rounded-full text-muted-foreground"
+                    onClick={() => setLimit((l) => l + PAGE_SIZE)}
+                  >
+                    Afficher {Math.min(PAGE_SIZE, visible.length - limit)} de plus ({visible.length - limit} restants)
+                  </Button>
+                )}
+              </>
+            )
+          }
+        />
+      </div>
+    </div>
+  );
+}

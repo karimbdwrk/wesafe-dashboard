@@ -8,7 +8,6 @@ import { supabase } from "@/lib/supabase/supabaseClient";
 
 import { ChartAreaInteractive } from "./_components/chart-area-interactive";
 import { DataTable } from "./_components/data-table";
-import { SectionCards } from "./_components/section-cards";
 
 export default function Page() {
   const router = useRouter();
@@ -49,10 +48,10 @@ export default function Page() {
   if (!isAuthorized) return null;
 
   return (
-    <div className="@container/main flex flex-col gap-4 md:gap-6">
-      <SectionCards />
-      <ChartAreaInteractive />
+    <div className="@container/main mx-auto flex w-full max-w-7xl flex-col gap-10 pb-10">
+      {/* En-tête, filtres, liste et fiche ; les dialogues de décision sont dans DataTable */}
       <DataTable data={profiles} companies={companiesData} />
+      <ChartAreaInteractive />
     </div>
   );
 }

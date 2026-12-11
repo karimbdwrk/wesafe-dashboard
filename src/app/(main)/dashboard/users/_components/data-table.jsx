@@ -4,7 +4,7 @@
 import * as React from "react";
 import { useEffect, useState } from "react";
 
-import { Building2, Copy, Mars, Pencil, Plus, Venus, Zap } from "lucide-react";
+import { Building2, Copy, Landmark, Mars, Pencil, Signature, Stamp, Venus, Zap } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,28 +12,39 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useDataTableInstance } from "@/hooks/use-data-table-instance";
 
-import { CompaniesTable } from "../../../../../components/data-table/companies-table";
-import { DataTable as DataTableNew } from "../../../../../components/data-table/data-table";
 import { DataTableColumnHeader } from "../../../../../components/data-table/data-table-column-header";
-import { DataTablePagination } from "../../../../../components/data-table/data-table-pagination";
-import { DataTableViewOptions } from "../../../../../components/data-table/data-table-view-options";
 import { withDndColumn } from "../../../../../components/data-table/table-utils";
 import { dashboardColumns } from "./columns";
-import { companiesColumns } from "./companies-columns";
+import {
+  DecisionPicker,
+  DocumentPreview,
+  documentDecisions,
+  fileKind,
+  ReasonField,
+  ReviewContent,
+  ReviewField,
+  reviewInputClass,
+} from "./review-dialog";
+import { UsersBrowser } from "./users-browser";
 
 // import type { sectionSchema } from "./schema";
 
 import { toast } from "sonner";
 
 import { AvatarUpload } from "@/components/avatar-upload";
+import { fetchPendingProDocuments } from "@/lib/admin/pending";
 import { supabase } from "@/lib/supabase/supabaseClient";
+
+const COMPANY_DECISIONS = [
+  { key: "pending", label: "En attente", description: "Le compte reste en cours de vérification." },
+  { key: "active", label: "Active", description: "L'entreprise peut publier des offres et recruter." },
+  { key: "rejected", label: "Refusée", description: "Le compte est refusé. Le motif est envoyé à l'entreprise." },
+  { key: "suspended", label: "Suspendue", description: "Le compte est temporairement suspendu." },
+];
 
 function _getCompanyStatusBadge(status) {
   switch (status) {
@@ -129,7 +140,7 @@ const contractTypeLabel = {
   apprentice: "Alternance",
 };
 
-const jobsColumns = [
+const _jobsColumns = [
   {
     id: "company_avatar",
     header: "Entreprise",
@@ -352,7 +363,7 @@ function CandidateAvatar({ avatarUrl, firstname, lastname }) {
   );
 }
 
-const applicationsColumns = [
+const _applicationsColumns = [
   {
     id: "company",
     header: "Entreprise",
@@ -622,8 +633,26 @@ async function sendDocumentNotification({
 export function DataTable({ data: initialData, companies: initialCompaniesData }) {
   const [data, setData] = React.useState(initialData);
   const [companiesData, setCompaniesData] = React.useState(initialCompaniesData);
-  const [jobsData, setJobsData] = useState([]);
-  const [applicationsData, setApplicationsData] = useState([]);
+  // Onglet et filtre « En attente » (initialisables par l'URL : ?onglet=entreprises&filtre=en-attente)
+  const [tab, setTab] = useState("profiles");
+  const [pendingOnly, setPendingOnly] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("onglet") === "entreprises") setTab("companies");
+    if (params.get("filtre") === "en-attente") setPendingOnly(true);
+  }, []);
+
+  // Documents pro (CNAPS, diplômes, certifications) à vérifier, par candidat
+  const [proDocs, setProDocs] = useState(() => new Map());
+  const refreshProDocs = React.useCallback(() => {
+    fetchPendingProDocuments().then(setProDocs);
+  }, []);
+  useEffect(() => {
+    refreshProDocs();
+  }, [refreshProDocs]);
+  const [_jobsData, setJobsData] = useState([]);
+  const [_applicationsData, setApplicationsData] = useState([]);
   const [communeResults, setCommuneResults] = useState([]);
   const [selectedCommune, setSelectedCommune] = useState(null);
 
@@ -639,6 +668,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
   const [kbisDialogOpen, setKbisDialogOpen] = useState(false);
   const [newKbisStatus, setNewKbisStatus] = useState("");
   const [signedKbisUrl, setSignedKbisUrl] = useState("");
+  const [kbisUrlLoading, setKbisUrlLoading] = useState(false);
   const [newSiret, setNewSiret] = useState("");
 
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
@@ -918,6 +948,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
 
   useEffect(() => {
     async function fetchSignedUrl() {
+      setKbisUrlLoading(!!selectedCompany?.kbis_url);
       if (selectedCompany?.kbis_url) {
         const info = getBucketAndPath(selectedCompany.kbis_url);
         if (info) {
@@ -930,6 +961,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
       } else {
         setSignedKbisUrl("");
       }
+      setKbisUrlLoading(false);
     }
     fetchSignedUrl();
   }, [selectedCompany]);
@@ -948,6 +980,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
   }, []);
 
   async function handleUpdateStatus() {
+    if ((newStatus === "suspended" || newStatus === "rejected") && !companyRejectReason.trim()) return;
     const updatePayload = { company_status: newStatus };
     if (newStatus === "suspended" || newStatus === "rejected") {
       updatePayload.reject_message = companyRejectReason.trim() || null;
@@ -964,7 +997,9 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
       setCompanyDialogOpen(false);
       setCompaniesData((prev) =>
         prev.map((company) =>
-          company.id === selectedCompany.id ? { ...company, company_status: newStatus } : company,
+          company.id === selectedCompany.id
+            ? { ...company, company_status: newStatus, reject_message: updatePayload.reject_message }
+            : company,
         ),
       );
       await sendCompanyStatusNotification({
@@ -1047,7 +1082,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
   React.useEffect(() => {
     setData(initialData);
   }, [initialData]);
-  const columns = withDndColumn([
+  const _columns = withDndColumn([
     ...dashboardColumns.map((col) =>
       col.accessorKey === "id"
         ? {
@@ -1102,30 +1137,6 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
           : col,
     ),
   ]);
-  const table = useDataTableInstance({
-    data,
-    columns,
-    getRowId: (row) => row.id?.toString?.() || String(row.id),
-  });
-
-  const companiesTable = useDataTableInstance({
-    data: companiesData ?? [],
-    columns: companiesColumns,
-    getRowId: (row) => row.id?.toString?.() || String(row.id),
-  });
-
-  const jobsTable = useDataTableInstance({
-    data: jobsData ?? [],
-    columns: jobsColumns,
-    getRowId: (row) => row.id?.toString?.() || String(row.id),
-  });
-
-  const applicationsTable = useDataTableInstance({
-    data: applicationsData ?? [],
-    columns: applicationsColumns,
-    getRowId: (row) => row.id?.toString?.() || String(row.id),
-  });
-
   const _handleRowClick = (row) => {
     console.log("Row clicked:", row.original);
     setSelectedProfile(row.original);
@@ -1206,78 +1217,17 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
 
   return (
     <>
-      <Tabs defaultValue="profiles" className="w-full flex-col justify-start gap-6">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="view-selector" className="sr-only">
-            View
-          </Label>
-          <Select defaultValue="profiles">
-            <SelectTrigger className="flex @4xl/main:hidden w-fit" size="sm" id="view-selector">
-              <SelectValue placeholder="Select a view" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="profiles">Candidats</SelectItem>
-              <SelectItem value="companies">Entreprises</SelectItem>
-              {/* <SelectItem value='jobs'>
-								Offres d'emploi
-							</SelectItem>
-							<SelectItem value='applications'>
-								Candidatures
-							</SelectItem> */}
-            </SelectContent>
-          </Select>
-          <TabsList className="@4xl/main:flex hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1">
-            <TabsTrigger value="profiles">Candidats</TabsTrigger>
-            <TabsTrigger value="companies">
-              Entreprises
-              <Badge variant="secondary">3</Badge>
-            </TabsTrigger>
-            {/* <TabsTrigger value='jobs'>
-							Offres d'emploi <Badge variant='secondary'>2</Badge>
-						</TabsTrigger>
-						<TabsTrigger value='applications'>
-							Candidatures
-						</TabsTrigger> */}
-          </TabsList>
-          <div className="flex items-center gap-2">
-            <DataTableViewOptions table={table} />
-            <Button variant="outline" size="sm">
-              <Plus />
-              <span className="hidden lg:inline">Add Section</span>
-            </Button>
-          </div>
-        </div>
-        <TabsContent value="profiles" className="relative flex flex-col gap-4 overflow-auto">
-          <div className="overflow-hidden rounded-lg border">
-            <DataTableNew
-              dndEnabled
-              table={table}
-              columns={columns}
-              onReorder={setData}
-              // onRowClick={handleRowClick}
-            />
-          </div>
-          <DataTablePagination table={table} />
-        </TabsContent>
-        <TabsContent value="companies" className="flex flex-col">
-          <div className="overflow-hidden rounded-lg border">
-            <CompaniesTable dndEnabled table={companiesTable} columns={companiesColumns} onReorder={setCompaniesData} />
-          </div>
-          <DataTablePagination table={companiesTable} />
-        </TabsContent>
-        <TabsContent value="jobs" className="flex flex-col gap-4">
-          <div className="overflow-hidden rounded-lg border">
-            <DataTableNew table={jobsTable} columns={jobsColumns} />
-          </div>
-          <DataTablePagination table={jobsTable} />
-        </TabsContent>
-        <TabsContent value="applications" className="flex flex-col gap-4">
-          <div className="overflow-hidden rounded-lg border">
-            <DataTableNew table={applicationsTable} columns={applicationsColumns} />
-          </div>
-          <DataTablePagination table={applicationsTable} />
-        </TabsContent>
-      </Tabs>
+      <UsersBrowser
+        profiles={data ?? []}
+        companies={companiesData ?? []}
+        proDocs={proDocs}
+        tab={tab}
+        onTabChange={setTab}
+        pendingOnly={pendingOnly}
+        onPendingOnlyChange={setPendingOnly}
+        onProfilesChange={setData}
+        onProDocsChange={refreshProDocs}
+      />
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side="right" className="max-h-screen w-100 overflow-y-auto p-4">
           {!!selectedProfile && (
@@ -1910,298 +1860,157 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
         </DialogContent>
       </Dialog>
       <Dialog open={companyDialogOpen} onOpenChange={setCompanyDialogOpen}>
-        <DialogContent className="sm:max-w-sm">
-          {/* Header */}
-          <div className="flex flex-col items-center gap-3 pt-2 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-              <Building2 className="h-6 w-6 text-primary" />
-            </div>
-            <div className="space-y-1">
-              <DialogTitle className="font-semibold text-base">Statut de l'entreprise</DialogTitle>
-              <p className="text-muted-foreground text-sm">{selectedCompany?.name || "Entreprise"}</p>
-            </div>
+        <ReviewContent
+          icon={Building2}
+          title="Statut du compte"
+          subtitle={selectedCompany?.name || "Entreprise"}
+          onSave={handleUpdateStatus}
+          canSave={
+            !!newStatus &&
+            !((newStatus === "suspended" || newStatus === "rejected") && !companyRejectReason.trim()) &&
+            (newStatus !== selectedCompany?.company_status ||
+              companyRejectReason.trim() !== (selectedCompany?.reject_message ?? "").trim())
+          }
+        >
+          <div className="flex flex-col gap-2">
+            <DecisionPicker
+              value={newStatus}
+              onChange={setNewStatus}
+              options={COMPANY_DECISIONS}
+              current={selectedCompany?.company_status}
+            />
+            <p className="px-1 text-muted-foreground text-xs">
+              {COMPANY_DECISIONS.find((d) => d.key === newStatus)?.description}
+            </p>
           </div>
-
-          <Separator className="my-2" />
-
-          <div className="space-y-3">
-            {/* Select statut */}
-            <Select value={newStatus} onValueChange={setNewStatus}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[
-                  {
-                    value: "active",
-                    dot: "bg-green-500",
-                    label: "Active",
-                  },
-                  {
-                    value: "pending",
-                    dot: "bg-yellow-400",
-                    label: "En attente",
-                  },
-                  {
-                    value: "rejected",
-                    dot: "bg-red-500",
-                    label: "Refusée",
-                  },
-                  {
-                    value: "suspended",
-                    dot: "bg-orange-400",
-                    label: "Suspendue",
-                  },
-                ].map(({ value, dot, label }) => (
-                  <SelectItem key={value} value={value}>
-                    <span className="flex items-center gap-2">
-                      <span className={`inline-block h-2 w-2 rounded-full ${dot}`} />
-                      {label}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Raison (refus / suspension) */}
-            {(newStatus === "suspended" || newStatus === "rejected") && (
-              <div className="space-y-1.5">
-                <label className="font-medium text-sm">
-                  {newStatus === "rejected" ? "Raison du refus" : "Raison de la suspension"}
-                </label>
-                <textarea
-                  className="w-full resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                  rows={3}
-                  value={companyRejectReason}
-                  onChange={(e) => setCompanyRejectReason(e.target.value)}
-                  placeholder={
-                    newStatus === "rejected" ? "Expliquer la raison du refus…" : "Expliquer la raison de la suspension…"
-                  }
-                />
-              </div>
-            )}
-
-            <Button
-              onClick={handleUpdateStatus}
-              disabled={!newStatus || newStatus === selectedCompany?.company_status}
-              className="w-full"
-            >
-              Enregistrer
-            </Button>
-          </div>
-        </DialogContent>
+          {(newStatus === "suspended" || newStatus === "rejected") && (
+            <ReasonField
+              label={newStatus === "rejected" ? "Motif du refus" : "Motif de la suspension"}
+              value={companyRejectReason}
+              onChange={setCompanyRejectReason}
+              placeholder={
+                newStatus === "rejected" ? "Expliquer la raison du refus…" : "Expliquer la raison de la suspension…"
+              }
+              required
+            />
+          )}
+        </ReviewContent>
       </Dialog>
       <Dialog open={kbisDialogOpen} onOpenChange={setKbisDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Statut KBIS de l'entreprise</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <span className="font-semibold">Document KBIS :</span>
-              {selectedCompany?.kbis_url ? (
-                signedKbisUrl ? (
-                  <a
-                    href={signedKbisUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 block text-blue-600 underline"
-                  >
-                    Voir le KBIS
-                  </a>
-                ) : (
-                  <span className="mt-2 block text-gray-400">Lien KBIS inaccessible</span>
-                )
-              ) : (
-                <span className="mt-2 block text-gray-400">Aucun document envoyé</span>
-              )}
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-sm">SIRET</label>
-              <input
-                name="siret"
-                value={formatSiret(newSiret)}
-                onChange={(e) => setNewSiret(e.target.value.replace(/\D/g, ""))}
-                minLength={15}
-                maxLength={15}
-                className="w-full rounded border px-2 py-1"
-              />
-            </div>
-            <Select value={newKbisStatus} onValueChange={setNewKbisStatus}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[
-                  { value: "verified", dot: "bg-green-500", label: "Vérifié" },
-                  { value: "pending", dot: "bg-yellow-400", label: "En attente" },
-                  { value: "rejected", dot: "bg-red-500", label: "Refusé" },
-                ].map(({ value, dot, label }) => (
-                  <SelectItem key={value} value={value}>
-                    <span className="flex items-center gap-2">
-                      <span className={`inline-block h-2 w-2 rounded-full ${dot}`} />
-                      {label}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              onClick={handleUpdateKbisStatus}
-              disabled={
-                (!newKbisStatus || newKbisStatus === selectedCompany?.kbis_verification_status) &&
-                newSiret === selectedCompany?.siret
-              }
-              className="w-full"
-            >
-              Mettre à jour
-            </Button>
-          </div>
-        </DialogContent>
+        <ReviewContent
+          icon={Landmark}
+          title="K-BIS"
+          subtitle={selectedCompany?.name || "Entreprise"}
+          onSave={handleUpdateKbisStatus}
+          canSave={
+            !(
+              (!newKbisStatus || newKbisStatus === selectedCompany?.kbis_verification_status) &&
+              newSiret === (selectedCompany?.siret || "")
+            )
+          }
+          size={fileKind(selectedCompany?.kbis_url) === "pdf" ? "lg" : "md"}
+        >
+          <DocumentPreview
+            url={signedKbisUrl}
+            kind={fileKind(selectedCompany?.kbis_url)}
+            loading={kbisUrlLoading}
+            caption="Extrait K-BIS"
+            empty={selectedCompany?.kbis_url ? "K-BIS inaccessible" : "Aucun K-BIS envoyé"}
+          />
+          <ReviewField label="SIRET" htmlFor="company-siret" hint="14 chiffres, à comparer avec le K-BIS.">
+            <input
+              id="company-siret"
+              name="siret"
+              inputMode="numeric"
+              autoComplete="off"
+              value={formatSiret(newSiret)}
+              onChange={(e) => setNewSiret(e.target.value.replace(/\D/g, ""))}
+              maxLength={17}
+              className={`${reviewInputClass} font-mono tracking-wide`}
+            />
+          </ReviewField>
+          <DecisionPicker
+            value={newKbisStatus}
+            onChange={setNewKbisStatus}
+            options={documentDecisions()}
+            current={selectedCompany?.kbis_verification_status}
+          />
+        </ReviewContent>
       </Dialog>
       <Dialog open={signatureDialogOpen} onOpenChange={setSignatureDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Signature du candidat</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <span className="font-semibold text-sm">Document :</span>
-              {selectedSignatureProfile?.signature_url ? (
-                signedSignatureUrl ? (
-                  <img
-                    src={signedSignatureUrl}
-                    alt="Signature"
-                    className="mt-2 max-h-32 rounded border bg-white object-contain"
-                  />
-                ) : (
-                  <span className="mt-2 block text-gray-400 text-sm">Chargement…</span>
-                )
-              ) : (
-                <span className="mt-2 block text-gray-400 text-sm">Aucune signature envoyée</span>
-              )}
-            </div>
-            <div className="flex justify-center gap-2">
-              {["pending", "verified", "rejected"].map((s) => {
-                const labels = {
-                  pending: "En attente",
-                  verified: "Vérifiée",
-                  rejected: "Refusée",
-                };
-                return (
-                  <Button
-                    key={s}
-                    variant={newSignatureStatus === s ? "default" : "outline"}
-                    onClick={() => setNewSignatureStatus(s)}
-                  >
-                    {labels[s]}
-                  </Button>
-                );
-              })}
-            </div>
-            <Button
-              onClick={handleUpdateSignatureStatus}
-              disabled={!newSignatureStatus || newSignatureStatus === selectedSignatureProfile?.signature_status}
-              className="w-full"
-            >
-              Mettre à jour
-            </Button>
-          </div>
-        </DialogContent>
+        <ReviewContent
+          icon={Signature}
+          title="Signature"
+          subtitle={
+            [selectedSignatureProfile?.firstname, selectedSignatureProfile?.lastname].filter(Boolean).join(" ") ||
+            selectedSignatureProfile?.email ||
+            "Candidat"
+          }
+          onSave={handleUpdateSignatureStatus}
+          canSave={!!newSignatureStatus && newSignatureStatus !== selectedSignatureProfile?.signature_status}
+        >
+          <DocumentPreview
+            url={signedSignatureUrl}
+            kind="image"
+            paper
+            caption="Signature électronique"
+            empty="Aucune signature envoyée"
+          />
+          <DecisionPicker
+            value={newSignatureStatus}
+            onChange={setNewSignatureStatus}
+            options={documentDecisions({ feminine: true })}
+            current={selectedSignatureProfile?.signature_status}
+          />
+        </ReviewContent>
       </Dialog>
       <Dialog open={companySignatureDialogOpen} onOpenChange={setCompanySignatureDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Signature de l&apos;éntreprise</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <span className="font-semibold text-sm">Document :</span>
-              {selectedCompanySignature?.signature_url ? (
-                <img
-                  src={selectedCompanySignature.signature_url}
-                  alt="Signature"
-                  className="mt-2 max-h-32 rounded border bg-white object-contain"
-                />
-              ) : (
-                <span className="mt-2 block text-gray-400 text-sm">Aucune signature envoyée</span>
-              )}
-            </div>
-            <div className="flex justify-center gap-2">
-              {["pending", "verified", "rejected"].map((s) => {
-                const labels = {
-                  pending: "En attente",
-                  verified: "Vérifiée",
-                  rejected: "Refusée",
-                };
-                return (
-                  <Button
-                    key={s}
-                    variant={newCompanySignatureStatus === s ? "default" : "outline"}
-                    onClick={() => setNewCompanySignatureStatus(s)}
-                  >
-                    {labels[s]}
-                  </Button>
-                );
-              })}
-            </div>
-            <Button
-              onClick={handleUpdateCompanySignatureStatus}
-              disabled={
-                !newCompanySignatureStatus || newCompanySignatureStatus === selectedCompanySignature?.signature_status
-              }
-              className="w-full"
-            >
-              Mettre à jour
-            </Button>
-          </div>
-        </DialogContent>
+        <ReviewContent
+          icon={Signature}
+          title="Signature de l'entreprise"
+          subtitle={selectedCompanySignature?.name || "Entreprise"}
+          onSave={handleUpdateCompanySignatureStatus}
+          canSave={
+            !!newCompanySignatureStatus && newCompanySignatureStatus !== selectedCompanySignature?.signature_status
+          }
+        >
+          <DocumentPreview
+            url={selectedCompanySignature?.signature_url}
+            kind="image"
+            paper
+            caption="Signature électronique"
+            empty="Aucune signature envoyée"
+          />
+          <DecisionPicker
+            value={newCompanySignatureStatus}
+            onChange={setNewCompanySignatureStatus}
+            options={documentDecisions({ feminine: true })}
+            current={selectedCompanySignature?.signature_status}
+          />
+        </ReviewContent>
       </Dialog>
       <Dialog open={companyStampDialogOpen} onOpenChange={setCompanyStampDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Tampon de l&apos;éntreprise</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <span className="font-semibold text-sm">Document :</span>
-              {selectedCompanyStamp?.stamp_url ? (
-                <img
-                  src={selectedCompanyStamp.stamp_url}
-                  alt="Tampon"
-                  className="mt-2 max-h-32 rounded border bg-white object-contain"
-                />
-              ) : (
-                <span className="mt-2 block text-gray-400 text-sm">Aucun tampon envoyé</span>
-              )}
-            </div>
-            <div className="flex justify-center gap-2">
-              {["pending", "verified", "rejected"].map((s) => {
-                const labels = {
-                  pending: "En attente",
-                  verified: "Vérifié",
-                  rejected: "Refusé",
-                };
-                return (
-                  <Button
-                    key={s}
-                    variant={newCompanyStampStatus === s ? "default" : "outline"}
-                    onClick={() => setNewCompanyStampStatus(s)}
-                  >
-                    {labels[s]}
-                  </Button>
-                );
-              })}
-            </div>
-            <Button
-              onClick={handleUpdateCompanyStampStatus}
-              disabled={!newCompanyStampStatus || newCompanyStampStatus === selectedCompanyStamp?.stamp_status}
-              className="w-full"
-            >
-              Mettre à jour
-            </Button>
-          </div>
-        </DialogContent>
+        <ReviewContent
+          icon={Stamp}
+          title="Tampon de l'entreprise"
+          subtitle={selectedCompanyStamp?.name || "Entreprise"}
+          onSave={handleUpdateCompanyStampStatus}
+          canSave={!!newCompanyStampStatus && newCompanyStampStatus !== selectedCompanyStamp?.stamp_status}
+        >
+          <DocumentPreview
+            url={selectedCompanyStamp?.stamp_url}
+            kind="image"
+            paper
+            caption="Tampon"
+            empty="Aucun tampon envoyé"
+          />
+          <DecisionPicker
+            value={newCompanyStampStatus}
+            onChange={setNewCompanyStampStatus}
+            options={documentDecisions()}
+            current={selectedCompanyStamp?.stamp_status}
+          />
+        </ReviewContent>
       </Dialog>
       {showConfirm && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/40">

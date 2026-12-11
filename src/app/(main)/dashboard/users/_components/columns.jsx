@@ -2,19 +2,29 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import axios from "axios";
-import { Calendar, ChevronRight, ExternalLink, FileText, Hash, Pencil, UserCheck } from "lucide-react";
+import { ChevronRight, FileText, HeartPulse, IdCard, Pencil, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { DatePicker } from "@/components/ui/date-picker";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/lib/supabase/supabaseClient";
+
+import {
+  DecisionPicker,
+  DocumentPreview,
+  documentDecisions,
+  expiryFact,
+  FactList,
+  fileKind,
+  frDate,
+  ReasonField,
+  ReviewContent,
+  ReviewField,
+  ReviewNote,
+  reviewInputClass,
+} from "./review-dialog";
 
 async function sendProfileStatusNotification({ profile, newStatus, rejectReason }) {
   const {
@@ -203,82 +213,60 @@ function AvatarWithFallback({ url, firstname, lastname }) {
   );
 }
 
-function getStatusBadge(status) {
-  let color = "bg-gray-300";
-  let text = "Non vérifié";
-  switch (status) {
-    case "pending":
-      color = "bg-yellow-400";
-      text = "En attente";
-      break;
-    case "verified":
-      color = "bg-green-600";
-      text = "Vérifié";
-      break;
-    case "rejected":
-      color = "bg-red-600";
-      text = "Refusé";
-      break;
-  }
+const CHIP_TONES = {
+  pending: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+  verified: "bg-green-500/12 text-green-700 dark:text-green-400",
+  rejected: "bg-red-500/12 text-red-700 dark:text-red-400",
+  suspended: "bg-orange-500/12 text-orange-700 dark:text-orange-300",
+  none: "bg-muted text-muted-foreground",
+};
+
+/** Pastille de statut cliquable (déclencheur d'une modale de décision). */
+export function StatusChip({ status, label }) {
   return (
-    <Badge variant="outline" className="flex items-center gap-2">
-      <span className={`inline-block h-2 w-2 rounded-full ${color}`} />
-      {text}
-    </Badge>
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full py-0.5 pr-1.5 pl-2.5 font-medium text-xs transition-opacity group-hover:opacity-80 group-active:opacity-60 ${CHIP_TONES[status] ?? CHIP_TONES.none}`}
+    >
+      {label}
+      <ChevronRight className="size-3 opacity-60" aria-hidden="true" />
+    </span>
   );
+}
+
+const DOC_LABELS = { pending: "À vérifier", verified: "Vérifié", rejected: "Refusé" };
+const PROFILE_LABELS = { pending: "À valider", verified: "Vérifié", rejected: "Refusé", suspended: "Suspendu" };
+
+function getStatusBadge(status) {
+  return <StatusChip status={status in DOC_LABELS ? status : "none"} label={DOC_LABELS[status] ?? "Non vérifié"} />;
 }
 
 function getProfileStatusBadge(status) {
-  let color = "bg-gray-300";
-  let text = "Non défini";
-  switch (status) {
-    case "pending":
-      color = "bg-yellow-400";
-      text = "En attente";
-      break;
-    case "verified":
-      color = "bg-green-600";
-      text = "Vérifié";
-      break;
-    case "rejected":
-      color = "bg-red-600";
-      text = "Refusé";
-      break;
-    case "suspended":
-      color = "bg-orange-600";
-      text = "Suspendu";
-      break;
-  }
   return (
-    <Badge variant="outline" className="flex items-center gap-2">
-      <span className={`inline-block h-2 w-2 rounded-full ${color}`} />
-      {text}
-    </Badge>
+    <StatusChip status={status in PROFILE_LABELS ? status : "none"} label={PROFILE_LABELS[status] ?? "Non défini"} />
   );
 }
 
-const docVerifStatusConfig = {
-  pending: { label: "En attente", dot: "bg-yellow-400" },
-  verified: { label: "Validé", dot: "bg-green-500" },
-  rejected: { label: "Refusé", dot: "bg-red-500" },
+const personName = (p) =>
+  [p?.firstname ?? p?.first_name, p?.lastname ?? p?.last_name].filter(Boolean).join(" ") || p?.email || "Candidat";
+const joinParts = (...parts) => parts.filter(Boolean).join(" · ");
+
+const SS_DOC_LABELS = {
+  carte_vitale: "Carte Vitale",
+  social_security_certificate: "Attestation de Sécurité Sociale",
+  other: "Autre document",
 };
 
-function SocialSecurityModal({ row }) {
+export function SocialSecurityModal({ row, onChange }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(row.original.social_security_verification_status ?? "pending");
   const [socialSecurityNumber, setSocialSecurityNumber] = useState(row.original.social_security_number || "");
   const [signedUrl, setSignedUrl] = useState("");
-  const [previewUrl, setPreviewUrl] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const [loadingUrl, setLoadingUrl] = useState(false);
 
-  const docTypeLabel = {
-    carte_vitale: "Carte Vitale",
-    social_security_certificate: "Attestation de Sécurité Sociale",
-    other: "Autre document",
-  };
+  const docUrl = row.original.social_security_document_url;
+  const ssDocLabel = SS_DOC_LABELS[row.original.social_security_doc_type] || "document Sécurité Sociale";
 
   const handleChange = async () => {
-    setSaving(true);
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -286,266 +274,186 @@ function SocialSecurityModal({ row }) {
         social_security_number: socialSecurityNumber,
       })
       .eq("id", row.original.id);
-    setSaving(false);
     if (error) {
       toast.error("Erreur lors de la mise à jour");
-    } else {
-      row.original.social_security_verification_status = status;
-      toast.success("Statut mis à jour !");
-      setOpen(false);
-      // Notification in-app + email
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user && row.original.id) {
-        const ssDocLabel = docTypeLabel[row.original.social_security_document_type] || "document Sécurité Sociale";
-        const statusMsg =
-          {
-            verified: "validé",
-            rejected: "refusé",
-            pending: "en attente",
-          }[status] ?? status;
-        await supabase.from("notifications").insert({
-          actor_id: user.id,
-          recipient_id: row.original.id,
-          type: "document_status_update",
-          title: `Votre ${ssDocLabel} a été mis à jour`,
-          body: `Le statut de votre ${ssDocLabel} est désormais : ${statusMsg}.`,
-          entity_type: "social_security_review",
-          entity_id: row.original.id,
-          is_read: false,
-          metadata: { screen: "notifications" },
-        });
-        if (row.original.email) {
-          try {
-            await supabase.functions.invoke("send-document-status-email", {
-              body: {
-                email: row.original.email,
-                recipientName: row.original.first_name || row.original.email,
-                documentLabel: ssDocLabel,
-                status,
-              },
-            });
-          } catch (err) {
-            console.error("[SocialSecurityModal] Erreur envoi email:", err);
-          }
+      return;
+    }
+    row.original.social_security_verification_status = status;
+    row.original.social_security_number = socialSecurityNumber;
+    toast.success("Statut mis à jour !");
+    setOpen(false);
+    onChange?.();
+    // Notification in-app + email
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user && row.original.id) {
+      const statusMsg = { verified: "validé", rejected: "refusé", pending: "en attente" }[status] ?? status;
+      await supabase.from("notifications").insert({
+        actor_id: user.id,
+        recipient_id: row.original.id,
+        type: "document_status_update",
+        title: `Votre ${ssDocLabel} a été mis à jour`,
+        body: `Le statut de votre ${ssDocLabel} est désormais : ${statusMsg}.`,
+        entity_type: "social_security_review",
+        entity_id: row.original.id,
+        is_read: false,
+        metadata: { screen: "notifications" },
+      });
+      if (row.original.email) {
+        try {
+          await supabase.functions.invoke("send-document-status-email", {
+            body: {
+              email: row.original.email,
+              recipientName: row.original.first_name || row.original.email,
+              documentLabel: ssDocLabel,
+              status,
+            },
+          });
+        } catch (err) {
+          console.error("[SocialSecurityModal] Erreur envoi email:", err);
         }
       }
     }
   };
 
   return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={async (isOpen) => {
-          setOpen(isOpen);
-          if (isOpen && row.original.social_security_document_url) {
-            setSignedUrl(await getSignedUrl(row.original.social_security_document_url));
+    <Dialog
+      open={open}
+      onOpenChange={async (isOpen) => {
+        setOpen(isOpen);
+        if (isOpen) {
+          setStatus(row.original.social_security_verification_status ?? "pending");
+          setSocialSecurityNumber(row.original.social_security_number || "");
+          if (docUrl) {
+            setLoadingUrl(true);
+            setSignedUrl(await getSignedUrl(docUrl));
+            setLoadingUrl(false);
           }
-        }}
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {getStatusBadge(row.original.social_security_verification_status)}
+        </button>
+      </DialogTrigger>
+      <ReviewContent
+        icon={HeartPulse}
+        title="Sécurité sociale"
+        subtitle={joinParts(personName(row.original), SS_DOC_LABELS[row.original.social_security_doc_type])}
+        onSave={handleChange}
       >
-        <DialogTrigger asChild>
-          <span className="cursor-pointer">{getStatusBadge(row.original.social_security_verification_status)}</span>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-sm">
-          {/* Header */}
-          <div className="flex flex-col items-center gap-3 pt-2 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-              <FileText className="h-6 w-6 text-primary" />
-            </div>
-            <div className="space-y-1">
-              <DialogTitle className="font-semibold text-base">Vérification Sécurité Sociale</DialogTitle>
-              <p className="text-muted-foreground text-sm">
-                {docTypeLabel[row.original.social_security_doc_type] || "Document non renseigné"}
-              </p>
-            </div>
-          </div>
-
-          <Separator className="my-2" />
-
-          <div className="space-y-4">
-            {/* Aperçu document */}
-            {signedUrl && (
-              <img
-                src={signedUrl}
-                alt="Document Sécurité Sociale"
-                className="max-h-40 w-full cursor-pointer rounded-lg border object-cover"
-                onClick={() => setPreviewUrl(signedUrl)}
-              />
-            )}
-
-            {/* Numéro SS */}
-            <div className="space-y-1.5">
-              <label className="font-medium text-sm">Numéro de sécurité sociale</label>
-              <input
-                type="text"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                value={socialSecurityNumber}
-                onChange={(e) => setSocialSecurityNumber(e.target.value)}
-              />
-            </div>
-
-            {/* Statut */}
-            <div className="space-y-1.5">
-              <label className="font-medium text-sm">Statut</label>
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(docVerifStatusConfig).map(([value, cfg]) => (
-                    <SelectItem key={value} value={value}>
-                      <span className="flex items-center gap-2">
-                        <span className={`inline-block h-2 w-2 rounded-full ${cfg.dot}`} />
-                        {cfg.label}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <Button className="w-full" disabled={saving} onClick={handleChange}>
-              {saving ? "Enregistrement…" : "Enregistrer"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Aperçu plein écran */}
-      {previewUrl && (
-        <Dialog open={true} onOpenChange={() => setPreviewUrl(null)}>
-          <DialogContent>
-            <DialogTitle>
-              <VisuallyHidden>Aperçu du document Sécurité Sociale</VisuallyHidden>
-            </DialogTitle>
-            <img src={previewUrl} alt="Aperçu document" className="mx-auto w-full max-w-2xl rounded border" />
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+        <DocumentPreview url={signedUrl} kind={fileKind(docUrl)} loading={loadingUrl} caption={ssDocLabel} />
+        <ReviewField label="Numéro de sécurité sociale" htmlFor={`ss-${row.original.id}`}>
+          <input
+            id={`ss-${row.original.id}`}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            className={`${reviewInputClass} font-mono tracking-wide`}
+            value={socialSecurityNumber}
+            onChange={(e) => setSocialSecurityNumber(e.target.value)}
+          />
+        </ReviewField>
+        <DecisionPicker
+          value={status}
+          onChange={setStatus}
+          options={documentDecisions()}
+          current={row.original.social_security_verification_status}
+        />
+      </ReviewContent>
+    </Dialog>
   );
 }
 
-const statusConfig = {
-  pending: {
-    label: "En attente",
-    dot: "bg-yellow-400",
-    description: "Le profil est en cours de vérification.",
-  },
-  verified: {
-    label: "Vérifié",
-    dot: "bg-green-500",
-    description: "Le profil a été vérifié et validé.",
-  },
-  rejected: {
-    label: "Refusé",
-    dot: "bg-red-500",
-    description: "Le profil a été refusé. Une raison peut être fournie.",
-  },
-  suspended: {
-    label: "Suspendu",
-    dot: "bg-orange-500",
-    description: "Le profil est temporairement suspendu.",
-  },
-};
+const PROFILE_DECISIONS = [
+  { key: "pending", label: "En attente", description: "Le profil reste en cours de vérification." },
+  { key: "verified", label: "Validé", description: "Le profil est validé : le candidat peut postuler." },
+  { key: "rejected", label: "Refusé", description: "Le profil est refusé. Le motif est envoyé au candidat." },
+  { key: "suspended", label: "Suspendu", description: "Le profil est temporairement suspendu." },
+];
 
-function StatusModal({ row, updateRowStatus }) {
+export function StatusModal({ row, updateRowStatus }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(row.original.profile_status ?? "pending");
   const [rejectReason, setRejectReason] = useState(row.original.reject_message ?? "");
-  const [saving, setSaving] = useState(false);
 
-  const current = statusConfig[selected] ?? statusConfig.pending;
+  const current = PROFILE_DECISIONS.find((d) => d.key === selected) ?? PROFILE_DECISIONS[0];
 
   const handleChange = async () => {
     if (selected === "rejected" && !rejectReason.trim()) return;
-    setSaving(true);
     const updatePayload = { profile_status: selected };
     updatePayload.reject_message = selected === "rejected" ? rejectReason.trim() : null;
     const { error } = await supabase.from("profiles").update(updatePayload).eq("id", row.original.id);
-    setSaving(false);
     if (error) {
       toast.error("Erreur lors de la mise à jour");
-    } else {
-      toast.success("Statut mis à jour !");
-      setOpen(false);
-      updateRowStatus(selected);
-      await sendProfileStatusNotification({
-        profile: row.original,
-        newStatus: selected,
-        rejectReason: selected === "rejected" ? rejectReason.trim() : undefined,
-      });
+      return;
     }
+    toast.success("Statut mis à jour !");
+    setOpen(false);
+    updateRowStatus(selected);
+    await sendProfileStatusNotification({
+      profile: row.original,
+      newStatus: selected,
+      rejectReason: selected === "rejected" ? rejectReason.trim() : undefined,
+    });
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        setOpen(isOpen);
+        if (isOpen) {
+          setSelected(row.original.profile_status ?? "pending");
+          setRejectReason(row.original.reject_message ?? "");
+        }
+      }}
+    >
       <DialogTrigger asChild>
-        <span className="cursor-pointer">{getProfileStatusBadge(row.original.profile_status)}</span>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-sm">
-        {/* Icône */}
-        <div className="flex flex-col items-center gap-3 pt-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <UserCheck className="h-6 w-6 text-primary" />
-          </div>
-          <div className="space-y-1">
-            <DialogTitle className="font-semibold text-base">Statut du profil</DialogTitle>
-            <p className="text-muted-foreground text-sm">{current.description}</p>
-            {row.original.is_beginner && (
-              <p className="text-emerald-600 text-xs">
-                Débute dans la sécurité : vérifiez l&apos;identité uniquement, aucun document pro n&apos;est attendu. Il
-                ne peut pas postuler aux offres tant qu&apos;il n&apos;a pas de carte pro.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <Separator className="my-2" />
-
-        {/* Select */}
-        <div className="space-y-1.5">
-          <label className="font-medium text-sm">Nouveau statut</label>
-          <Select value={selected} onValueChange={setSelected}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(statusConfig).map(([value, cfg]) => (
-                <SelectItem key={value} value={value}>
-                  <span className="flex items-center gap-2">
-                    <span className={`inline-block h-2 w-2 rounded-full ${cfg.dot}`} />
-                    {cfg.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Raison du refus */}
-        {selected === "rejected" && (
-          <div className="space-y-1.5">
-            <label className="font-medium text-sm">Raison du refus</label>
-            <Textarea
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Expliquer la raison du refus…"
-              rows={3}
-            />
-          </div>
-        )}
-
-        <Button
-          className="mt-1 w-full"
-          disabled={saving || (selected === "rejected" && !rejectReason.trim())}
-          onClick={handleChange}
+        <button
+          type="button"
+          className="group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          {saving ? "Enregistrement…" : "Enregistrer"}
-        </Button>
-      </DialogContent>
+          {getProfileStatusBadge(row.original.profile_status)}
+        </button>
+      </DialogTrigger>
+      <ReviewContent
+        icon={UserCheck}
+        title="Statut du profil"
+        subtitle={personName(row.original)}
+        onSave={handleChange}
+        canSave={!(selected === "rejected" && !rejectReason.trim())}
+      >
+        {row.original.is_beginner && (
+          <ReviewNote tone="success">
+            Débute dans la sécurité : vérifiez l&apos;identité uniquement, aucun document pro n&apos;est attendu. Il ne
+            peut pas postuler aux offres tant qu&apos;il n&apos;a pas de carte pro.
+          </ReviewNote>
+        )}
+        <div className="flex flex-col gap-2">
+          <DecisionPicker
+            value={selected}
+            onChange={setSelected}
+            options={PROFILE_DECISIONS}
+            current={row.original.profile_status}
+          />
+          <p className="px-1 text-muted-foreground text-xs">{current.description}</p>
+        </div>
+        {selected === "rejected" && (
+          <ReasonField
+            label="Motif du refus"
+            value={rejectReason}
+            onChange={setRejectReason}
+            placeholder="Expliquer la raison du refus…"
+            required
+          />
+        )}
+      </ReviewContent>
     </Dialog>
   );
 }
@@ -559,13 +467,31 @@ function flagEmoji(code) {
   return String.fromCodePoint(...codePoints);
 }
 
-function IdVerificationModal({ row }) {
+const ID_TYPE_LABELS = {
+  national_id: "Carte nationale d'identité",
+  passport: "Passeport",
+  residence_permit: "Titre de séjour",
+};
+
+/** Date locale au format AAAA-MM-JJ (sans décalage de fuseau). */
+const toIsoDay = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function IdVerificationModal({ row, onChange }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(row.original.id_verification_status);
   const [validityDate, setValidityDate] = useState(row.original.id_validity_date);
   const [nationalityQuery, setNationalityQuery] = useState("");
   const [nationalitySuggestions, setNationalitySuggestions] = useState([]);
   const [selectedNationality, setSelectedNationality] = useState(null);
+  // Valeur enregistrée par défaut : sinon toute validation effaçait la nationalité
+  const [selectedNationalityCode, setSelectedNationalityCode] = useState(row.original.nationality ?? null);
+  const [loadingNationalities, setLoadingNationalities] = useState(false);
+  const countriesCacheRef = useRef(null);
+  const searchTimeoutRef = useRef(null);
+  const [signedUrls, setSignedUrls] = useState([]);
+  const [loadingUrls, setLoadingUrls] = useState(false);
+
   // Afficher la nationalité à l'ouverture si le code existe
   useEffect(() => {
     async function fetchNationality() {
@@ -585,27 +511,25 @@ function IdVerificationModal({ row }) {
         setNationalityQuery(found.translations?.fra?.common || found.cca2);
       }
     }
-    fetchNationality();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    fetchNationality().catch(() => {
+      // Service externe indisponible : on garde simplement le code pays
+    });
   }, [row.original.nationality]);
-  const [selectedNationalityCode, setSelectedNationalityCode] = useState(null);
-  const [loadingNationalities, setLoadingNationalities] = useState(false);
-  // ...existing code...
-  const countriesCacheRef = useRef(null);
-  const searchTimeoutRef = useRef(null);
-  const [signedUrls, setSignedUrls] = useState([]);
-  const [previewUrl, setPreviewUrl] = useState(null);
 
   const idType = row.original.id_type;
-  const urls = (() => {
+  const pages = (() => {
     if (idType === "national_id") {
-      return [row.original.national_id_front_url, row.original.national_id_back_url];
+      return [
+        { url: row.original.national_id_front_url, caption: "Recto" },
+        { url: row.original.national_id_back_url, caption: "Verso" },
+      ];
     }
-    if (idType === "passport") {
-      return [row.original.passport_url];
-    }
+    if (idType === "passport") return [{ url: row.original.passport_url, caption: "Page d'identité" }];
     if (idType === "residence_permit") {
-      return [row.original.residence_permit_front_url, row.original.residence_permit_back_url];
+      return [
+        { url: row.original.residence_permit_front_url, caption: "Recto" },
+        { url: row.original.residence_permit_back_url, caption: "Verso" },
+      ];
     }
     return [];
   })();
@@ -623,10 +547,7 @@ function IdVerificationModal({ row }) {
       }
       const lower = query.toLowerCase();
       const results = countriesCacheRef.current
-        .filter((c) => {
-          const frName = c.translations?.fra?.common || "";
-          return frName.toLowerCase().includes(lower);
-        })
+        .filter((c) => (c.translations?.fra?.common || "").toLowerCase().includes(lower))
         .slice(0, 8)
         .map((c) => ({
           code: c.cca2,
@@ -647,8 +568,7 @@ function IdVerificationModal({ row }) {
     searchTimeoutRef.current = setTimeout(() => searchNationality(text), 300);
   };
 
-  const handleSelectNationality = async (country) => {
-    console.log("Nationalité sélectionnée:", country);
+  const handleSelectNationality = (country) => {
     setSelectedNationality(country);
     setSelectedNationalityCode(country.code);
     setNationalityQuery(country.name);
@@ -660,524 +580,277 @@ function IdVerificationModal({ row }) {
       .from("profiles")
       .update({
         id_verification_status: status,
-        id_validity_date: validityDate,
+        id_validity_date: validityDate || null,
         nationality: selectedNationalityCode,
       })
       .eq("id", row.original.id);
     if (error) {
       toast.error("Erreur lors de la mise à jour");
-    } else {
-      toast.success("Données mises à jour !");
-      setOpen(false);
-      row.original.id_verification_status = status;
-      row.original.id_validity_date = validityDate;
-      row.original.nationality = selectedNationalityCode;
-      // Notification in-app
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user && row.original.id) {
-        const idDocLabel = idTypeLabel[idType] || "pièce d'identité";
-        const statusMsg =
-          {
-            verified: "validé",
-            rejected: "refusé",
-            pending: "en attente",
-          }[status] ?? status;
-        await supabase.from("notifications").insert({
-          actor_id: user.id,
-          recipient_id: row.original.id,
-          type: "document_status_update",
-          title: `Votre ${idDocLabel} a été mis à jour`,
-          body: `Le statut de votre ${idDocLabel} est désormais : ${statusMsg}.`,
-          entity_type: "identity_review",
-          entity_id: row.original.id,
-          is_read: false,
-          metadata: { screen: "notifications" },
-        });
-        if (row.original.email) {
-          try {
-            await supabase.functions.invoke("send-document-status-email", {
-              body: {
-                email: row.original.email,
-                recipientName: row.original.first_name || row.original.email,
-                documentLabel: idDocLabel,
-                status,
-              },
-            });
-          } catch (err) {
-            console.error("[IdVerificationModal] Erreur envoi email:", err);
-          }
+      return;
+    }
+    toast.success("Données mises à jour !");
+    setOpen(false);
+    row.original.id_verification_status = status;
+    row.original.id_validity_date = validityDate || null;
+    row.original.nationality = selectedNationalityCode;
+    onChange?.();
+    // Notification in-app
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user && row.original.id) {
+      const idDocLabel = ID_TYPE_LABELS[idType] || "pièce d'identité";
+      const statusMsg = { verified: "validé", rejected: "refusé", pending: "en attente" }[status] ?? status;
+      await supabase.from("notifications").insert({
+        actor_id: user.id,
+        recipient_id: row.original.id,
+        type: "document_status_update",
+        title: `Votre ${idDocLabel} a été mis à jour`,
+        body: `Le statut de votre ${idDocLabel} est désormais : ${statusMsg}.`,
+        entity_type: "identity_review",
+        entity_id: row.original.id,
+        is_read: false,
+        metadata: { screen: "notifications" },
+      });
+      if (row.original.email) {
+        try {
+          await supabase.functions.invoke("send-document-status-email", {
+            body: {
+              email: row.original.email,
+              recipientName: row.original.first_name || row.original.email,
+              documentLabel: idDocLabel,
+              status,
+            },
+          });
+        } catch (err) {
+          console.error("[IdVerificationModal] Erreur envoi email:", err);
         }
       }
     }
   };
 
-  const idTypeLabel = {
-    national_id: "Carte nationale d'identité",
-    passport: "Passeport",
-    residence_permit: "Titre de séjour",
-  };
+  const expired = validityDate && validityDate < toIsoDay(new Date());
 
   return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={async (isOpen) => {
-          setOpen(isOpen);
-          if (isOpen && urls.length > 0) {
-            const results = await Promise.all(urls.map((url) => getSignedUrl(url)));
-            setSignedUrls(results);
+    <Dialog
+      open={open}
+      onOpenChange={async (isOpen) => {
+        setOpen(isOpen);
+        if (isOpen) {
+          setStatus(row.original.id_verification_status);
+          setValidityDate(row.original.id_validity_date);
+          const urls = pages.map((p) => p.url).filter(Boolean);
+          if (urls.length > 0) {
+            setLoadingUrls(true);
+            setSignedUrls(await Promise.all(pages.map((p) => (p.url ? getSignedUrl(p.url) : ""))));
+            setLoadingUrls(false);
           }
-        }}
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {getStatusBadge(row.original.id_verification_status)}
+        </button>
+      </DialogTrigger>
+      <ReviewContent
+        icon={IdCard}
+        title="Pièce d'identité"
+        subtitle={joinParts(personName(row.original), ID_TYPE_LABELS[idType])}
+        onSave={handleChange}
+        size={pages.length > 1 ? "lg" : "md"}
       >
-        <DialogTrigger asChild>
-          <span onClick={() => setOpen(true)} style={{ cursor: "pointer" }}>
-            {getStatusBadge(row.original.id_verification_status)}
-          </span>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-md">
-          {/* Header */}
-          <div className="flex flex-col items-center gap-3 pt-2 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-              <UserCheck className="h-6 w-6 text-primary" />
-            </div>
-            <div className="space-y-1">
-              <DialogTitle className="font-semibold text-base">Vérification d'identité</DialogTitle>
-              <p className="text-muted-foreground text-sm">{idTypeLabel[idType] || "Document non renseigné"}</p>
-            </div>
+        {pages.length > 0 ? (
+          <div className={pages.length > 1 ? "grid gap-3 sm:grid-cols-2" : ""}>
+            {pages.map((p, i) => (
+              <DocumentPreview
+                key={p.caption}
+                url={signedUrls[i]}
+                kind={fileKind(p.url)}
+                loading={loadingUrls}
+                caption={p.caption}
+                empty={`${p.caption} non envoyé`}
+              />
+            ))}
           </div>
+        ) : (
+          <DocumentPreview url={null} empty="Aucune pièce d'identité envoyée" />
+        )}
 
-          <Separator className="my-2" />
+        <FactList
+          items={[
+            { label: "Date de naissance", value: frDate(row.original.birthday) },
+            !["residence_permit"].includes(idType) && selectedNationality
+              ? { label: "Nationalité", value: `${selectedNationality.flag} ${selectedNationality.name}` }
+              : null,
+          ]}
+        />
 
-          <div>
-            <label className="mb-1 block text-sm">Date de naissance</label>
-            <DatePicker
-              value={row.original.birthday ? new Date(row.original.birthday) : null}
-              onChange={(date) => {
-                // Ici, tu peux gérer la mise à jour locale ou côté supabase si besoin
-                // Exemple local :
-                row.original.birthday = date
-                  ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-                  : "";
-              }}
-              format="yyyy-MM-dd"
-              className="w-full"
-            />
-          </div>
-          <div className="mt-2 flex flex-col gap-4">
-            {/* Affichage direct des images signées */}
-            {/* {signedUrls.map((url, idx) =>
-						url ? (
-							<img
-								key={idx}
-								src={url}
-								alt={`Document ${idx + 1}`}
-								className='w-full max-w-xs rounded border'
-							/>
-						) : null,
-					)} */}
-            <div className="flex flex-col gap-4">
-              {idType === "national_id" && (
-                <div className="flex flex-wrap">
-                  {signedUrls[0] && (
-                    <div className="w-1/2 pr-1">
-                      <p className="text-xs">Recto :</p>
-                      <img
-                        src={signedUrls[0]}
-                        alt="Recto CNI"
-                        className="w-full max-w-xs rounded border"
-                        onClick={() => setPreviewUrl(signedUrls[0])}
-                      />
-                    </div>
-                  )}
-                  {signedUrls[1] && (
-                    <div className="w-1/2 pl-1">
-                      <p className="text-xs">Verso :</p>
-                      <img
-                        src={signedUrls[1]}
-                        alt="Verso CNI"
-                        className="w-full max-w-xs rounded border"
-                        onClick={() => setPreviewUrl(signedUrls[1])}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-              {idType === "passport" && signedUrls[0] && (
-                <img
-                  src={signedUrls[0]}
-                  alt="Passeport"
-                  className="w-full max-w-xs rounded border"
-                  onClick={() => setPreviewUrl(signedUrls[0])}
-                />
-              )}
-              {idType === "residence_permit" && (
-                <div className="flex gap-4">
-                  {signedUrls[0] && (
-                    <div className="w-1/2 pr-1">
-                      <p className="text-xs">Recto :</p>
-                      <img
-                        src={signedUrls[0]}
-                        alt="Recto Titre de séjour"
-                        className="w-full max-w-xs rounded border"
-                        onClick={() => setPreviewUrl(signedUrls[0])}
-                      />
-                    </div>
-                  )}
-                  {signedUrls[1] && (
-                    <div className="w-1/2 pl-1">
-                      <p className="text-xs">Verso :</p>
-                      <img
-                        src={signedUrls[1]}
-                        alt="Verso Titre de séjour"
-                        className="w-full max-w-xs rounded border"
-                        onClick={() => setPreviewUrl(signedUrls[1])}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-            {/* Nationalité */}
-            {["residence_permit"].includes(idType) && (
-              <div>
-                <label className="mb-1 block text-sm">Nationalité</label>
+        <div className="flex flex-col gap-4">
+          {idType === "residence_permit" && (
+            <ReviewField
+              label="Nationalité"
+              htmlFor={`nat-${row.original.id}`}
+              hint={
+                loadingNationalities
+                  ? "Recherche…"
+                  : selectedNationality
+                    ? `Sélectionnée : ${selectedNationality.flag} ${selectedNationality.name}`
+                    : "Tapez au moins 3 lettres."
+              }
+            >
+              <div className="relative">
                 <input
+                  id={`nat-${row.original.id}`}
                   type="text"
-                  className="w-full rounded border px-2 py-1"
+                  autoComplete="off"
+                  className={reviewInputClass}
                   value={nationalityQuery}
                   onChange={(e) => handleNationalityChange(e.target.value)}
                 />
-                {loadingNationalities && <div className="text-muted-foreground text-xs">Recherche...</div>}
                 {nationalitySuggestions.length > 0 && (
-                  <ul className="mt-1 max-h-40 overflow-auto rounded border bg-white dark:bg-zinc-900">
+                  <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-52 overflow-auto rounded-xl border bg-popover p-1 shadow-lg">
                     {nationalitySuggestions.map((c) => (
-                      <li
-                        key={c.code}
-                        className="flex cursor-pointer items-center gap-2 px-2 py-1 hover:bg-blue-100 dark:hover:bg-blue-900/40"
-                        onClick={() => handleSelectNationality(c)}
-                      >
-                        <span>{c.flag}</span>
-                        <span>{c.name}</span>
+                      <li key={c.code}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+                          onClick={() => handleSelectNationality(c)}
+                        >
+                          <span>{c.flag}</span>
+                          <span>{c.name}</span>
+                        </button>
                       </li>
                     ))}
                   </ul>
                 )}
-                {selectedNationality && (
-                  <div className="mt-2 text-green-700 text-sm dark:text-green-400">
-                    Sélectionné : {selectedNationality.flag} {selectedNationality.name}
-                  </div>
-                )}
               </div>
-            )}
-            {/* Date de validité */}
-            <div>
-              <label className="mb-1 block text-sm">Date de validité</label>
-              <DatePicker
-                value={validityDate ? new Date(validityDate) : null}
-                onChange={(date) => {
-                  if (date) {
-                    // Correction : format local YYYY-MM-DD
-                    const year = date.getFullYear();
-                    const month = String(date.getMonth() + 1).padStart(2, "0");
-                    const day = String(date.getDate()).padStart(2, "0");
-                    setValidityDate(`${year}-${month}-${day}`);
-                  } else {
-                    setValidityDate("");
-                  }
-                }}
-                format="yyyy-MM-dd"
-                className="w-full"
-              />
-            </div>
-            {/* Statut */}
-            <div className="space-y-1.5">
-              <label className="font-medium text-sm">Statut</label>
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(docVerifStatusConfig).map(([value, cfg]) => (
-                    <SelectItem key={value} value={value}>
-                      <span className="flex items-center gap-2">
-                        <span className={`inline-block h-2 w-2 rounded-full ${cfg.dot}`} />
-                        {cfg.label}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {/* Bouton enregistrer */}
-            <Button className="w-full" onClick={handleChange}>
-              Enregistrer
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      {/* Modal d’aperçu grand format */}
-      {previewUrl && (
-        <Dialog open={true} onOpenChange={() => setPreviewUrl(null)}>
-          <DialogTitle>
-            <VisuallyHidden>Aperçu du document</VisuallyHidden>
-          </DialogTitle>
-          <DialogContent>
-            <img src={previewUrl} alt="Aperçu document" className="mx-auto w-full max-w-2xl rounded border" />
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+            </ReviewField>
+          )}
+          <ReviewField
+            label="Valable jusqu'au"
+            htmlFor={`validity-${row.original.id}`}
+            hint={expired ? "Cette pièce est expirée." : undefined}
+          >
+            <input
+              id={`validity-${row.original.id}`}
+              type="date"
+              className={`${reviewInputClass} ${expired ? "border-red-500/60 text-red-600 dark:text-red-400" : ""}`}
+              value={validityDate ?? ""}
+              onChange={(e) => setValidityDate(e.target.value)}
+            />
+          </ReviewField>
+        </div>
+
+        <DecisionPicker
+          value={status}
+          onChange={setStatus}
+          options={documentDecisions({ feminine: true })}
+          current={row.original.id_verification_status}
+        />
+      </ReviewContent>
+    </Dialog>
   );
 }
 
-function DocumentStatusDialog({ doc, tableName, onUpdated, open, onOpenChange }) {
+const PRO_DOC_KIND = {
+  user_cnaps_cards: "Carte professionnelle CNAPS",
+  user_diplomas: "Diplôme",
+  user_certifications: "Certification",
+};
+
+function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOpenChange }) {
   const [status, setStatus] = useState(doc.status);
   const [signedUrl, setSignedUrl] = useState("");
   const [loadingUrl, setLoadingUrl] = useState(false);
-  const [imgError, setImgError] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     if (open && doc.document_url) {
       setLoadingUrl(true);
-      setImgError(false);
       getSignedUrl(doc.document_url).then((url) => {
         setSignedUrl(url);
         setLoadingUrl(false);
       });
     }
-    if (!open) {
-      setSignedUrl("");
-      setPreviewOpen(false);
-    }
+    if (!open) setSignedUrl("");
   }, [open, doc.document_url]);
-
-  const isImage = doc.document_url && /\.(jpg|jpeg|png|gif|webp|avif|bmp|tiff?)(\?|$)/i.test(doc.document_url);
-
-  const statusConfig = {
-    pending: {
-      label: "En attente",
-      variant: "outline",
-      dot: "bg-yellow-400",
-    },
-    verified: { label: "Vérifié", variant: "outline", dot: "bg-green-500" },
-    rejected: { label: "Refusé", variant: "outline", dot: "bg-red-500" },
-  };
 
   const handleUpdate = async () => {
     const { error } = await supabase.from(tableName).update({ status }).eq("id", doc.id);
     if (error) {
       toast.error("Erreur lors de la mise à jour");
-    } else {
-      toast.success("Statut mis à jour !");
-      await sendDocumentStatusNotification({
-        doc,
-        tableName,
-        newStatus: status,
-      });
-      onOpenChange(false);
-      onUpdated({ ...doc, status });
+      return;
     }
+    toast.success("Statut mis à jour !");
+    await sendDocumentStatusNotification({ doc, tableName, newStatus: status });
+    onOpenChange(false);
+    onUpdated({ ...doc, status });
   };
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-blue-500" />
-              {doc.type || "Document"}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-5">
-            {/* Aperçu du document */}
-            {doc.document_url && (
-              <div className="flex min-h-30 items-center justify-center rounded-lg border bg-muted/40 p-3">
-                {loadingUrl ? (
-                  <span className="animate-pulse text-muted-foreground text-sm">Chargement…</span>
-                ) : signedUrl && isImage && !imgError ? (
-                  <img
-                    src={signedUrl}
-                    alt="Document"
-                    className="max-h-52 w-auto cursor-zoom-in rounded object-contain"
-                    onClick={() => setPreviewOpen(true)}
-                    title="Cliquer pour agrandir"
-                    onError={() => setImgError(true)}
-                  />
-                ) : signedUrl ? (
-                  <a
-                    href={signedUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 font-medium text-blue-600 text-sm hover:underline"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    {imgError ? "Image non affichable — Ouvrir le fichier" : "Voir le document"}
-                  </a>
-                ) : null}
-              </div>
-            )}
-
-            {/* Dates */}
-            {(doc.expires_at || doc.obtained_at || doc.issued_at) && (
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {doc.expires_at &&
-                  (() => {
-                    const expDate = new Date(doc.expires_at);
-                    const isExpired = expDate < new Date();
-                    return (
-                      <span
-                        className={`flex items-center gap-1.5 font-medium ${isExpired ? "text-red-600" : "text-muted-foreground"}`}
-                      >
-                        <Calendar className="h-4 w-4" />
-                        {isExpired
-                          ? `Expiré depuis le ${expDate.toLocaleDateString("fr-FR")}`
-                          : `Expire le ${expDate.toLocaleDateString("fr-FR")}`}
-                      </span>
-                    );
-                  })()}
-                {doc.obtained_at && (
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <Calendar className="h-4 w-4" />
-                    Obtenu le {new Date(doc.obtained_at).toLocaleDateString("fr-FR")}
-                  </span>
-                )}
-                {doc.issued_at && (
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <Calendar className="h-4 w-4" />
-                    Délivré le {new Date(doc.issued_at).toLocaleDateString("fr-FR")}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Statut */}
-            <div className="space-y-1.5">
-              <label className="font-medium text-sm">Statut</label>
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(statusConfig).map(([s, cfg]) => (
-                    <SelectItem key={s} value={s}>
-                      <span className="flex items-center gap-2">
-                        <span className={`inline-block h-2 w-2 rounded-full ${cfg.dot}`} />
-                        {cfg.label}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <Button className="w-full" onClick={handleUpdate}>
-              Enregistrer
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {previewOpen && (
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent className="max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>
-                <VisuallyHidden>Aperçu du document</VisuallyHidden>
-              </DialogTitle>
-            </DialogHeader>
-            <img src={signedUrl} alt="Aperçu document" className="max-h-[80vh] w-full rounded border object-contain" />
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <ReviewContent
+        icon={FileText}
+        title={doc.type || PRO_DOC_KIND[tableName] || "Document"}
+        subtitle={joinParts(ownerName, PRO_DOC_KIND[tableName])}
+        onSave={handleUpdate}
+      >
+        <DocumentPreview url={signedUrl} kind={fileKind(doc.document_url)} loading={loadingUrl} />
+        <FactList
+          items={[
+            doc.number ? { label: "Numéro", value: doc.number } : null,
+            expiryFact(doc.expires_at),
+            doc.obtained_at ? { label: "Obtenu le", value: frDate(doc.obtained_at) } : null,
+            doc.issued_at ? { label: "Délivré le", value: frDate(doc.issued_at) } : null,
+          ]}
+        />
+        <DecisionPicker
+          value={status}
+          onChange={setStatus}
+          options={documentDecisions({ feminine: tableName !== "user_diplomas" })}
+          current={doc.status}
+        />
+      </ReviewContent>
+    </Dialog>
   );
 }
 
-const statusDotColor = {
-  pending: "bg-yellow-400",
-  verified: "bg-green-500",
-  rejected: "bg-red-500",
-};
-const statusLabel = {
-  pending: "En attente",
-  verified: "Vérifié",
-  rejected: "Refusé",
-};
+const DOC_ROW_LABELS = { pending: "À vérifier", verified: "Validé", rejected: "Refusé" };
 
-function DocCard({ doc, onClick }) {
-  const dot = statusDotColor[doc.status] || "bg-gray-400";
-  const label = statusLabel[doc.status] || "Non vérifié";
-
+/** Ligne d'un document dans la liste groupée du panneau. */
+function DocRow({ doc, onClick }) {
+  const expiry = expiryFact(doc.expires_at);
+  const meta = [
+    doc.number ? `N° ${doc.number}` : null,
+    expiry ? `${expiry.label} ${expiry.value}` : null,
+    !expiry && doc.obtained_at ? `Obtenu le ${frDate(doc.obtained_at)}` : null,
+  ].filter(Boolean);
   return (
-    <button type="button" className="group w-full text-left focus:outline-none" onClick={onClick}>
-      <Card className="cursor-pointer border transition-all duration-150 hover:border-blue-400 hover:shadow-md group-focus-visible:ring-2 group-focus-visible:ring-blue-400 dark:hover:border-blue-500">
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between gap-3">
-            {/* Icône + titre */}
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/50">
-                <FileText className="h-5 w-5 text-blue-500" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-sm">{doc.type || "Document"}</p>
-                {doc.number && (
-                  <p className="mt-0.5 flex items-center gap-1 text-muted-foreground text-xs">
-                    <Hash className="h-3 w-3" />
-                    {doc.number}
-                  </p>
-                )}
-              </div>
-            </div>
-            {/* Statut + chevron */}
-            <div className="flex shrink-0 items-center gap-2">
-              <Badge variant="outline" className="flex items-center gap-1.5 text-xs">
-                <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-                {label}
-              </Badge>
-              <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-blue-500" />
-            </div>
-          </div>
-
-          {/* Dates */}
-          {(doc.expires_at || doc.obtained_at || doc.issued_at) && (
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t pt-3">
-              {doc.expires_at &&
-                (() => {
-                  const expDate = new Date(doc.expires_at);
-                  const isExpired = expDate < new Date();
-                  return isExpired ? (
-                    <span className="flex items-center gap-1 font-medium text-red-600 text-xs dark:text-red-400">
-                      <Calendar className="h-3 w-3" />
-                      Expiré depuis le {expDate.toLocaleDateString("fr-FR")}
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1 text-muted-foreground text-xs">
-                      <Calendar className="h-3 w-3" />
-                      Expire le {expDate.toLocaleDateString("fr-FR")}
-                    </span>
-                  );
-                })()}
-              {doc.obtained_at && (
-                <span className="flex items-center gap-1 text-muted-foreground text-xs">
-                  <Calendar className="h-3 w-3" />
-                  Obtenu le {new Date(doc.obtained_at).toLocaleDateString("fr-FR")}
-                </span>
-              )}
-              {doc.issued_at && (
-                <span className="flex items-center gap-1 text-muted-foreground text-xs">
-                  <Calendar className="h-3 w-3" />
-                  Délivré le {new Date(doc.issued_at).toLocaleDateString("fr-FR")}
-                </span>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors duration-200 hover:bg-muted/50 focus-visible:bg-muted/70 active:bg-muted active:duration-0"
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <FileText className="size-4.5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-sm">{doc.type || "Document"}</span>
+        {meta.length > 0 && (
+          <span
+            className={`block truncate text-xs ${expiry?.tone === "danger" ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}
+          >
+            {meta.join(" · ")}
+          </span>
+        )}
+      </span>
+      <StatusChip
+        status={doc.status in DOC_ROW_LABELS ? doc.status : "none"}
+        label={DOC_ROW_LABELS[doc.status] ?? "Non vérifié"}
+      />
     </button>
   );
 }
@@ -1189,6 +862,33 @@ function computeSummary(data) {
     if (s[d.status] !== undefined) s[d.status]++;
   });
   return s;
+}
+
+/** Résumé des documents en toutes lettres, pour le panneau de détail. */
+function DocCounts({ summary, loading }) {
+  if (loading) return <span className="h-4 w-16 animate-pulse rounded-full bg-muted" />;
+  if (!summary) return <span className="text-muted-foreground text-sm">Aucun</span>;
+  return (
+    <span className="flex items-center gap-1.5">
+      {summary.pending > 0 && <StatusChipStatic status="pending" label={`${summary.pending} à vérifier`} />}
+      {summary.rejected > 0 && (
+        <StatusChipStatic status="rejected" label={`${summary.rejected} refusé${summary.rejected > 1 ? "s" : ""}`} />
+      )}
+      {summary.verified > 0 && (
+        <StatusChipStatic status="verified" label={`${summary.verified} validé${summary.verified > 1 ? "s" : ""}`} />
+      )}
+    </span>
+  );
+}
+
+function StatusChipStatic({ status, label }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 font-medium text-xs ${CHIP_TONES[status] ?? CHIP_TONES.none}`}
+    >
+      {label}
+    </span>
+  );
 }
 
 function DocStatusSummary({ summary, loading }) {
@@ -1222,7 +922,7 @@ function DocStatusSummary({ summary, loading }) {
   );
 }
 
-function UserDocumentsSheet({ userId, tableName, typeLabel, badgeLabel }) {
+export function UserDocumentsSheet({ userId, tableName, typeLabel, badgeLabel, variant, onChange, ownerName }) {
   const [open, setOpen] = useState(false);
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -1265,40 +965,52 @@ function UserDocumentsSheet({ userId, tableName, typeLabel, badgeLabel }) {
 
   return (
     <>
-      <button type="button" className="focus:outline-none" onClick={() => setOpen(true)}>
-        <Badge variant="outline" className="inline-flex cursor-pointer items-center gap-1.5">
-          {badgeLabel}
-          <DocStatusSummary summary={statusSummary} loading={summaryLoading} />
-        </Badge>
-      </button>
+      {variant === "row" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors duration-200 hover:bg-muted/50 focus-visible:bg-muted/70 active:bg-muted active:duration-0"
+        >
+          <span className="flex-1 text-sm">{typeLabel}</span>
+          <DocCounts summary={statusSummary} loading={summaryLoading} />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+        </button>
+      ) : (
+        <button type="button" className="focus:outline-none" onClick={() => setOpen(true)}>
+          <Badge variant="outline" className="inline-flex cursor-pointer items-center gap-1.5">
+            {badgeLabel}
+            <DocStatusSummary summary={statusSummary} loading={summaryLoading} />
+          </Badge>
+        </button>
+      )}
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="max-h-screen w-120 overflow-y-auto p-5">
-          <SheetHeader className="mb-5">
-            <SheetTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-blue-500" />
-              {typeLabel}
-            </SheetTitle>
+        <SheetContent side="right" className="w-full gap-0 overflow-y-auto sm:max-w-md">
+          <SheetHeader className="gap-0.5 px-6 pt-6 pb-4">
+            <SheetTitle className="font-semibold text-[17px] tracking-tight">{typeLabel}</SheetTitle>
+            <SheetDescription>
+              {[ownerName, loading ? null : `${docs.length} document${docs.length > 1 ? "s" : ""}`]
+                .filter(Boolean)
+                .join(" · ")}
+            </SheetDescription>
           </SheetHeader>
 
-          {loading ? (
-            <div className="flex flex-col gap-3">
-              {[1, 2].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
-              ))}
-            </div>
-          ) : docs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-              <FileText className="mb-3 h-10 w-10 opacity-30" />
-              <p className="text-sm">Aucun document envoyé</p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {docs.map((doc) => (
-                <DocCard key={doc.id} doc={doc} onClick={() => setSelectedDoc(doc)} />
-              ))}
-            </div>
-          )}
+          <div className="px-6 pb-6">
+            {loading ? (
+              <div className="h-32 animate-pulse rounded-2xl bg-muted" />
+            ) : docs.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-muted/50 py-14 text-muted-foreground text-sm">
+                <FileText className="size-7 opacity-40" aria-hidden="true" />
+                Aucun document envoyé
+              </div>
+            ) : (
+              <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-card">
+                {docs.map((doc) => (
+                  <DocRow key={doc.id} doc={doc} onClick={() => setSelectedDoc(doc)} />
+                ))}
+              </div>
+            )}
+          </div>
         </SheetContent>
       </Sheet>
 
@@ -1306,6 +1018,7 @@ function UserDocumentsSheet({ userId, tableName, typeLabel, badgeLabel }) {
         <DocumentStatusDialog
           doc={selectedDoc}
           tableName={tableName}
+          ownerName={ownerName}
           open={!!selectedDoc}
           onOpenChange={(v) => {
             if (!v) setSelectedDoc(null);
@@ -1313,6 +1026,7 @@ function UserDocumentsSheet({ userId, tableName, typeLabel, badgeLabel }) {
           onUpdated={(updated) => {
             setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
             setSelectedDoc(null);
+            onChange?.();
           }}
         />
       )}
