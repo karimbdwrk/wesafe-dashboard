@@ -8,10 +8,8 @@ import { Building2, Copy, Landmark, Mars, Pencil, Signature, Stamp, Venus, Zap }
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DataTableColumnHeader } from "../../../../../components/data-table/data-table-column-header";
 import { withDndColumn } from "../../../../../components/data-table/table-utils";
 import { dashboardColumns } from "./columns";
+import { CompanyEditSheet, ProfileEditSheet } from "./edit-sheets";
 import {
   DecisionPicker,
   DocumentPreview,
@@ -35,7 +34,6 @@ import { UsersBrowser } from "./users-browser";
 
 import { toast } from "sonner";
 
-import { AvatarUpload } from "@/components/avatar-upload";
 import { fetchPendingProDocuments } from "@/lib/admin/pending";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -657,7 +655,6 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
   const [selectedCommune, setSelectedCommune] = useState(null);
 
   const [selectedProfile, setSelectedProfile] = useState(null);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [formData, setFormData] = useState({});
 
   const [companyDialogOpen, setCompanyDialogOpen] = useState(false);
@@ -748,7 +745,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
     }
   }
 
-  function handleChangeCompany(e) {
+  function _handleChangeCompany(e) {
     setFormDataCompany({
       ...formDataCompany,
       [e.target.name]: e.target.value,
@@ -1143,62 +1140,50 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
     setFormData(row.original);
   };
 
-  const handleChange = (e) => {
+  const _handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSave = () => {
-    setShowConfirm(true);
-  };
-
+  /** Enregistre uniquement les champs modifiés (et la commune si elle a changé). */
   const handleConfirm = async () => {
-    // Affiche le JWT utilisé pour l'update
-    const session = await supabase.auth.getSession();
-    const jwt = session?.data?.session?.access_token;
-    console.log("JWT utilisé pour l'update:", jwt);
+    const { id, newLanguage: _l, newLicense: _n, ...rest } = formData;
+    let updatePayload = Object.keys(rest).reduce((acc, key) => {
+      if (rest[key] !== selectedProfile[key]) acc[key] = rest[key];
+      return acc;
+    }, {});
+    const communeChanged =
+      selectedCommune &&
+      (selectedCommune.nom !== selectedProfile.city ||
+        selectedCommune.codeDepartement !== selectedProfile.department_code);
+    if (communeChanged) {
+      updatePayload = {
+        ...updatePayload,
+        city: selectedCommune.nom,
+        department: selectedCommune.departement?.nom || selectedCommune.codeDepartement,
+        region: selectedCommune.region?.nom || selectedCommune.codeRegion,
+        latitude: selectedCommune.centre?.coordinates?.[1],
+        longitude: selectedCommune.centre?.coordinates?.[0],
+        department_code: selectedCommune.codeDepartement,
+        region_code: selectedCommune.codeRegion,
+      };
+    }
+    if (Object.keys(updatePayload).length === 0) {
+      setSheetOpen(false);
+      return;
+    }
     try {
-      // On retire l'id, newLanguage et newLicense du payload
-      const { id, newLanguage, newLicense, ...rest } = formData;
-      // On compare avec selectedProfile pour ne garder que les champs modifiés
-      let updatePayload = Object.keys(rest).reduce((acc, key) => {
-        if (rest[key] !== selectedProfile[key]) {
-          acc[key] = rest[key];
-        }
-        return acc;
-      }, {});
-      console.log("Payload envoyé à Supabase:", updatePayload, "pour le profil ID:", id);
-      if (Object.keys(updatePayload).length === 0) {
-        toast.info("Aucune modification détectée.");
-        setShowConfirm(false);
-        setSelectedProfile(null);
-        return;
-      }
-      if (selectedCommune) {
-        updatePayload = {
-          ...updatePayload,
-          city: selectedCommune.nom,
-          department: selectedCommune.departement?.nom || selectedCommune.codeDepartement,
-          region: selectedCommune.region?.nom || selectedCommune.codeRegion,
-          latitude: selectedCommune.centre?.coordinates?.[1],
-          longitude: selectedCommune.centre?.coordinates?.[0],
-          department_code: selectedCommune.codeDepartement,
-          region_code: selectedCommune.codeRegion,
-        };
-      }
       const { data: updateData, error } = await supabase.from("profiles").update(updatePayload).eq("id", id).select();
-      console.log("Résultat update Supabase:", { updateData, error });
       if (error || !updateData || updateData.length === 0) {
         toast.error(`Erreur lors de la mise à jour du profil : ${error?.message || "Aucune modification enregistrée"}`);
-      } else {
-        toast.success("Profil mis à jour avec succès !");
-        setData((prev) => prev.map((item) => (item.id === id ? { ...item, ...updatePayload } : item)));
+        return;
       }
+      toast.success("Profil mis à jour");
+      setData((prev) => prev.map((item) => (item.id === id ? { ...item, ...updatePayload } : item)));
+      setSheetOpen(false);
     } catch (e) {
       console.error("Exception update:", e);
       toast.error("Erreur inattendue lors de la mise à jour.");
     }
-    setShowConfirm(false);
-    setSelectedProfile(null);
   };
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -1207,6 +1192,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
     function handleOpenProfileDrawer(e) {
       setSelectedProfile(e.detail);
       setFormData(e.detail);
+      setCommuneResults([]);
       setSheetOpen(true);
     }
     window.addEventListener("openProfileDrawer", handleOpenProfileDrawer);
@@ -1228,530 +1214,26 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
         onProfilesChange={setData}
         onProDocsChange={refreshProDocs}
       />
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="max-h-screen w-100 overflow-y-auto p-4">
-          {!!selectedProfile && (
-            <>
-              <SheetHeader>
-                <SheetTitle>Profil candidat</SheetTitle>
-              </SheetHeader>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSave();
-                }}
-              >
-                <div className="space-y-3">
-                  {/* AvatarUpload au-dessus du formulaire */}
-                  <div className="mb-4 flex justify-center">
-                    <AvatarUpload
-                      avatarUrl={formData.avatar_url}
-                      onChange={(file) => {
-                        // Ici, tu peux gérer l'upload vers Supabase et mettre à jour formData.avatar_url
-                        toast.info(`Image sélectionnée : ${file.name}`);
-                        // Exemple : setFormData({ ...formData, avatar_url: URL.createObjectURL(file) });
-                      }}
-                      size={96}
-                    />
-                  </div>
-                  {/* Champs explicitement listés et ordonnés */}
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Prénom</label>
-                    <input
-                      name="firstname"
-                      value={formData.firstname || ""}
-                      onChange={handleChange}
-                      className="w-full rounded border px-2 py-1"
-                    />
-                  </div>
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Nom</label>
-                    <input
-                      name="lastname"
-                      value={formData.lastname || ""}
-                      onChange={handleChange}
-                      className="w-full rounded border px-2 py-1"
-                    />
-                  </div>
-                  {/* <div className='mb-4'>
-										<label className='block text-sm font-medium mb-1'>
-											Date de naissance
-										</label>
-										<DatePicker
-											value={
-												formData.birthday &&
-												/^\d{4}-\d{2}-\d{2}$/.test(
-													formData.birthday,
-												)
-													? new Date(
-															formData.birthday,
-														)
-													: formData.birthday &&
-														  /^\d{2}-\d{2}-\d{4}$/.test(
-																formData.birthday,
-														  )
-														? new Date(
-																formData.birthday
-																	.split("-")
-																	.reverse()
-																	.join("/"),
-															)
-														: null
-											}
-											onChange={(date) => {
-												if (date) {
-													const day = String(
-														date.getDate(),
-													).padStart(2, "0");
-													const month = String(
-														date.getMonth() + 1,
-													).padStart(2, "0");
-													const year =
-														date.getFullYear();
-													setFormData({
-														...formData,
-														birthday: `${year}-${month}-${day}`,
-													});
-												} else {
-													setFormData({
-														...formData,
-														birthday: "",
-													});
-												}
-											}}
-											format='YYYY-MM-DD'
-											className='w-full'
-										/>
-									</div> */}
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Genre</label>
-                    <Select
-                      value={formData.gender === "male" ? "male" : formData.gender === "female" ? "female" : ""}
-                      onValueChange={(value) =>
-                        setFormData({
-                          ...formData,
-                          gender: value,
-                        })
-                      }
-                    >
-                      <SelectTrigger className="w-full rounded border px-2 py-1">
-                        <SelectValue placeholder="Sélectionner le genre">
-                          {formData.gender === "male"
-                            ? "Homme"
-                            : formData.gender === "female"
-                              ? "Femme"
-                              : "Sélectionner le genre"}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="male">Homme</SelectItem>
-                        <SelectItem value="female">Femme</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Code postal</label>
-                    <input
-                      name="postcode"
-                      value={formData.postcode || ""}
-                      onChange={async (e) => {
-                        handleChange(e);
-                        const codePostal = e.target.value;
-                        if (/^\d{5}$/.test(codePostal)) {
-                          try {
-                            const res = await fetch(
-                              `https://geo.api.gouv.fr/communes?codePostal=${codePostal}&fields=nom,code,codeDepartement,codeRegion,region,departement,centre`,
-                            );
-                            const data = await res.json();
-                            setCommuneResults(data);
-                            setSelectedCommune(null);
-                          } catch (_err) {
-                            setCommuneResults([]);
-                            setSelectedCommune(null);
-                          }
-                        } else {
-                          setCommuneResults([]);
-                          setSelectedCommune(null);
-                        }
-                      }}
-                      className="w-full rounded border px-2 py-1"
-                    />
-                    {formData.postcode && (
-                      <div className="mt-2">
-                        {/* Affiche la card du profil sélectionné si aucun résultat API */}
-                        {communeResults.length === 0 && selectedCommune ? (
-                          <Card
-                            key={selectedCommune.code || selectedCommune.nom}
-                            className={`mb-2 border border-blue-500 bg-blue-50 p-3`}
-                          >
-                            <div className="font-bold">{selectedCommune.nom}</div>
-                            <div className="text-gray-600 text-xs">
-                              Département : {selectedCommune.departement?.nom || selectedCommune.codeDepartement}
-                            </div>
-                            <div className="text-gray-600 text-xs">
-                              Région : {selectedCommune.region?.nom || selectedCommune.codeRegion}
-                            </div>
-                            {/* <div className='text-xs text-gray-600'>
-															Latitude :{" "}
-															{selectedCommune
-																.centre
-																?.coordinates?.[1] ||
-																"-"}
-														</div>
-														<div className='text-xs text-gray-600'>
-															Longitude :{" "}
-															{selectedCommune
-																.centre
-																?.coordinates?.[0] ||
-																"-"}
-														</div> */}
-                            <div className="text-gray-600 text-xs">
-                              Code département : {selectedCommune.codeDepartement}
-                            </div>
-                            <div className="text-gray-600 text-xs">Code région : {selectedCommune.codeRegion}</div>
-                          </Card>
-                        ) : null}
-                        {/* Affiche les résultats de l'API si présents */}
-                        {communeResults.length > 0
-                          ? communeResults.map((commune) => (
-                              <Card
-                                key={commune.code}
-                                className={`mb-2 cursor-pointer border p-3 ${selectedCommune?.code === commune.code ? "border-blue-500 bg-blue-50" : ""}`}
-                                onClick={() => setSelectedCommune(commune)}
-                              >
-                                <div className="font-bold">{commune.nom}</div>
-                                <div className="text-gray-600 text-xs">
-                                  Département : {commune.departement?.nom || commune.codeDepartement}
-                                </div>
-                                <div className="text-gray-600 text-xs">
-                                  Région : {commune.region?.nom || commune.codeRegion}
-                                </div>
-                                {/* <div className='text-xs text-gray-600'>
-																		Latitude
-																		:{" "}
-																		{commune
-																			.centre
-																			?.coordinates?.[1] ||
-																			"-"}
-																	</div>
-																	<div className='text-xs text-gray-600'>
-																		Longitude
-																		:{" "}
-																		{commune
-																			.centre
-																			?.coordinates?.[0] ||
-																			"-"}
-																	</div> */}
-                                <div className="text-gray-600 text-xs">
-                                  Code département : {commune.codeDepartement}
-                                </div>
-                                <div className="text-gray-600 text-xs">Code région : {commune.codeRegion}</div>
-                              </Card>
-                            ))
-                          : null}
-                      </div>
-                    )}
-                  </div>
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Email</label>
-                    <input
-                      name="email"
-                      value={formData.email || ""}
-                      onChange={handleChange}
-                      className="w-full rounded border px-2 py-1"
-                    />
-                  </div>
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Ancien militaire</label>
-                    <Switch
-                      checked={Boolean(formData.former_soldier)}
-                      onCheckedChange={(checked) =>
-                        setFormData({
-                          ...formData,
-                          former_soldier: checked,
-                        })
-                      }
-                      className="ml-2"
-                    />
-                  </div>
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Permis de conduire</label>
-                    <div className="mb-2 flex flex-wrap gap-2">
-                      {(formData.driving_licenses
-                        ? formData.driving_licenses
-                            .split(",")
-                            .map((l) => l.trim())
-                            .filter((l) => l)
-                        : []
-                      ).map((license, idx) => (
-                        <span
-                          key={license + idx}
-                          className="inline-flex items-center rounded border border-gray-300 bg-gray-100 px-2 py-1 text-xs"
-                        >
-                          {license}
-                          <button
-                            type="button"
-                            className="ml-1 text-gray-500 hover:text-red-500"
-                            onClick={() => {
-                              const licenses = (formData.driving_licenses || "")
-                                .split(",")
-                                .map((l) => l.trim())
-                                .filter((l) => l);
-                              licenses.splice(idx, 1);
-                              setFormData({
-                                ...formData,
-                                driving_licenses: licenses.join(", "),
-                              });
-                            }}
-                            aria-label={`Supprimer ${license}`}
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              className="h-3 w-3"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M6 18L18 6M6 6l12 12"
-                              />
-                            </svg>
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                    <Select
-                      value={formData.newLicense || ""}
-                      onValueChange={(value) => {
-                        if (
-                          value &&
-                          !(formData.driving_licenses || "")
-                            .split(",")
-                            .map((l) => l.trim())
-                            .includes(value)
-                        ) {
-                          const licenses = (formData.driving_licenses || "")
-                            .split(",")
-                            .map((l) => l.trim())
-                            .filter((l) => l);
-                          licenses.push(value);
-                          setFormData({
-                            ...formData,
-                            driving_licenses: licenses.join(", "),
-                            newLicense: "",
-                          });
-                        }
-                      }}
-                    >
-                      <SelectTrigger className="w-full rounded border px-2 py-1">
-                        <SelectValue placeholder="Ajouter un permis" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="AM">AM</SelectItem>
-                        <SelectItem value="A1">A1</SelectItem>
-                        <SelectItem value="A2">A2</SelectItem>
-                        <SelectItem value="A">A</SelectItem>
-                        <SelectItem value="B">B</SelectItem>
-                        <SelectItem value="BE">BE</SelectItem>
-                        <SelectItem value="B1">B1</SelectItem>
-                        <SelectItem value="C1">C1</SelectItem>
-                        <SelectItem value="C1E">C1E</SelectItem>
-                        <SelectItem value="C">C</SelectItem>
-                        <SelectItem value="CE">CE</SelectItem>
-                        <SelectItem value="D1">D1</SelectItem>
-                        <SelectItem value="D1E">D1E</SelectItem>
-                        <SelectItem value="D">D</SelectItem>
-                        <SelectItem value="DE">DE</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="mb-4">
-                    <label className="mb-1 block font-medium text-sm">Langues</label>
-                    <div className="mb-2 flex flex-wrap gap-2">
-                      {(formData.languages
-                        ? formData.languages
-                            .split(",")
-                            .map((l) => l.trim())
-                            .filter((l) => l)
-                        : []
-                      ).map((lang, idx) => (
-                        <span
-                          key={lang + idx}
-                          className="inline-flex items-center rounded border border-gray-300 bg-gray-100 px-2 py-1 text-xs"
-                        >
-                          {lang}
-                          <button
-                            type="button"
-                            className="ml-1 text-gray-500 hover:text-red-500"
-                            onClick={() => {
-                              const langs = (formData.languages || "")
-                                .split(",")
-                                .map((l) => l.trim())
-                                .filter((l) => l);
-                              langs.splice(idx, 1);
-                              setFormData({
-                                ...formData,
-                                languages: langs.join(", "),
-                              });
-                            }}
-                            aria-label={`Supprimer ${lang}`}
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              className="h-3 w-3"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M6 18L18 6M6 6l12 12"
-                              />
-                            </svg>
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="Ajouter une langue"
-                        className="flex-1 rounded border px-2 py-1"
-                        value={formData.newLanguage || ""}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            newLanguage: e.target.value,
-                          })
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && formData.newLanguage?.trim()) {
-                            const langs = (formData.languages || "")
-                              .split(",")
-                              .map((l) => l.trim())
-                              .filter((l) => l);
-                            if (!langs.includes(formData.newLanguage.trim())) {
-                              langs.push(formData.newLanguage.trim());
-                              setFormData({
-                                ...formData,
-                                languages: langs.join(", "),
-                                newLanguage: "",
-                              });
-                            }
-                          }
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          if (formData.newLanguage?.trim()) {
-                            const langs = (formData.languages || "")
-                              .split(",")
-                              .map((l) => l.trim())
-                              .filter((l) => l);
-                            if (!langs.includes(formData.newLanguage.trim())) {
-                              langs.push(formData.newLanguage.trim());
-                              setFormData({
-                                ...formData,
-                                languages: langs.join(", "),
-                                newLanguage: "",
-                              });
-                            }
-                          }
-                        }}
-                      >
-                        Ajouter
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="mb-4 flex gap-4">
-                    <div className="w-1/2">
-                      <label className="mb-1 block font-medium text-sm">Taille</label>
-                      <input
-                        name="height"
-                        value={formData.height || ""}
-                        onChange={handleChange}
-                        className="w-full rounded border px-2 py-1"
-                      />
-                    </div>
-                    <div className="w-1/2">
-                      <label className="mb-1 block font-medium text-sm">Poids</label>
-                      <input
-                        name="weight"
-                        value={formData.weight || ""}
-                        onChange={handleChange}
-                        className="w-full rounded border px-2 py-1"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <Button type="submit" className="mt-4 w-full">
-                  Enregistrer
-                </Button>
-              </form>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
-      <Sheet open={companySheetOpen} onOpenChange={setCompanySheetOpen}>
-        <SheetContent side="right" className="max-h-screen w-100 overflow-y-auto p-4">
-          <SheetHeader>
-            <SheetTitle>Modifier l'entreprise</SheetTitle>
-          </SheetHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleUpdateCompany();
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label className="mb-1 block font-medium text-sm">Nom</label>
-              <input
-                name="name"
-                value={formDataCompany.name}
-                onChange={handleChangeCompany}
-                className="w-full rounded border px-2 py-1"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-sm">Email</label>
-              <input
-                name="email"
-                value={formDataCompany.email}
-                onChange={handleChangeCompany}
-                className="w-full rounded border px-2 py-1"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-sm">Stripe Customer ID</label>
-              <input
-                name="stripe_customer_id"
-                value={formDataCompany.stripe_customer_id}
-                readOnly
-                className="w-full rounded border bg-gray-100 px-2 py-1"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-medium text-sm">Description</label>
-              <textarea
-                name="description"
-                value={formDataCompany.description}
-                onChange={handleChangeCompany}
-                className="min-h-20 w-full rounded border px-2 py-1"
-              />
-            </div>
-            <Button type="submit" className="mt-4 w-full">
-              Mettre à jour
-            </Button>
-          </form>
-        </SheetContent>
-      </Sheet>
+      <ProfileEditSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        profile={selectedProfile}
+        formData={formData}
+        setFormData={setFormData}
+        communeResults={communeResults}
+        setCommuneResults={setCommuneResults}
+        selectedCommune={selectedCommune}
+        setSelectedCommune={setSelectedCommune}
+        onSave={handleConfirm}
+      />
+      <CompanyEditSheet
+        open={companySheetOpen}
+        onOpenChange={setCompanySheetOpen}
+        company={selectedCompany}
+        formData={formDataCompany}
+        setFormData={setFormDataCompany}
+        onSave={handleUpdateCompany}
+      />
       <Sheet open={jobSheetOpen} onOpenChange={setJobSheetOpen}>
         <SheetContent side="right" className="max-h-screen w-100 overflow-y-auto p-4">
           <SheetHeader>
@@ -2012,20 +1494,6 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
           />
         </ReviewContent>
       </Dialog>
-      {showConfirm && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/40">
-          <div className="rounded bg-white p-6 shadow-lg">
-            <h3 className="mb-2 font-bold text-lg">Confirmer la modification</h3>
-            <p>Voulez-vous vraiment enregistrer les modifications ?</p>
-            <div className="mt-4 flex gap-4">
-              <Button onClick={handleConfirm}>Oui, enregistrer</Button>
-              <Button variant="outline" onClick={() => setShowConfirm(false)}>
-                Annuler
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }
