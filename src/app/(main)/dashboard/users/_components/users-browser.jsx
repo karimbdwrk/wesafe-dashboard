@@ -439,6 +439,23 @@ export function UsersBrowser({
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Fiche demandée par l'URL (?candidat=<id> ou ?entreprise=<id>), par ex. depuis un contrat
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const profileId = params.get("candidat");
+    const companyId = params.get("entreprise");
+    if (!profileId && !companyId) return;
+    setSelected({ profiles: profileId, companies: companyId });
+    setMobileOpen(true);
+  }, []);
+
+  // Ligne sélectionnée visible dans la liste une fois les comptes chargés
+  const hasRows = profiles.length + companies.length > 0;
+  useEffect(() => {
+    if (!hasRows) return;
+    requestAnimationFrame(() => document.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" }));
+  }, [hasRows]);
+
   const isCompanies = tab === "companies";
   const pendingProfiles = useMemo(() => profiles.filter((p) => isPendingProfile(p, proDocs)), [profiles, proDocs]);
   const pendingCompanies = useMemo(() => companies.filter(isPendingCompany), [companies]);

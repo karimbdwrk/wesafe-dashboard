@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ArrowUpRight, Check, FileDown, FileText, Loader2, RefreshCw, X } from "lucide-react";
+import Link from "next/link";
+
+import { Check, ChevronRight, FileDown, FileText, Loader2, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -139,21 +141,19 @@ function PartyRow({ leading, label, name, href }) {
         <span className="block text-muted-foreground text-xs">{label}</span>
         <span className="block truncate font-medium text-sm">{name}</span>
       </span>
-      {href && <ArrowUpRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />}
+      {href && <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />}
     </>
   );
   const cls = "flex w-full items-center gap-3 px-4 py-3 text-left outline-none";
   return (
     <li>
       {href ? (
-        <a
+        <Link
           href={href}
-          target="_blank"
-          rel="noopener noreferrer"
           className={cn(cls, "transition-colors hover:bg-muted/50 focus-visible:bg-muted/70 active:bg-muted")}
         >
           {body}
-        </a>
+        </Link>
       ) : (
         <div className={cls}>{body}</div>
       )}
@@ -247,12 +247,13 @@ function ContractDetail({ contract: c, onRead }) {
             leading={<Avatar url={c.candidate?.avatar} name={c.candidate?.name} className="size-8" />}
             label="Salarié"
             name={c.candidate?.name ?? "Candidat supprimé"}
-            href={c.candidate_id && c.candidate ? `/profile/${c.candidate_id}` : null}
+            href={c.candidate_id && c.candidate ? `/dashboard/users?candidat=${c.candidate_id}` : null}
           />
           <PartyRow
             leading={<Avatar url={c.company?.avatar} name={c.company?.name} square className="size-8" />}
             label="Employeur"
             name={c.company?.name ?? "Entreprise supprimée"}
+            href={c.company_id && c.company ? `/dashboard/users?entreprise=${c.company_id}` : null}
           />
         </ListGroup>
       </DetailSection>
