@@ -18,7 +18,7 @@ export function SuperAdminGuard({ children }: { children: React.ReactNode }) {
       } = await supabase.auth.getUser();
 
       if (!user) {
-        router.replace("/auth/login");
+        router.replace(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
 

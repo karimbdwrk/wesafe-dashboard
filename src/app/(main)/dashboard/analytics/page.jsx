@@ -349,7 +349,8 @@ export default function AnalyticsPage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        router.replace("/unauthorized");
+        // Session absente ou expirée : reconnexion, puis retour sur la page
+        router.replace(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
 

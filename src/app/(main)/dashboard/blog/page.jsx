@@ -621,7 +621,8 @@ export default function BlogAdminPage() {
       const { data: auth } = await supabase.auth.getUser();
       const user = auth?.user;
       if (!user) {
-        router.replace("/unauthorized");
+        // Session absente ou expirée : reconnexion, puis retour sur la page
+        router.replace(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
       const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
