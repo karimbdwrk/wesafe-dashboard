@@ -14,6 +14,7 @@ export const CENTER_PLANS = [
     priceMonthly: null,
     priceYearly: null,
     hasStats: false,
+    hasMessaging: false,
     features: ["3 sessions actives", "3 formateurs rattachés", "Réservations illimitées"],
   },
   {
@@ -24,12 +25,15 @@ export const CENTER_PLANS = [
     priceYearly: 390,
     highlight: true,
     hasStats: true,
+    hasMessaging: true,
     features: [
       "15 sessions actives",
       "15 formateurs rattachés",
       "Badge « Centre vérifié »",
       "Rappels J-7 et J-1 aux inscrits",
       "Statistiques d'activité",
+      "Messagerie avec les inscrits",
+      "Support WeSafe par messagerie",
     ],
   },
   {
@@ -39,6 +43,7 @@ export const CENTER_PLANS = [
     priceMonthly: 79,
     priceYearly: 790,
     hasStats: true,
+    hasMessaging: true,
     features: [
       "Sessions et formateurs illimités",
       "Recrutement de formateurs",
@@ -53,6 +58,8 @@ export const getCenterPlan = (key) => CENTER_PLANS.find((p) => p.key === key) ||
 
 /** Statistiques d'activité de l'accueil centre : offres Plus et Premium. */
 export const centerHasStats = (key) => getCenterPlan(key).hasStats;
+/** Messagerie avec les inscrits et support par messagerie (Plus, Premium). */
+export const centerHasMessaging = (key) => getCenterPlan(key).hasMessaging;
 
 /** Remise de l'abonnement annuel par rapport à 12 mensualités. */
 export const yearlyDiscount = (plan) =>
