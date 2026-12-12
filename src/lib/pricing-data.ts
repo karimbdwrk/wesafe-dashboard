@@ -1,75 +1,93 @@
 import { Megaphone, Zap } from "lucide-react";
 
+/*
+ * Formules entreprises (companies.subscription_status : standard, standard_plus, premium).
+ * Alignées sur wesafe-app/app/subscription.jsx et la page /dashboard/billing : garder les trois identiques.
+ */
+
 export const PLANS = [
   {
     name: "Standard",
     price: "0 €",
     period: "/mois",
+    monthly: 0,
+    yearly: 0,
     sub: "Sans engagement · Gratuit pour toujours",
     highlight: false,
     badge: null,
     features: [
-      { label: "Création de profil entreprise", ok: true },
-      { label: "Publication d'annonces classiques", ok: true },
-      { label: "Réception de candidatures", ok: true },
-      { label: "Messagerie intégrée", ok: true },
-      { label: "Annonces Last Minute", ok: false },
-      { label: "Publications illimitées", ok: false },
-      { label: "Statistiques avancées", ok: false },
+      { label: "3 offres publiées par mois", ok: true },
+      { label: "Suivi des candidatures", ok: true },
+      { label: "Support par email", ok: true },
+      { label: "Annonces prioritaires", ok: false },
+      { label: "Messagerie interne candidatures", ok: false },
       { label: "Badge entreprise vérifiée", ok: false },
       { label: "Génération de contrats", ok: false },
-      { label: "Support prioritaire 7j/7", ok: false },
+      { label: "Répertoire candidats", ok: false },
     ],
     cta: "Commencer gratuitement",
-    ctaHref: "/auth/login",
+    ctaHref: "/auth/register?role=pro",
     ctaVariant: "outline",
   },
   {
     name: "Standard+",
     price: "19 €",
     period: "/mois TTC",
+    monthly: 19,
+    yearly: 199,
     sub: "ou 199 € TTC/an — économisez 13 %",
     highlight: true,
     badge: "Populaire",
     features: [
       { label: "Tout ce qui est inclus dans Standard", ok: true },
-      { label: "Annonces Last Minute", ok: true },
-      { label: "Publications illimitées", ok: true },
-      { label: "Statistiques avancées", ok: true },
+      { label: "10 offres publiées par mois", ok: true },
+      { label: "Annonces prioritaires", ok: true },
+      { label: "Messagerie interne candidatures", ok: true },
+      { label: "Messagerie de support prioritaire", ok: true },
       { label: "Badge entreprise vérifiée", ok: true },
-      { label: "Génération de contrats", ok: true },
-      { label: "Mise en avant des annonces", ok: false },
-      { label: "Dashboard analytique complet", ok: false },
-      { label: "Support prioritaire 7j/7", ok: false },
-      { label: "Accès API WeSafe", ok: false },
+      { label: "Génération de contrats", ok: false },
+      { label: "Répertoire candidats", ok: false },
     ],
     cta: "Choisir Standard+",
-    ctaHref: "/auth/login",
+    ctaHref: "/auth/login?next=%2Fdashboard%2Fbilling",
     ctaVariant: "default",
   },
   {
     name: "Premium",
     price: "25 €",
     period: "/mois TTC",
+    monthly: 25,
+    yearly: 249,
     sub: "ou 249 € TTC/an — économisez 17 %",
     highlight: false,
     badge: null,
     features: [
       { label: "Tout ce qui est inclus dans Standard+", ok: true },
-      { label: "Mise en avant des annonces", ok: true },
-      { label: "Dashboard analytique complet", ok: true },
-      { label: "Support prioritaire 7j/7", ok: true },
-      { label: "Accès API WeSafe", ok: true },
-      { label: "Annonces Last Minute", ok: true },
-      { label: "Publications illimitées", ok: true },
-      { label: "Statistiques avancées", ok: true },
-      { label: "Badge entreprise vérifiée", ok: true },
+      { label: "Annonces illimitées", ok: true },
       { label: "Génération de contrats", ok: true },
+      { label: "Répertoire candidats", ok: true },
+      { label: "Annonces prioritaires", ok: true },
+      { label: "Messagerie interne candidatures", ok: true },
+      { label: "Messagerie de support prioritaire", ok: true },
+      { label: "Badge entreprise vérifiée", ok: true },
     ],
     cta: "Choisir Premium",
-    ctaHref: "/auth/login",
+    ctaHref: "/auth/login?next=%2Fdashboard%2Fbilling",
     ctaVariant: "outline",
   },
+] as const;
+
+/** Tableau comparatif de /tarifs (une ligne par fonctionnalité, valeurs Standard / Standard+ / Premium). */
+export const COMPANY_COMPARE = [
+  { label: "Offres publiées", values: ["3 par mois", "10 par mois", "Illimitées"] },
+  { label: "Suivi des candidatures", values: [true, true, true] },
+  { label: "Annonces prioritaires", values: [false, true, true] },
+  { label: "Messagerie interne candidatures", values: [false, true, true] },
+  { label: "Badge entreprise vérifiée", values: [false, true, true] },
+  { label: "Génération de contrats", values: [false, false, true] },
+  { label: "Répertoire candidats", values: [false, false, true] },
+  { label: "Support", values: ["Email", "Prioritaire", "Prioritaire"] },
+  { label: "Crédits Last Minute", values: ["En option", "En option", "En option"] },
 ] as const;
 
 export const ADD_ONS = [
@@ -79,7 +97,7 @@ export const ADD_ONS = [
     desc: "10 crédits pour publier des annonces urgentes (délai < 7 jours). Valables 12 mois.",
     price: "30,00 € TTC",
     detail: "3,00 € / crédit",
-    req: "Standard+ ou Premium requis",
+    req: "Disponible sur toutes les formules",
   },
   {
     icon: Megaphone,
@@ -87,7 +105,7 @@ export const ADD_ONS = [
     desc: "Mettez une annonce en avant dans les résultats de recherche et sur la page d'accueil.",
     price: "À partir de 9,99 € TTC",
     detail: "1 sem. · 2 sem. · 1 mois",
-    req: "Disponible sur tous les plans",
+    req: "Disponible sur toutes les formules",
   },
 ] as const;
 
@@ -114,7 +132,7 @@ export const FAQ = [
   },
   {
     q: "Je suis un centre de formation ou un formateur, comment rejoindre WeSafe ?",
-    a: "L'inscription se fait dans l'application WeSafe. Un centre choisit « Centre de formation » et fait vérifier ses documents (NDA, K-bis, URSSAF, RC pro) ; la formule Standard est gratuite. Un formateur fait vérifier ses spécialités, puis rejoint un centre sur invitation ou postule à ses offres.",
+    a: "Un centre s'inscrit sur le site ou dans l'application WeSafe (« Centre de formation »), puis fait vérifier ses documents (NDA, K-bis, URSSAF, RC pro) ; la formule Standard est gratuite. Un formateur fait vérifier ses spécialités, puis rejoint un centre sur invitation ou postule à ses offres.",
   },
   {
     q: "Comment est géré le paiement ?",
