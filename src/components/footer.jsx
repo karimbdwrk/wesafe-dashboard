@@ -1,102 +1,77 @@
 import Link from "next/link";
 
+import { AppStoreBadges } from "@/components/app-store-badges";
+import { FooterSection } from "@/components/footer-section";
 import { WesafeLogo } from "@/components/wesafe-logo";
+
+/* Plan du site : regroupé par public plutôt que par type de page. */
+const SECTIONS = [
+  {
+    title: "Candidats",
+    links: [
+      { label: "Offres d'emploi", href: "/jobs" },
+      { label: "Formations", href: "/formations" },
+      { label: "Créer un compte", href: "/auth/register?role=candidate" },
+    ],
+  },
+  {
+    title: "Professionnels",
+    links: [
+      { label: "Tarifs", href: "/tarifs" },
+      { label: "Inscrire mon entreprise", href: "/auth/register?role=pro" },
+      { label: "Inscrire mon centre de formation", href: "/auth/register?role=center" },
+      { label: "Se connecter", href: "/auth/login" },
+    ],
+  },
+  {
+    title: "WeSafe",
+    links: [
+      { label: "À propos", href: "/a-propos" },
+      { label: "Blog", href: "/blog" },
+      { label: "Contact", href: "/contact" },
+      { label: "Support", href: "mailto:support@wesafeapp.fr" },
+    ],
+  },
+  {
+    title: "Légal",
+    links: [
+      { label: "Mentions légales", href: "/mentions-legales" },
+      { label: "Confidentialité", href: "/politique-de-confidentialite" },
+      { label: "CGU", href: "/conditions-generales-d-utilisation" },
+      { label: "CGV", href: "/conditions-generales-de-vente" },
+      { label: "Supprimer mon compte", href: "/supprimer-mon-compte" },
+    ],
+  },
+];
 
 export function Footer() {
   return (
-    <footer id="contact" className="relative border-border/60 border-t bg-secondary/30 py-16">
-      <div className="mx-auto max-w-7xl px-6">
-        <div className="grid gap-10 md:grid-cols-4">
-          <div className="md:col-span-1">
-            <Link href="/" className="flex items-center">
-              <WesafeLogo width={116} height={39} className="h-9 w-auto" />
+    <footer className="border-border/60 border-t bg-secondary/30">
+      <div className="mx-auto max-w-7xl px-6 pt-14 pb-8 md:pt-16">
+        <div className="grid gap-10 md:grid-cols-4 md:gap-8 lg:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))]">
+          <div className="max-w-xs md:col-span-4 md:max-w-none lg:col-span-1 lg:max-w-xs">
+            <Link href="/" aria-label="WeSafe, accueil" className="inline-flex">
+              <WesafeLogo width={116} height={39} className="h-8 w-auto" />
             </Link>
-            <p className="mt-4 text-muted-foreground text-sm leading-relaxed">
+            <p className="mt-4 max-w-xs text-[0.875rem] text-muted-foreground leading-relaxed">
               La plateforme de recrutement dédiée aux professionnels de la sécurité privée.
             </p>
+            <p className="mt-6 mb-3 font-semibold text-[0.75rem] text-foreground tracking-[0.01em]">
+              Téléchargez l'application
+            </p>
+            <AppStoreBadges height={36} />
           </div>
 
-          <div>
-            <h4 className="text-eyebrow text-[0.75rem] text-foreground">Produit</h4>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li>
-                <Link href="/tarifs" className="text-muted-foreground text-sm transition-colors hover:text-foreground">
-                  Tarifs
-                </Link>
-              </li>
-              <li>
-                <Link href="/jobs" className="text-muted-foreground text-sm transition-colors hover:text-foreground">
-                  Offres d'emploi
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/formations"
-                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                >
-                  Formations
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-eyebrow text-[0.75rem] text-foreground">Entreprise</h4>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li>
-                <Link href="/blog" className="text-muted-foreground text-sm transition-colors hover:text-foreground">
-                  Blog
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="text-muted-foreground text-sm transition-colors hover:text-foreground">
-                  Contact
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="text-eyebrow text-[0.75rem] text-foreground">Légal</h4>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li>
-                <Link
-                  href="/mentions-legales"
-                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                >
-                  Mentions légales
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/politique-de-confidentialite"
-                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                >
-                  Politique de confidentialité
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/conditions-generales-d-utilisation"
-                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                >
-                  Conditions générales d'utilisation
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/conditions-generales-de-vente"
-                  className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                >
-                  Conditions générales de vente
-                </Link>
-              </li>
-            </ul>
-          </div>
+          <nav aria-label="Plan du site" className="border-border/60 border-t md:contents md:border-0">
+            {SECTIONS.map((section) => (
+              <FooterSection key={section.title} {...section} />
+            ))}
+          </nav>
         </div>
 
-        <div className="mt-12 border-border/60 border-t pt-8 text-center">
-          <p className="text-muted-foreground text-sm">© {new Date().getFullYear()} WeSafe. Tous droits réservés.</p>
+        <div className="mt-10 flex flex-col gap-2 border-border/60 border-t pt-6 text-[0.75rem] text-muted-foreground md:mt-14 md:flex-row md:items-center md:justify-between">
+          <p>© {new Date().getFullYear()} WeSafe Recruitment. Tous droits réservés.</p>
+          <p>Recrutement dans la sécurité privée, en France.</p>
         </div>
       </div>
     </footer>
