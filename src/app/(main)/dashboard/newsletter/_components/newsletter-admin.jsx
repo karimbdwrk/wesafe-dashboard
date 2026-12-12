@@ -24,6 +24,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { NEWSLETTER_ROLE_BY_KEY, NEWSLETTER_ROLES } from "@/lib/newsletter";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -34,21 +35,9 @@ import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 100;
 
-const ROLES = {
-  candidat: { label: "Candidat", className: "bg-primary/10 text-primary" },
-  company: { label: "Entreprise", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-};
+const ROLES = NEWSLETTER_ROLE_BY_KEY;
 
-const FILTERS = [
-  { key: "all", label: "Tous" },
-  { key: "candidat", label: "Candidats" },
-  { key: "company", label: "Entreprises" },
-];
-
-const chartConfig = {
-  candidat: { label: "Candidats", color: "var(--primary)" },
-  company: { label: "Entreprises", color: "oklch(0.78 0.15 75)" },
-};
+const chartConfig = Object.fromEntries(NEWSLETTER_ROLES.map((r) => [r.key, { label: r.plural, color: r.color }]));
 
 const plural = (n, word) => `${n.toLocaleString("fr-FR")} ${word}${n > 1 ? "s" : ""}`;
 const frDate = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
@@ -171,18 +160,20 @@ function SignupChart({ subscribers }) {
         key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
         label: d.toLocaleDateString("fr-FR", { month: "short" }),
         full: d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }),
-        candidat: 0,
-        company: 0,
+        ...Object.fromEntries(NEWSLETTER_ROLES.map((r) => [r.key, 0])),
       };
     });
     const byKey = Object.fromEntries(months.map((m) => [m.key, m]));
     for (const s of subscribers) {
       const m = byKey[s.created_at?.slice(0, 7)];
-      if (m && (s.role === "candidat" || s.role === "company")) m[s.role] += 1;
+      const role = ROLES[s.role] ? s.role : "other";
+      if (m) m[role] += 1;
     }
     return months;
   }, [subscribers]);
-  const total = series.reduce((n, m) => n + m.candidat + m.company, 0);
+  const total = series.reduce((n, m) => n + NEWSLETTER_ROLES.reduce((k, r) => k + m[r.key], 0), 0);
+  // Seuls les profils présents sur la période apparaissent dans le graphique et la légende
+  const shown = NEWSLETTER_ROLES.filter((r) => series.some((m) => m[r.key] > 0));
 
   return (
     <Surface
@@ -199,8 +190,9 @@ function SignupChart({ subscribers }) {
             content={<ChartTooltipContent labelFormatter={(_, p) => p?.[0]?.payload?.full} />}
           />
           <ChartLegend content={<ChartLegendContent />} />
-          <Bar dataKey="candidat" stackId="a" fill="var(--color-candidat)" radius={[0, 0, 4, 4]} />
-          <Bar dataKey="company" stackId="a" fill="var(--color-company)" radius={[4, 4, 0, 0]} />
+          {shown.map((r) => (
+            <Bar key={r.key} dataKey={r.key} stackId="a" fill={`var(--color-${r.key})`} />
+          ))}
         </BarChart>
       </ChartContainer>
     </Surface>
@@ -245,8 +237,11 @@ export function NewsletterAdmin() {
       list.filter((s) => new Date(s.created_at) >= from && new Date(s.created_at) < to).length;
     return {
       total: list.length,
-      candidat: list.filter((s) => s.role === "candidat").length,
-      company: list.filter((s) => s.role === "company").length,
+      byRole: Object.fromEntries(
+        NEWSLETTER_ROLES.map((r) => [r.key, list.filter((s) => (ROLES[s.role] ? s.role : "other") === r.key).length]),
+      ),
+      candidates: list.filter((s) => ROLES[s.role]?.group === "candidates").length,
+      pros: list.filter((s) => ROLES[s.role]?.group === "pros").length,
       month: count(thisMonth, new Date(8.64e15)),
       previous: count(lastMonth, thisMonth),
       monthName: thisMonth.toLocaleDateString("fr-FR", { month: "long" }),
@@ -258,10 +253,12 @@ export function NewsletterAdmin() {
 
   const query = search.trim().toLowerCase();
   const visible = subscribers.filter(
-    (s) => (filter === "all" || s.role === filter) && (!query || s.email?.toLowerCase().includes(query)),
+    (s) =>
+      (filter === "all" || (ROLES[s.role] ? s.role : "other") === filter) &&
+      (!query || s.email?.toLowerCase().includes(query)),
   );
   const scopeLabel = [
-    filter === "all" ? "tous les profils" : FILTERS.find((f) => f.key === filter).label.toLowerCase(),
+    filter === "all" ? "tous les profils" : ROLES[filter].plural.toLowerCase(),
     query && `recherche « ${search.trim()} »`,
   ]
     .filter(Boolean)
@@ -300,8 +297,16 @@ export function NewsletterAdmin() {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Chiffres clés">
         <Stat label="Abonnés" value={stats.total.toLocaleString("fr-FR")} detail="Toutes les inscriptions" />
-        <Stat label="Candidats" value={stats.candidat.toLocaleString("fr-FR")} detail={share(stats.candidat)} />
-        <Stat label="Entreprises" value={stats.company.toLocaleString("fr-FR")} detail={share(stats.company)} />
+        <Stat
+          label="Candidats"
+          value={stats.candidates.toLocaleString("fr-FR")}
+          detail={`${share(stats.candidates)} · débutants inclus`}
+        />
+        <Stat
+          label="Professionnels"
+          value={stats.pros.toLocaleString("fr-FR")}
+          detail="Entreprises, centres et formateurs"
+        />
         <Stat
           label={`Nouveaux en ${stats.monthName}`}
           value={stats.month.toLocaleString("fr-FR")}
@@ -321,7 +326,15 @@ export function NewsletterAdmin() {
               setFilter(k);
               setLimit(PAGE_SIZE);
             }}
-            options={FILTERS.map((f) => ({ ...f, count: f.key === "all" ? null : stats[f.key] }))}
+            options={[
+              { key: "all", label: "Tous" },
+              // Profils sans abonné masqués, sauf celui actuellement filtré
+              ...NEWSLETTER_ROLES.filter((r) => stats.byRole[r.key] > 0 || r.key === filter).map((r) => ({
+                key: r.key,
+                label: r.plural,
+                count: stats.byRole[r.key],
+              })),
+            ]}
           />
           <SearchField
             value={search}

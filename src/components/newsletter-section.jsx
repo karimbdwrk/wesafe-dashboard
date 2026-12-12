@@ -12,6 +12,7 @@ import { Reveal } from "@/components/landing/motion/reveal";
 import { spring } from "@/components/landing/motion/springs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NEWSLETTER_ROLES } from "@/lib/newsletter";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 export function NewsletterSection() {
@@ -90,18 +91,22 @@ export function NewsletterSection() {
                   )}
                 </AnimatePresence>
               </div>
-              <div className="relative sm:w-44">
+              <div className="relative w-full sm:w-56">
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                   required
+                  aria-label="Votre profil"
                   className="h-11 w-full appearance-none rounded-[16px] border border-input bg-background px-3 pr-8 text-foreground text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
                 >
                   <option value="" disabled>
                     Je suis…
                   </option>
-                  <option value="candidat">Candidat</option>
-                  <option value="company">Entreprise</option>
+                  {NEWSLETTER_ROLES.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.option}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-3 h-4 w-4 text-muted-foreground opacity-50" />
               </div>
