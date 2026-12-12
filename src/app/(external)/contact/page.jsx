@@ -1,44 +1,176 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import Link from "next/link";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle, ChevronDown, Mail, MapPin, Phone, Send } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { ArrowUpRight, Check, ChevronRight, Loader2, Mail, MapPin, Phone } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Press } from "@/components/landing/motion/press";
+import { spring } from "@/components/landing/motion/springs";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { cn } from "@/lib/utils";
 
 // Table Supabase attendue : contact_messages
 // Colonnes : id, name, email, subject, message, created_at
 
+const CONTACT_EMAIL = "contact@wesafeapp.fr";
+
 const SUBJECTS = [
   "Question générale",
   "Support technique",
-  "Partenariat entreprise",
+  "Entreprise / partenariat",
+  "Centre de formation",
   "Candidature / recrutement",
   "Presse & médias",
   "Autre",
 ];
 
 const FormSchema = z.object({
-  name: z.string().min(2, { message: "Veuillez entrer votre nom complet." }),
-  email: z.string().email({ message: "Veuillez entrer une adresse email valide." }),
-  subject: z.string().min(1, { message: "Veuillez choisir un sujet." }),
-  message: z.string().min(10, {
-    message: "Votre message doit contenir au moins 10 caractères.",
-  }),
+  name: z.string().trim().min(2, { message: "Indiquez votre nom complet." }),
+  email: z.string().trim().email({ message: "Cette adresse email ne semble pas valide." }),
+  subject: z.string().min(1, { message: "Choisissez un sujet." }),
+  message: z.string().trim().min(10, { message: "Votre message doit contenir au moins 10 caractères." }),
 });
 
-export default function ContactPage() {
-  const [sent, setSent] = useState(false);
+const CHANNELS = [
+  { icon: Mail, label: "Email", value: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` },
+  { icon: Phone, label: "Téléphone", value: "+33 7 56 94 40 60", href: "tel:+33756944060" },
+  { icon: MapPin, label: "Adresse", value: "Paris, France" },
+];
 
-  const form = useForm({
+const SHORTCUTS = [
+  { label: "Formules et tarifs", href: "/tarifs" },
+  { label: "Trouver une formation", href: "/formations" },
+  { label: "Supprimer mon compte", href: "/supprimer-mon-compte" },
+];
+
+export default function ContactPage() {
+  const [sentTo, setSentTo] = useState(null);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="mt-16 min-h-screen bg-background">
+        <header className="mx-auto max-w-6xl px-6 pt-12 pb-10 md:pt-16 md:pb-14">
+          <p className="text-eyebrow text-primary">Contact</p>
+          <h1 className="mt-3 text-balance font-(family-name:--font-heading) font-bold text-[2.5rem] text-foreground leading-[1.05] tracking-[-0.03em] md:text-[3.5rem]">
+            Une question ? Écrivez-nous.
+          </h1>
+          <p className="mt-4 max-w-2xl text-body-lg text-muted-foreground">
+            Une personne de l'équipe vous répond, généralement sous 24&nbsp;h en jours ouvrés.
+          </p>
+        </header>
+
+        <div className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
+          <section
+            aria-label="Formulaire de contact"
+            className="rounded-[28px] border border-border/70 bg-card p-6 shadow-[0_24px_60px_-40px_rgb(0_0_0/0.25)] md:p-10"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {sentTo ? (
+                <Sent key="sent" email={sentTo} onReset={() => setSentTo(null)} />
+              ) : (
+                <ContactForm key="form" onSent={setSentTo} />
+              )}
+            </AnimatePresence>
+          </section>
+
+          <aside className="space-y-10">
+            <div>
+              <h2 className="px-1 font-semibold text-[0.8125rem] text-muted-foreground">Nous joindre directement</h2>
+              <ul className="mt-2 divide-y divide-border/60 overflow-hidden rounded-[22px] border border-border/70 bg-card">
+                {CHANNELS.map((c) => (
+                  <li key={c.label}>
+                    <ChannelRow {...c} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h2 className="px-1 font-semibold text-[0.8125rem] text-muted-foreground">
+                Votre réponse est peut-être ici
+              </h2>
+              <ul className="mt-2 divide-y divide-border/60 overflow-hidden rounded-[22px] border border-border/70 bg-card">
+                {SHORTCUTS.map((s) => (
+                  <li key={s.href}>
+                    <Link
+                      href={s.href}
+                      className="group flex h-12 items-center justify-between gap-3 px-4 font-medium text-[0.9375rem] text-foreground outline-none transition-colors [-webkit-tap-highlight-color:transparent] hover:bg-muted/50 focus-visible:bg-muted/60 active:bg-muted"
+                    >
+                      {s.label}
+                      <ChevronRight
+                        className="size-4 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </MotionConfig>
+  );
+}
+
+/* ─── Coordonnées : ligne de liste groupée ─── */
+
+function ChannelRow({ icon: Icon, label, value, href }) {
+  const content = (
+    <>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+        <Icon className="size-4 text-primary" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.75rem] text-muted-foreground">{label}</span>
+        <span className="block truncate font-medium text-[0.9375rem] text-foreground">{value}</span>
+      </span>
+      {href && (
+        <ArrowUpRight
+          className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
+          aria-hidden="true"
+        />
+      )}
+    </>
+  );
+  const base = "flex items-center gap-3 px-4 py-3";
+  if (!href) return <div className={base}>{content}</div>;
+  return (
+    <a
+      href={href}
+      className={cn(
+        base,
+        "group outline-none transition-colors [-webkit-tap-highlight-color:transparent] hover:bg-muted/50 focus-visible:bg-muted/60 active:bg-muted",
+      )}
+    >
+      {content}
+    </a>
+  );
+}
+
+/* ─── Formulaire ─── */
+
+const FIELD =
+  "block w-full rounded-xl border border-input bg-background px-4 text-[1rem] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 dark:bg-input/30";
+
+function ContactForm({ onSent }) {
+  const {
+    register,
+    control,
+    handleSubmit,
+    setFocus,
+    formState: { errors, isSubmitting },
+  } = useForm({
     resolver: zodResolver(FormSchema),
+    // Validation au fil de la saisie, une fois le champ quitté : pas d'erreur avant d'avoir essayé
+    mode: "onTouched",
     defaultValues: { name: "", email: "", subject: "", message: "" },
   });
 
@@ -51,205 +183,264 @@ export default function ContactPage() {
       .insert([{ ...data, id: contactMessageId, created_at: createdAt }]);
 
     if (error) {
-      toast.error("Erreur lors de l'envoi", {
-        description: "Veuillez réessayer ou nous contacter par email.",
+      toast.error("Le message n'a pas pu être envoyé", {
+        description: `Réessayez dans un instant ou écrivez-nous à ${CONTACT_EMAIL}.`,
       });
       return;
     }
 
-    setSent(true);
+    onSent(data.email);
 
     supabase.functions
       .invoke("send-contact-email", {
-        body: {
-          ...data,
-          contact_message_id: contactMessageId,
-          created_at: createdAt,
-        },
+        body: { ...data, contact_message_id: contactMessageId, created_at: createdAt },
       })
       .then(({ error: emailError }) => {
         if (emailError) console.error("[send-contact-email] erreur:", emailError);
       });
   };
 
+  // ⌘/Ctrl + Entrée depuis le message : envoi direct
+  const submitOnShortcut = (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      handleSubmit(onSubmit)();
+    }
+  };
+
   return (
-    <div className="mt-14 min-h-screen bg-background">
-      {/* Hero */}
-      <section className="border-border border-b bg-card/50 py-20">
-        <div className="mx-auto max-w-7xl px-6 text-center">
-          <p className="font-medium text-primary text-sm uppercase tracking-widest">Contact</p>
-          <h1 className="mt-4 font-[family-name:var(--font-heading)] font-bold text-4xl text-foreground md:text-5xl">
-            Une question ? Écrivez-nous
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-            Notre équipe vous répond dans les meilleurs délais, généralement sous 24h.
-          </p>
-        </div>
-      </section>
+    <motion.form
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={spring.ui}
+      onSubmit={handleSubmit(onSubmit, (errs) => setFocus(Object.keys(errs)[0]))}
+      noValidate
+      className="space-y-6"
+    >
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Field id="name" label="Nom complet" error={errors.name}>
+          <input
+            id="name"
+            autoComplete="name"
+            placeholder="Jean Dupont"
+            aria-invalid={Boolean(errors.name)}
+            aria-describedby={errors.name ? "name-error" : undefined}
+            className={cn(FIELD, "h-12")}
+            {...register("name")}
+          />
+        </Field>
+        <Field id="email" label="Adresse email" error={errors.email}>
+          <input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            spellCheck={false}
+            placeholder="jean@exemple.fr"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "email-error" : undefined}
+            className={cn(FIELD, "h-12")}
+            {...register("email")}
+          />
+        </Field>
+      </div>
 
-      <section className="mx-auto grid max-w-6xl gap-12 px-6 py-16 lg:grid-cols-3">
-        {/* Infos de contact */}
-        <aside className="space-y-8">
-          <div>
-            <h2 className="mb-6 font-semibold text-foreground text-lg">Nos coordonnées</h2>
-            <ul className="space-y-5">
-              <li className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  <Mail className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground text-sm">Email</p>
-                  <a
-                    href="mailto:contact@wesafe.fr"
-                    className="text-muted-foreground text-sm transition-colors hover:text-primary"
-                  >
-                    contact@wesafeapp.fr
-                  </a>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  <Phone className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground text-sm">Téléphone</p>
-                  <a
-                    href="tel:+33756944060"
-                    className="text-muted-foreground text-sm transition-colors hover:text-primary"
-                  >
-                    +33 7 56 94 40 60
-                  </a>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  <MapPin className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground text-sm">Adresse</p>
-                  <p className="text-muted-foreground text-sm">Paris, France</p>
-                </div>
-              </li>
-            </ul>
-          </div>
+      <Controller
+        control={control}
+        name="subject"
+        render={({ field }) => (
+          <SubjectPicker
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            inputRef={field.ref}
+            error={errors.subject}
+          />
+        )}
+      />
 
-          <div className="space-y-2 rounded-xl border border-border bg-card p-5">
-            <p className="font-medium text-foreground text-sm">⏱ Temps de réponse</p>
-            <p className="text-muted-foreground text-sm">
-              Nous répondons généralement sous <strong className="text-foreground">24h</strong> en jours ouvrés.
-            </p>
-          </div>
-        </aside>
+      <Field id="message" label="Message" error={errors.message}>
+        <textarea
+          id="message"
+          rows={6}
+          placeholder="Décrivez votre demande…"
+          onKeyDown={submitOnShortcut}
+          aria-invalid={Boolean(errors.message)}
+          aria-describedby={errors.message ? "message-error" : undefined}
+          className={cn(FIELD, "min-h-40 resize-y py-3 leading-relaxed")}
+          {...register("message")}
+        />
+      </Field>
 
-        {/* Formulaire */}
-        <div className="lg:col-span-2">
-          {sent ? (
-            <div className="flex h-full min-h-80 flex-col items-center justify-center gap-4 rounded-xl border border-border bg-card p-12 text-center">
-              <CheckCircle className="h-12 w-12 text-primary" />
-              <h2 className="font-semibold text-foreground text-xl">Message envoyé !</h2>
-              <p className="max-w-sm text-muted-foreground">
-                Merci de nous avoir contactés. Nous vous répondrons dans les plus brefs délais.
-              </p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSent(false);
-                  form.reset();
-                }}
-              >
-                Envoyer un autre message
-              </Button>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-border bg-card p-8">
-              <h2 className="mb-6 font-semibold text-foreground text-lg">Envoyer un message</h2>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <FormField
-                      control={form.control}
-                      name="name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Nom complet</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Jean Dupont" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Adresse email</FormLabel>
-                          <FormControl>
-                            <Input type="email" placeholder="jean@exemple.fr" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+      <div className="flex flex-col-reverse items-stretch gap-4 pt-1 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[0.8125rem] text-muted-foreground">
+          Vos données servent uniquement à vous répondre.{" "}
+          <Link href="/politique-de-confidentialite" className="text-primary underline-offset-2 hover:underline">
+            Confidentialité
+          </Link>
+        </p>
+        <Press className="w-full sm:w-auto">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 font-semibold text-[0.9375rem] text-primary-foreground outline-none transition-opacity focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-70 sm:w-auto"
+          >
+            {isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+            {isSubmitting ? "Envoi…" : "Envoyer le message"}
+          </button>
+        </Press>
+      </div>
+    </motion.form>
+  );
+}
 
-                  <FormField
-                    control={form.control}
-                    name="subject"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Sujet</FormLabel>
-                        <FormControl>
-                          <div className="relative">
-                            <select
-                              {...field}
-                              className="flex h-9 w-full appearance-none rounded-md border border-input bg-transparent px-3 py-1 pr-8 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                            >
-                              <option value="">Choisir un sujet…</option>
-                              {SUBJECTS.map((s) => (
-                                <option key={s} value={s}>
-                                  {s}
-                                </option>
-                              ))}
-                            </select>
-                            <ChevronDown className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-3 h-4 w-4 text-muted-foreground opacity-50" />
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="message"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Message</FormLabel>
-                        <FormControl>
-                          <textarea
-                            {...field}
-                            rows={5}
-                            placeholder="Décrivez votre demande…"
-                            className="flex w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <Button type="submit" className="w-full gap-2" disabled={form.formState.isSubmitting}>
-                    <Send className="h-4 w-4" />
-                    {form.formState.isSubmitting ? "Envoi en cours…" : "Envoyer le message"}
-                  </Button>
-                </form>
-              </Form>
-            </div>
-          )}
-        </div>
-      </section>
+function Field({ id, label, error, children }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block px-0.5 font-semibold text-[0.875rem] text-foreground">
+        {label}
+      </label>
+      {children}
+      <FieldError id={`${id}-error`} error={error} />
     </div>
+  );
+}
+
+function FieldError({ id, error }) {
+  return (
+    <AnimatePresence initial={false}>
+      {error && (
+        <motion.p
+          id={id}
+          role="alert"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={spring.snappy}
+          className="mt-2 px-0.5 text-[0.8125rem] text-destructive"
+        >
+          {error.message}
+        </motion.p>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/* ─── Sujet : pastilles à choix unique (un tap au lieu d'une liste déroulante) ─── */
+
+function SubjectPicker({ value, onChange, onBlur, inputRef, error }) {
+  return (
+    <div>
+      <p id="subject-label" className="mb-2 px-0.5 font-semibold text-[0.875rem] text-foreground">
+        Sujet
+      </p>
+      <div
+        {...{
+          role: "radiogroup",
+          "aria-labelledby": "subject-label",
+          "aria-invalid": Boolean(error),
+          "aria-describedby": error ? "subject-error" : undefined,
+        }}
+        className="flex flex-wrap gap-2"
+      >
+        {SUBJECTS.map((s, i) => {
+          const active = s === value;
+          return (
+            <button
+              key={s}
+              ref={i === 0 ? inputRef : undefined}
+              type="button"
+              {...{ role: "radio", "aria-checked": active }}
+              // Un seul arrêt de tabulation dans le groupe : la pastille choisie (ou la première)
+              tabIndex={active || (!value && i === 0) ? 0 : -1}
+              onClick={() => onChange(s)}
+              onBlur={onBlur}
+              onKeyDown={(e) => {
+                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                if (!step) return;
+                e.preventDefault();
+                const next = SUBJECTS[(i + step + SUBJECTS.length) % SUBJECTS.length];
+                onChange(next);
+                e.currentTarget.parentElement?.children[SUBJECTS.indexOf(next)]?.focus();
+              }}
+              className={cn(
+                "relative h-10 rounded-full border px-4 font-semibold text-[0.875rem] outline-none transition-[color,border-color] [-webkit-tap-highlight-color:transparent] focus-visible:ring-[3px] focus-visible:ring-ring/40 active:opacity-70",
+                active
+                  ? "border-transparent text-background"
+                  : error
+                    ? "border-destructive/50 text-foreground hover:bg-muted/60"
+                    : "border-border text-foreground hover:bg-muted/60",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="contact-subject"
+                  transition={spring.ui}
+                  className="absolute inset-0 rounded-full bg-foreground"
+                />
+              )}
+              <span className="relative">{s}</span>
+            </button>
+          );
+        })}
+      </div>
+      <FieldError id="subject-error" error={error} />
+    </div>
+  );
+}
+
+/* ─── Confirmation ─── */
+
+function Sent({ email, onReset }) {
+  const rootRef = useRef(null);
+  const headingRef = useRef(null);
+  useEffect(() => {
+    // Le focus suit le changement d'écran : lecteurs d'écran et clavier ne restent pas sur un bouton disparu
+    headingRef.current?.focus({ preventScroll: true });
+    // La carte rétrécit : si son haut est passé sous l'en-tête fixe, on la ramène juste en dessous
+    const top = rootRef.current?.closest("section")?.getBoundingClientRect().top ?? 0;
+    if (top < 80) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: window.scrollY + top - 96, behavior: reduce ? "auto" : "smooth" });
+    }
+  }, []);
+
+  return (
+    <motion.div
+      ref={rootRef}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={spring.ui}
+      className="flex min-h-96 flex-col items-center justify-center py-8 text-center"
+    >
+      <motion.span
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ ...spring.snappy, delay: 0.08 }}
+        className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground"
+      >
+        <Check className="size-8" strokeWidth={2.5} aria-hidden="true" />
+      </motion.span>
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="mt-6 font-semibold text-[1.5rem] text-foreground tracking-[-0.02em] outline-none"
+      >
+        Message envoyé
+      </h2>
+      <p className="mt-2 max-w-sm text-[0.9375rem] text-muted-foreground leading-relaxed">
+        Merci. Nous vous répondrons à <span className="font-medium text-foreground">{email}</span>, généralement sous
+        24&nbsp;h.
+      </p>
+      <button
+        type="button"
+        onClick={onReset}
+        className="mt-8 inline-flex h-10 items-center rounded-full bg-muted px-5 font-semibold text-[0.875rem] text-foreground outline-none transition-colors hover:bg-muted/70 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:opacity-70"
+      >
+        Envoyer un autre message
+      </button>
+    </motion.div>
   );
 }

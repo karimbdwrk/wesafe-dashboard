@@ -8,7 +8,7 @@ const ORGANIZATION_JSON_LD = {
   url: "https://wesafeapp.fr",
   logo: "https://wesafeapp.fr/wesafe-recruitment-logo.svg",
   description: "Plateforme de recrutement dédiée au secteur de la sécurité privée.",
-  email: "contact@wesafe.fr",
+  email: "contact@wesafeapp.fr",
 };
 
 export default function ExternalLayout({ children }: { children: React.ReactNode }) {
