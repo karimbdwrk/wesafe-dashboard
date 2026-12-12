@@ -52,7 +52,7 @@ export default function CenterJobOfferPage() {
   const [applicants, setApplicants] = useState([]);
   const [labels, setLabels] = useState({});
   const [centerVerified, setCenterVerified] = useState(false);
-  const [canRecruit, setCanRecruit] = useState(true);
+  const [quota, setQuota] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -72,7 +72,10 @@ export default function CenterJobOfferPage() {
     setApplicants(appsRes.data ?? []);
     setLabels(Object.fromEntries(cats.map((c) => [c.code, c.label])));
     setCenterVerified(center?.status === "verified");
-    setCanRecruit((Array.isArray(usage) ? usage[0] : usage)?.can_recruit ?? true);
+    const row = Array.isArray(usage) ? usage[0] : usage;
+    setQuota(
+      row?.max_trainer_offers != null ? { used: row.trainer_offers_30d ?? 0, max: row.max_trainer_offers } : null,
+    );
   }, [id, router]);
 
   useEffect(() => {
@@ -138,7 +141,11 @@ export default function CenterJobOfferPage() {
     load();
   }
 
-  const canPublish = centerVerified && canRecruit;
+  // Republier une offre publiée dans les 30 derniers jours ne consomme pas de place
+  const publishedRecently =
+    !!offer.published_at && Date.now() - new Date(offer.published_at).getTime() < 30 * 24 * 3600 * 1000;
+  const quotaReached = !!quota && quota.used >= quota.max && !publishedRecently;
+  const canPublish = centerVerified && !quotaReached;
 
   const toReview = applicants.filter((a) => a.status === "applied").length;
 
@@ -217,7 +224,7 @@ export default function CenterJobOfferPage() {
           <p>
             {!centerVerified
               ? "Vous pourrez publier dès que votre centre sera vérifié."
-              : "La publication d'offres de formateur est réservée à l'offre Premium."}
+              : `Vous avez publié ${quota?.max} offres sur les 30 derniers jours, le maximum de votre abonnement.`}
             {centerVerified && (
               <Link
                 href="/dashboard/abonnement-centre"

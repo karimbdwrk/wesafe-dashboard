@@ -3,7 +3,8 @@
  * Copie de wesafe-app/constants/centerPlans.js : garder les deux alignés.
  * Les limites sont appliquées en base (migration phase 7 de l'app) : ces
  * valeurs ne servent qu'à l'affichage. Les limites portent sur les sessions
- * publiées simultanément et les formateurs rattachés, jamais sur les réservations.
+ * publiées simultanément, les formateurs rattachés et les offres de formateur
+ * publiées sur 30 jours glissants, jamais sur les réservations.
  */
 
 export const CENTER_PLANS = [
@@ -15,7 +16,12 @@ export const CENTER_PLANS = [
     priceYearly: null,
     hasStats: false,
     hasMessaging: false,
-    features: ["3 sessions actives", "3 formateurs rattachés", "Réservations illimitées"],
+    features: [
+      "3 sessions actives",
+      "3 formateurs rattachés",
+      "3 offres de formateur sur 30 jours",
+      "Réservations illimitées",
+    ],
   },
   {
     key: "center_plus",
@@ -29,6 +35,7 @@ export const CENTER_PLANS = [
     features: [
       "15 sessions actives",
       "15 formateurs rattachés",
+      "10 offres de formateur sur 30 jours",
       "Badge « Centre vérifié »",
       "Rappels J-7 et J-1 aux inscrits",
       "Statistiques d'activité",
@@ -46,7 +53,7 @@ export const CENTER_PLANS = [
     hasMessaging: true,
     features: [
       "Sessions et formateurs illimités",
-      "Recrutement de formateurs",
+      "Offres de formateur illimitées",
       "Mise en avant dans le catalogue",
       "Tous les avantages Plus",
     ],

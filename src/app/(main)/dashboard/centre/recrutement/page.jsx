@@ -26,10 +26,10 @@ const FILTERS = [
   { key: "closed", label: "Clôturées" },
 ];
 
-/** Offres « Formateur … » du centre (publication réservée à l'offre Premium). */
+/** Offres « Formateur … » du centre (quota de publications sur 30 jours glissants selon l'offre). */
 export default function CenterJobOffersPage() {
   const [offers, setOffers] = useState(null);
-  const [canRecruit, setCanRecruit] = useState(true);
+  const [quota, setQuota] = useState(null);
   const [filter, setFilter] = useState("published");
 
   useEffect(() => {
@@ -46,7 +46,8 @@ export default function CenterJobOffersPage() {
       if (error) toast.error("Impossible de charger vos offres.");
       const list = data ?? [];
       setOffers(list);
-      setCanRecruit((Array.isArray(usage) ? usage[0] : usage)?.can_recruit ?? true);
+      const row = Array.isArray(usage) ? usage[0] : usage;
+      if (row?.max_trainer_offers != null) setQuota({ used: row.trainer_offers_30d ?? 0, max: row.max_trainer_offers });
       if (!list.some((o) => o.status === "published") && list.some((o) => o.status === "draft")) setFilter("draft");
     }
     load();
@@ -71,11 +72,13 @@ export default function CenterJobOffersPage() {
         }
       />
 
-      {!canRecruit && (
+      {quota && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary/6 p-4 ring-1 ring-primary/20 ring-inset">
           <Sparkles className="size-5 shrink-0 text-primary" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-sm">
-            La publication d&apos;offres est réservée à l&apos;offre Premium. Vous pouvez déjà préparer vos brouillons.
+            {quota.used >= quota.max
+              ? `Vous avez publié ${quota.max} offres sur les 30 derniers jours, le maximum de votre abonnement. Une place se libère 30 jours après chaque publication.`
+              : `${quota.used} offre${quota.used > 1 ? "s" : ""} publiée${quota.used > 1 ? "s" : ""} sur ${quota.max} possibles sur 30 jours glissants.`}
           </p>
           <Button size="sm" variant="outline" asChild className="rounded-full">
             <Link href="/dashboard/abonnement-centre">Voir les offres</Link>

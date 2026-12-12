@@ -425,7 +425,11 @@ function VerifiedHome({ center, documents, usage, pendingBookings, trainings }) 
               href="/dashboard/centre/recrutement"
               icon={Briefcase}
               title="Recruter des formateurs"
-              subtitle={usage?.can_recruit ? undefined : "Avec l'offre Premium"}
+              subtitle={
+                usage?.max_trainer_offers != null
+                  ? `${usage.trainer_offers_30d ?? 0}/${usage.max_trainer_offers} offres sur 30 jours`
+                  : undefined
+              }
               className="py-3"
             />
           </ListGroup>

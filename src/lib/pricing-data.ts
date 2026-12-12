@@ -156,7 +156,7 @@ export const FAQ_GROUPS = [
       },
       {
         q: "Quelle formule choisir pour mon centre ?",
-        a: "Standard (gratuit) permet 3 sessions publiées en même temps et 3 formateurs rattachés. Plus (39 €/mois ou 390 €/an) passe à 15 et ajoute le badge « Centre vérifié », les rappels J-7 et J-1 aux inscrits et les statistiques. Premium (79 €/mois ou 790 €/an) lève toutes les limites, ouvre le recrutement de formateurs et met vos formations en avant dans le catalogue. Les réservations sont illimitées sur toutes les formules.",
+        a: "Standard (gratuit) permet 3 sessions publiées en même temps, 3 formateurs rattachés et 3 offres de recrutement de formateur sur 30 jours glissants. Plus (39 €/mois ou 390 €/an) passe à 15 sessions et 15 formateurs, 10 offres de formateur, et ajoute le badge « Centre vérifié », les rappels J-7 et J-1 aux inscrits et les statistiques. Premium (79 €/mois ou 790 €/an) lève toutes les limites, y compris sur les offres de formateur, et met vos formations en avant dans le catalogue. Les réservations sont illimitées sur toutes les formules.",
       },
       {
         q: "WeSafe prend-il une commission sur les réservations ?",
