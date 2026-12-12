@@ -13,7 +13,7 @@ import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { spring } from "@/components/landing/motion/springs";
 import { CENTER_PLANS, yearlyDiscount } from "@/constants/centerPlans";
-import { ADD_ONS, COMPANY_COMPARE, FAQ, PLANS } from "@/lib/pricing-data";
+import { ADD_ONS, COMPANY_COMPARE, FAQ_GROUPS, PLANS } from "@/lib/pricing-data";
 import { cn } from "@/lib/utils";
 
 const AUDIENCES = [
@@ -215,9 +215,16 @@ export function PricingPage() {
                 Questions fréquentes
               </h2>
             </Reveal>
-            <Reveal className="mt-10 rounded-[28px] border border-border/70 bg-card px-6 md:px-8">
-              <FaqAccordion items={FAQ} />
-            </Reveal>
+            <div className="mt-10 space-y-10">
+              {FAQ_GROUPS.map((g) => (
+                <Reveal key={g.title}>
+                  <h3 className="px-1 font-semibold text-[0.8125rem] text-muted-foreground">{g.title}</h3>
+                  <div className="mt-2 rounded-[28px] border border-border/70 bg-card px-6 md:px-8">
+                    <FaqAccordion items={g.items} />
+                  </div>
+                </Reveal>
+              ))}
+            </div>
           </div>
         </section>
 

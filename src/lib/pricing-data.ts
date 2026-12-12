@@ -109,37 +109,94 @@ export const ADD_ONS = [
   },
 ] as const;
 
-export const FAQ = [
+/*
+ * FAQ de /tarifs, groupée par public. Inspirée de wesafe-app/app/faq.jsx et faqpro.jsx
+ * (formulée pour le site) : garder les chiffres alignés sur PLANS, ADD_ONS et les CGV.
+ */
+export const FAQ_GROUPS = [
   {
-    q: "Les candidats doivent-ils payer quoi que ce soit ?",
-    a: "Non, jamais. L'inscription, la consultation des offres, les candidatures et la messagerie sont entièrement gratuits pour les candidats. Aucune carte bancaire n'est demandée.",
+    title: "Entreprises",
+    items: [
+      {
+        q: "Combien d'offres puis-je publier ?",
+        a: "Cela dépend de votre formule : 3 offres par mois avec Standard (gratuit), 10 par mois avec Standard+ et un nombre illimité avec Premium. Le quota se calcule sur les 30 derniers jours, annonces Last Minute comprises.",
+      },
+      {
+        q: "Que m'apportent Standard+ et Premium ?",
+        a: "Standard+ met vos offres en avant dans les résultats (annonces prioritaires), ouvre la messagerie interne avec les candidats, le support prioritaire et le badge entreprise vérifiée. Premium ajoute les offres illimitées, la génération de contrats (signature et tampon de l'entreprise inclus, signature électronique par le candidat) et le répertoire des candidats que vous avez scannés par QR code.",
+      },
+      {
+        q: "Comment souscrire ou changer de formule ?",
+        a: "Les abonnements se gèrent uniquement sur wesafeapp.fr, depuis la page Facturation de votre espace entreprise ; dans l'application, « Abonnement » vous y conduit. Le passage à une formule supérieure prend effet immédiatement, au prorata. Une formule inférieure s'applique à la prochaine date de renouvellement.",
+      },
+      {
+        q: "Comment résilier mon abonnement ?",
+        a: "Depuis la page Facturation de votre espace entreprise sur le site. La résiliation prend effet à la fin de la période déjà payée (à l'échéance annuelle pour un abonnement annuel) : vous gardez les fonctionnalités de votre formule jusqu'à cette date, puis passez automatiquement à Standard, gratuit.",
+      },
+      {
+        q: "Quelles sont les conditions d'engagement ?",
+        a: "Aucun engagement pour les abonnements mensuels. L'abonnement annuel est payé en une fois pour 12 mois et n'est pas remboursable, sauf dans les 14 jours (droit de rétractation légal). Les détails sont dans nos CGV.",
+      },
+      {
+        q: "Comment fonctionnent les annonces Last Minute ?",
+        a: "Ce sont des missions urgentes (début dans moins de 7 jours) mises en avant dans l'onglet Last Minute des candidats. Chaque publication consomme 1 crédit : le pack de 10 crédits coûte 30 € (3 € l'annonce), ou 5 € à l'unité. Les crédits sont disponibles sur toutes les formules et valables 12 mois.",
+      },
+      {
+        q: "Que faut-il pour publier ma première offre ?",
+        a: "Un compte entreprise validé : logo, description, adresse, SIRET, représentant légal, extrait K-bis de moins de 3 mois, signature et tampon. Notre équipe vérifie le dossier sous 24 à 48 heures ouvrées et vous prévient dès qu'il est validé.",
+      },
+    ],
   },
   {
-    q: "Comment fonctionnent les crédits Last Minute ?",
-    a: "Un crédit est consommé à chaque publication d'une annonce Last Minute (délai de mission < 7 jours). Les crédits achetés sont valables 12 mois et non transférables. Les crédits non utilisés à expiration sont perdus sans remboursement.",
+    title: "Centres de formation",
+    items: [
+      {
+        q: "Je suis un centre de formation ou un formateur, comment rejoindre WeSafe ?",
+        a: "Un centre s'inscrit sur le site ou dans l'application WeSafe (« Centre de formation »), puis fait vérifier ses documents (NDA, K-bis, URSSAF, RC pro) ; la formule Standard est gratuite. Un formateur fait vérifier ses spécialités, puis rejoint un centre sur invitation ou postule à ses offres.",
+      },
+      {
+        q: "Quelle formule choisir pour mon centre ?",
+        a: "Standard (gratuit) permet 3 sessions publiées en même temps et 3 formateurs rattachés. Plus (39 €/mois ou 390 €/an) passe à 15 et ajoute le badge « Centre vérifié », les rappels J-7 et J-1 aux inscrits et les statistiques. Premium (79 €/mois ou 790 €/an) lève toutes les limites, ouvre le recrutement de formateurs et met vos formations en avant dans le catalogue. Les réservations sont illimitées sur toutes les formules.",
+      },
+      {
+        q: "WeSafe prend-il une commission sur les réservations ?",
+        a: "Non. Les inscrits règlent la formation directement auprès du centre : seul l'abonnement est payant. Il se souscrit et se modifie sur wesafeapp.fr, depuis la page Abonnement de l'espace centre.",
+      },
+    ],
   },
   {
-    q: "Puis-je changer de formule à tout moment ?",
-    a: "Oui. Vous pouvez passer à une formule supérieure à tout moment (prise d'effet immédiate, facturation au prorata). La rétrogradation prend effet à la prochaine date de renouvellement.",
+    title: "Candidats",
+    items: [
+      {
+        q: "Les candidats doivent-ils payer quoi que ce soit ?",
+        a: "Non, jamais. L'inscription, la vérification du profil, les candidatures, les contrats et la messagerie sont gratuits pour les candidats. Aucune carte bancaire n'est demandée.",
+      },
+      {
+        q: "WeSafe gère-t-il le paiement des missions ?",
+        a: "Non. La rémunération se règle directement entre le candidat et l'entreprise. WeSafe s'occupe de la mise en relation et des contrats de mission.",
+      },
+      {
+        q: "Comment réserver une formation ?",
+        a: "Parcourez le catalogue des formations sur le site ou dans l'application, puis réservez votre place depuis l'application WeSafe. Le centre confirme votre réservation et vous réglez la formation directement auprès de lui, avec le financement de votre choix s'il l'accepte (CPF, France Travail, OPCO).",
+      },
+    ],
   },
   {
-    q: "Quelles sont les conditions d'engagement ?",
-    a: "Aucun engagement pour les abonnements mensuels. L'abonnement annuel est payé en une fois et non remboursable, sauf dans les 14 jours (droit de rétractation légal). Les détails complets sont dans nos CGV.",
-  },
-  {
-    q: "Comment réserver une formation ?",
-    a: "Parcourez le catalogue des formations sur le site ou dans l'application, puis réservez votre place depuis l'application WeSafe. Le centre confirme votre réservation et vous réglez la formation directement auprès de lui, avec le financement de votre choix s'il l'accepte (CPF, France Travail, OPCO).",
-  },
-  {
-    q: "Je suis un centre de formation ou un formateur, comment rejoindre WeSafe ?",
-    a: "Un centre s'inscrit sur le site ou dans l'application WeSafe (« Centre de formation »), puis fait vérifier ses documents (NDA, K-bis, URSSAF, RC pro) ; la formule Standard est gratuite. Un formateur fait vérifier ses spécialités, puis rejoint un centre sur invitation ou postule à ses offres.",
-  },
-  {
-    q: "Comment est géré le paiement ?",
-    a: "Les paiements sont traités de manière sécurisée par Stripe (certifié PCI-DSS niveau 1). WeSafe ne stocke aucune donnée bancaire. Vous recevez une facture pour chaque transaction.",
-  },
-  {
-    q: "Où trouver les détails complets sur les tarifs et conditions ?",
-    a: "Toutes les conditions tarifaires, les modalités de paiement et les règles de remboursement sont détaillées dans nos Conditions Générales de Vente.",
+    title: "Paiement et factures",
+    items: [
+      {
+        q: "Comment est géré le paiement ?",
+        a: "Les paiements sont traités par Stripe (certifié PCI-DSS niveau 1) : WeSafe ne stocke aucune donnée bancaire. Une facture est émise pour chaque paiement et reste disponible depuis la page Facturation de votre espace.",
+      },
+      {
+        q: "Où trouver les conditions complètes ?",
+        a: "Les conditions tarifaires, les modalités de paiement et les règles de remboursement sont détaillées dans nos Conditions générales de vente. Pour toute autre question, écrivez-nous depuis la page Contact : nous répondons sous 24 heures ouvrées.",
+      },
+    ],
   },
 ] as const;
+
+/** Liste à plat (JSON-LD FAQPage). */
+export const FAQ: readonly { q: string; a: string }[] = FAQ_GROUPS.flatMap(
+  (g): readonly { q: string; a: string }[] => g.items,
+);
