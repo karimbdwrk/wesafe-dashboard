@@ -173,7 +173,17 @@ function ContractVisual() {
       <div className="mt-5 flex items-end justify-between gap-3 border-border/70 border-t pt-4">
         <div>
           <p className="text-[0.625rem] text-muted-foreground uppercase tracking-[0.06em]">Signature</p>
-          <p className="mt-1 font-[cursive] text-foreground/80 text-lg italic leading-none">M. Diallo</p>
+          {/* Paraphe manuscrit stylisé : aucun nom, juste un tracé */}
+          <svg viewBox="0 0 120 36" className="mt-1 h-8 w-28 text-foreground/75" fill="none" aria-hidden="true">
+            <path
+              d="M4 26c6-10 10-18 14-18s-2 20 3 20 8-16 12-16-1 14 4 14 6-10 10-10 1 9 5 9 9-12 15-12c4 0-3 10 1 10 5 0 9-6 14-6 4 0 6 3 10 3 6 0 11-4 18-6"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path d="M30 31c18-2 40-3 62-2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+          </svg>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1 font-semibold text-[0.6875rem] text-emerald-600 dark:text-emerald-400">
           <Check className="h-3 w-3" />
