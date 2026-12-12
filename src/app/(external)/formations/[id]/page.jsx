@@ -3,10 +3,9 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArrowLeft, BadgeCheck, Building2, CalendarDays, Clock, Globe, Info, Mail, MapPin, Phone } from "lucide-react";
+import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Globe, Mail, MapPin, Phone } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
-import { Button } from "@/components/ui/button";
 import { FUNDING_OPTIONS, formatPrice, formatSessionDates, locationLabel } from "@/lib/training/catalog";
 import {
   excerpt,
@@ -111,6 +110,23 @@ export default async function FormationPage({ params }) {
   const center = training.training_centers;
   const funding = FUNDING_OPTIONS.filter((f) => training.funding_options?.includes(f.code));
   const address = training.location_type === "remote" ? null : formatAddress(training);
+  const next = training.openSessions[0];
+
+  const facts = [
+    {
+      label: "Lieu",
+      value:
+        training.location_type === "remote"
+          ? "À distance"
+          : `${training.city || "Communiqué par le centre"}${training.location_type === "hybrid" ? ` · ${locationLabel("hybrid")}` : ""}`,
+    },
+    training.duration_hours && {
+      label: "Durée",
+      value: `${Number(training.duration_hours).toLocaleString("fr-FR")} heures`,
+    },
+    training.price_cents != null && { label: "Prix", value: formatPrice(training.price_cents) },
+    next && { label: "Prochaine session", value: formatSessionDates(next.start_date, next.end_date) },
+  ].filter(Boolean);
 
   return (
     <div className="mt-16 min-h-screen bg-background">
@@ -120,193 +136,229 @@ export default async function FormationPage({ params }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd(training)).replace(/</g, "\\u003c") }}
       />
 
-      <div className="mx-auto max-w-5xl px-6 py-10">
+      <div className="mx-auto max-w-6xl px-6 pt-6 pb-20 md:pt-10">
         <Link
           href="/formations"
-          className="mb-6 inline-flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
+          className="-ml-1.5 inline-flex h-9 items-center gap-0.5 rounded-full pr-3 pl-1.5 font-medium text-[0.9375rem] text-primary transition-colors hover:bg-primary/10 active:opacity-60"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Toutes les formations
+          <ChevronLeft className="size-5" aria-hidden="true" />
+          Formations
         </Link>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
-          <div className="min-w-0 space-y-8">
+        <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
+          <article className="min-w-0">
             <header>
               {training.training_categories?.label && (
-                <p className="mb-2 font-medium text-primary text-sm uppercase tracking-wider">
+                <p className="font-semibold text-[0.8125rem] text-primary tracking-[0.01em]">
                   {training.training_categories.label}
                 </p>
               )}
-              <h1 className="font-(family-name:--font-heading) font-bold text-3xl text-foreground md:text-4xl">
+              <h1 className="mt-2 text-balance font-(family-name:--font-heading) font-bold text-[2rem] text-foreground leading-[1.1] tracking-[-0.025em] md:text-[2.5rem]">
                 {training.title}
               </h1>
-              <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground text-sm">
-                <li className="flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4" aria-hidden="true" />
-                  {training.location_type === "remote"
-                    ? "À distance"
-                    : training.city || "Lieu communiqué par le centre"}
-                  {training.location_type === "hybrid" && ` · ${locationLabel("hybrid")}`}
-                </li>
-                {training.duration_hours && (
-                  <li className="flex items-center gap-1.5">
-                    <Clock className="h-4 w-4" aria-hidden="true" />
-                    {Number(training.duration_hours).toLocaleString("fr-FR")} heures
-                  </li>
-                )}
-                {training.price_cents != null && (
-                  <li className="font-semibold text-foreground">{formatPrice(training.price_cents)}</li>
-                )}
-              </ul>
+              {center && (
+                <Link
+                  href={`/centres/${training.center_id}`}
+                  className="mt-3 inline-flex items-center gap-1.5 text-[0.9375rem] text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {center.name}
+                  {hasVerifiedBadge(center.subscription_status) && (
+                    <BadgeCheck className="size-4 text-primary" aria-label="Centre vérifié" />
+                  )}
+                </Link>
+              )}
             </header>
 
-            {training.description && (
-              <section aria-labelledby="description-heading">
-                <h2 id="description-heading" className="mb-3 font-semibold text-foreground text-lg">
-                  Présentation
-                </h2>
-                <p className="whitespace-pre-line text-muted-foreground text-sm leading-7">{training.description}</p>
-              </section>
-            )}
+            <dl className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border border-border/70 bg-border/70 md:grid-cols-4">
+              {facts.map((f) => (
+                <div key={f.label} className="bg-card px-4 py-3.5">
+                  <dt className="text-[0.75rem] text-muted-foreground">{f.label}</dt>
+                  <dd className="mt-0.5 font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">
+                    {f.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
 
-            {training.prerequisites && (
-              <section aria-labelledby="prerequisites-heading">
-                <h2 id="prerequisites-heading" className="mb-3 font-semibold text-foreground text-lg">
-                  Prérequis
-                </h2>
-                <p className="whitespace-pre-line text-muted-foreground text-sm leading-7">{training.prerequisites}</p>
-              </section>
-            )}
-
-            <section aria-labelledby="sessions-heading">
-              <h2 id="sessions-heading" className="mb-3 font-semibold text-foreground text-lg">
-                Sessions ouvertes
-              </h2>
-              {training.openSessions.length > 0 ? (
-                <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
-                  {training.openSessions.map((s) => {
-                    const left = seatsLeft(s);
-                    return (
-                      <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                        <div>
-                          <p className="flex items-center gap-2 font-medium text-foreground">
-                            <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                            {formatSessionDates(s.start_date, s.end_date)}
-                          </p>
-                          {s.schedule_details && (
-                            <p className="mt-1 text-muted-foreground text-xs">{s.schedule_details}</p>
-                          )}
-                          {s.registration_deadline && (
-                            <p className="mt-1 text-muted-foreground text-xs">
-                              Inscriptions jusqu&apos;au {formatSessionDates(s.registration_deadline)}
-                            </p>
-                          )}
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs ${
-                            left <= 3
-                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-                              : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {left === 1 ? "Dernière place" : `${left} places restantes`}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="rounded-2xl border border-border border-dashed px-5 py-6 text-muted-foreground text-sm">
-                  Aucune session ouverte à la réservation pour le moment.
-                </p>
+            <div className="mt-10 space-y-10">
+              {training.description && (
+                <Section id="description" title="Présentation">
+                  <p className="whitespace-pre-line text-[0.9375rem] text-foreground/90 leading-relaxed">
+                    {training.description}
+                  </p>
+                </Section>
               )}
-            </section>
 
-            {funding.length > 0 && (
-              <section aria-labelledby="funding-heading">
-                <h2 id="funding-heading" className="mb-3 font-semibold text-foreground text-lg">
-                  Financements acceptés
-                </h2>
-                <ul className="flex flex-wrap gap-2">
-                  {funding.map((f) => (
-                    <li key={f.code} className="rounded-full bg-muted px-3 py-1 text-muted-foreground text-sm">
-                      {f.label}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
+              {training.prerequisites && (
+                <Section id="prerequis" title="Prérequis">
+                  <p className="whitespace-pre-line text-[0.9375rem] text-foreground/90 leading-relaxed">
+                    {training.prerequisites}
+                  </p>
+                </Section>
+              )}
 
-          <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
-            <div className="space-y-4 rounded-2xl border border-primary/30 bg-card p-6">
-              <h2 className="font-semibold text-foreground">Réserver une session</h2>
-              <p className="text-muted-foreground text-sm leading-6">
-                La réservation se fait gratuitement dans l&apos;app WeSafe. Le centre confirme votre place, puis vous
-                réglez directement auprès de lui.
+              <Section id="sessions" title="Sessions ouvertes">
+                {training.openSessions.length > 0 ? (
+                  <ul className="divide-y divide-border/60 overflow-hidden rounded-[20px] border border-border/70 bg-card">
+                    {training.openSessions.map((s) => {
+                      const left = seatsLeft(s);
+                      return (
+                        <li key={s.id} className="flex items-start justify-between gap-4 px-5 py-4">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">
+                              {formatSessionDates(s.start_date, s.end_date)}
+                            </p>
+                            {s.schedule_details && (
+                              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{s.schedule_details}</p>
+                            )}
+                            {s.registration_deadline && (
+                              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
+                                Inscriptions jusqu&apos;au {formatSessionDates(s.registration_deadline)}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 font-medium text-[0.75rem] ${
+                              left <= 3
+                                ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {left === 1 ? "Dernière place" : `${left} places`}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-[0.9375rem] text-muted-foreground">
+                    Aucune session ouverte à la réservation pour le moment.
+                  </p>
+                )}
+              </Section>
+
+              {funding.length > 0 && (
+                <Section id="financements" title="Financements acceptés">
+                  <ul className="flex flex-wrap gap-1.5">
+                    {funding.map((f) => (
+                      <li
+                        key={f.code}
+                        className="rounded-full bg-muted px-3 py-1.5 font-medium text-[0.8125rem] text-foreground/80"
+                      >
+                        {f.label}
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
+            </div>
+          </article>
+
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-[24px] border border-border/70 bg-card p-6 shadow-[0_16px_40px_-24px_rgb(0_0_0/0.25)]">
+              <h2 className="text-headline text-foreground">Réserver une place</h2>
+              <p className="mt-2 text-[0.875rem] text-muted-foreground leading-relaxed">
+                Gratuit dans l&apos;app WeSafe. Le centre confirme votre place, puis vous réglez directement auprès de
+                lui.
               </p>
-              <AppStoreBadges height={40} />
+              <AppStoreBadges height={38} className="mt-5" />
             </div>
 
             {center && (
-              <div className="space-y-3 rounded-2xl border border-border bg-card p-6">
-                <p className="text-muted-foreground text-xs uppercase tracking-wider">Centre de formation</p>
+              <div className="overflow-hidden rounded-[24px] border border-border/70 bg-card">
                 <Link
                   href={`/centres/${training.center_id}`}
-                  className="flex items-center gap-2 font-semibold text-foreground hover:underline"
+                  className="group flex items-center gap-3 p-5 transition-colors hover:bg-muted/40"
                 >
-                  <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  {center.name}
-                  {hasVerifiedBadge(center.subscription_status) && (
-                    <BadgeCheck className="h-4 w-4 text-primary" aria-label="Centre vérifié" />
+                  {center.logo_url ? (
+                    // biome-ignore lint/performance/noImgElement: logo du bucket public
+                    <img
+                      src={center.logo_url}
+                      alt=""
+                      className="size-11 shrink-0 rounded-xl border border-border/60 bg-white object-cover"
+                    />
+                  ) : (
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted">
+                      <Building2 className="size-5 text-muted-foreground" aria-hidden="true" />
+                    </span>
                   )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[0.75rem] text-muted-foreground">Centre de formation</span>
+                    <span className="flex items-center gap-1 font-semibold text-[0.9375rem] text-foreground">
+                      <span className="truncate">{center.name}</span>
+                      {hasVerifiedBadge(center.subscription_status) && (
+                        <BadgeCheck className="size-4 shrink-0 text-primary" aria-label="Centre vérifié" />
+                      )}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </Link>
-                {address && <p className="text-muted-foreground text-sm">{address}</p>}
-                <ul className="space-y-2 text-sm">
+                <ul className="divide-y divide-border/60 border-border/60 border-t text-[0.875rem]">
+                  {address && <ContactRow icon={MapPin}>{address}</ContactRow>}
                   {center.phone && (
-                    <li className="flex items-center gap-2 text-muted-foreground">
-                      <Phone className="h-4 w-4" aria-hidden="true" />
-                      <a href={`tel:${center.phone}`} className="hover:text-foreground">
-                        {center.phone}
-                      </a>
-                    </li>
+                    <ContactRow icon={Phone} href={`tel:${center.phone}`}>
+                      {center.phone}
+                    </ContactRow>
                   )}
                   {center.email && (
-                    <li className="flex items-center gap-2 text-muted-foreground">
-                      <Mail className="h-4 w-4" aria-hidden="true" />
-                      <a href={`mailto:${center.email}`} className="break-all hover:text-foreground">
-                        {center.email}
-                      </a>
-                    </li>
+                    <ContactRow icon={Mail} href={`mailto:${center.email}`}>
+                      {center.email}
+                    </ContactRow>
                   )}
                   {center.website && (
-                    <li className="flex items-center gap-2 text-muted-foreground">
-                      <Globe className="h-4 w-4" aria-hidden="true" />
-                      <a
-                        href={websiteHref(center.website)}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="break-all hover:text-foreground"
-                      >
-                        {center.website.replace(/^https?:\/\//, "")}
-                      </a>
-                    </li>
+                    <ContactRow icon={Globe} href={websiteHref(center.website)} external>
+                      {center.website.replace(/^https?:\/\//, "")}
+                    </ContactRow>
                   )}
                 </ul>
-                <Button asChild variant="outline" size="sm" className="w-full">
-                  <Link href={`/centres/${training.center_id}`}>Voir le centre</Link>
-                </Button>
               </div>
             )}
 
-            <p className="flex gap-2 text-muted-foreground text-xs leading-5">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <p className="px-1 text-[0.75rem] text-muted-foreground leading-relaxed">
               Prix indicatif communiqué par le centre. WeSafe vérifie les documents légaux des centres et les
-              qualifications des formateurs assignés avant toute publication.
+              qualifications des formateurs avant toute publication.
             </p>
           </aside>
         </div>
       </div>
     </div>
+  );
+}
+
+function Section({ id, title, children }) {
+  return (
+    <section aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`} className="mb-3 font-semibold text-[1.125rem] text-foreground tracking-[-0.01em]">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function ContactRow({ icon: Icon, href, external, children }) {
+  const content = (
+    <>
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="min-w-0 break-words">{children}</span>
+    </>
+  );
+  return (
+    <li>
+      {href ? (
+        <a
+          href={href}
+          {...(external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}
+          className="flex gap-3 px-5 py-3 text-foreground transition-colors hover:bg-muted/40"
+        >
+          {content}
+        </a>
+      ) : (
+        <div className="flex gap-3 px-5 py-3 text-muted-foreground">{content}</div>
+      )}
+    </li>
   );
 }
