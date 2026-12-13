@@ -64,9 +64,20 @@ function decide(item, approve, reason = null) {
   }
 }
 
-/** Pièces d'un formateur pour une spécialité (identité comprise). */
+const PROFILE_ID_STATUS = {
+  verified: "validée",
+  pending: "en attente de vérification",
+  rejected: "refusée",
+};
+
+/**
+ * Pièces d'un formateur pour une spécialité : pièces de la catégorie et pièces
+ * communes (category_code NULL). La pièce d'identité est celle du profil
+ * candidat (migration 20261222090000 de l'app).
+ */
 function SpecialtyDocuments({ trainerId, categoryCode, categoryLabels }) {
   const [documents, setDocuments] = useState(null);
+  const [idStatus, setIdStatus] = useState(undefined);
 
   useEffect(() => {
     supabase
@@ -75,18 +86,33 @@ function SpecialtyDocuments({ trainerId, categoryCode, categoryLabels }) {
         "id, doc_type, category_code, file_path, number, issued_at, expires_at, status, rejection_reason, created_at",
       )
       .eq("trainer_id", trainerId)
-      .or(`category_code.eq.${categoryCode},doc_type.eq.identity`)
+      .or(`category_code.eq.${categoryCode},category_code.is.null`)
       .order("created_at", { ascending: false })
       .then(({ data, error }) => {
         if (error) toast.error("Impossible de charger les pièces du formateur.");
         setDocuments(data ?? []);
       });
+    supabase
+      .from("profiles")
+      .select("id_verification_status")
+      .eq("id", trainerId)
+      .maybeSingle()
+      .then(({ data }) => setIdStatus(data?.id_verification_status ?? null));
   }, [trainerId, categoryCode]);
 
   if (!documents) {
     return <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />;
   }
-  return <DocumentList documents={documents} statusMap={DOCUMENT_STATUS} categoryLabels={categoryLabels} />;
+  return (
+    <div className="flex flex-col gap-2">
+      {idStatus !== undefined && (
+        <p className="text-muted-foreground text-sm">
+          Pièce d&apos;identité du profil candidat : {PROFILE_ID_STATUS[idStatus] ?? "non envoyée"}
+        </p>
+      )}
+      <DocumentList documents={documents} statusMap={DOCUMENT_STATUS} categoryLabels={categoryLabels} />
+    </div>
+  );
 }
 
 function QueueItem({ item, categoryLabels, busy, onApprove, onReject }) {
