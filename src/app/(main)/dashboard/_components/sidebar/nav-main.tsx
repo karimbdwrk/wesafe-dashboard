@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import { ChevronRight, Lock, PlusCircleIcon } from "lucide-react";
+import { ChevronRight, Lock, Plus } from "lucide-react";
+import { motion } from "motion/react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
+import { spring } from "@/components/landing/motion/springs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
@@ -40,7 +41,32 @@ interface NavMainProps {
 }
 
 const IsComingSoon = () => (
-  <span className="ml-auto rounded-md bg-gray-200 px-2 py-1 text-xs dark:text-gray-800">Soon</span>
+  <span className="ml-auto rounded-full bg-muted px-2 py-0.5 font-medium text-[0.6875rem] text-muted-foreground">
+    Bientôt
+  </span>
+);
+
+/**
+ * Style des entrées : la teinte de survol de la barre (--sidebar-accent) est identique à son fond
+ * en mode clair, d'où un survol en surimpression légère et une sélection teintée de la couleur de marque.
+ */
+const NAV_BUTTON =
+  "relative isolate h-9 rounded-lg px-2.5 font-medium text-[0.875rem] text-sidebar-foreground/80 transition-colors hover:bg-foreground/[0.05] hover:text-sidebar-foreground active:bg-foreground/[0.08] data-[active=true]:bg-transparent data-[active=true]:font-semibold data-[active=true]:text-primary data-[state=open]:hover:bg-foreground/[0.05] [&>svg]:size-[18px] [&>svg]:text-sidebar-foreground/55 data-[active=true]:[&>svg]:text-primary [-webkit-tap-highlight-color:transparent]";
+
+/** Fond de l'entrée active : glisse d'une entrée à l'autre (spring, interruptible). */
+const ActivePill = () => (
+  <motion.span
+    layoutId="sidebar-active"
+    transition={spring.ui}
+    className="-z-10 absolute inset-0 rounded-lg bg-primary/10 dark:bg-primary/15"
+    aria-hidden="true"
+  />
+);
+
+const CountBadge = ({ count }: { count: number }) => (
+  <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-semibold text-[0.6875rem] text-primary-foreground tabular-nums">
+    {count > 99 ? "99+" : count}
+  </span>
 );
 
 /** Entrée de menu d'un centre non validé : visible mais inactive, un clic explique pourquoi. */
@@ -49,14 +75,14 @@ const LockedNavItem = ({ item }: { item: NavMainItem }) => (
     <SidebarMenuButton
       aria-disabled
       tooltip={`${item.title} · après validation`}
-      className="cursor-not-allowed opacity-50 hover:bg-transparent active:bg-transparent"
+      className={`${NAV_BUTTON} cursor-not-allowed opacity-50 hover:bg-transparent active:bg-transparent`}
       onClick={() =>
         toast("Disponible après la validation de votre centre", { description: centerLockMessage("pending") })
       }
     >
       {item.icon && <item.icon />}
       <span>{item.title}</span>
-      <Lock className="ml-auto size-3.5" aria-label="Verrouillé" />
+      <Lock className="ml-auto size-3.5!" aria-label="Verrouillé" />
     </SidebarMenuButton>
   </SidebarMenuItem>
 );
@@ -81,6 +107,7 @@ const NavItemExpanded = ({
               disabled={item.comingSoon}
               isActive={isActive(item.url, item.subItems)}
               tooltip={item.title}
+              className={NAV_BUTTON}
             >
               {item.icon && <item.icon />}
               <span>{item.title}</span>
@@ -93,8 +120,15 @@ const NavItemExpanded = ({
               aria-disabled={item.comingSoon}
               isActive={isActive(item.url)}
               tooltip={item.title}
+              className={NAV_BUTTON}
             >
-              <Link prefetch={false} href={item.url} target={item.newTab ? "_blank" : undefined}>
+              <Link
+                prefetch={false}
+                href={item.url}
+                target={item.newTab ? "_blank" : undefined}
+                aria-current={isActive(item.url) ? "page" : undefined}
+              >
+                {isActive(item.url) && <ActivePill />}
                 {item.icon && <item.icon />}
                 <span>{item.title}</span>
                 {item.comingSoon && <IsComingSoon />}
@@ -140,6 +174,7 @@ const NavItemCollapsed = ({
             disabled={item.comingSoon}
             tooltip={item.title}
             isActive={isActive(item.url, item.subItems)}
+            className={NAV_BUTTON}
           >
             {item.icon && <item.icon />}
             <span>{item.title}</span>
@@ -208,9 +243,9 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
                 <SidebarMenuButton
                   tooltip="Nouvelle offre"
                   onClick={handleNewOffer}
-                  className={`min-w-8 rounded-full bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground justify-center${!isCompanyActive ? " opacity-60" : ""}`}
+                  className={`h-9 min-w-8 justify-center rounded-full bg-primary font-semibold text-primary-foreground shadow-[0_6px_16px_-8px_var(--brand-glow,rgb(109_94_248/0.6))] transition-[background-color,transform] duration-100 hover:bg-primary/90 hover:text-primary-foreground active:scale-[0.98] active:bg-primary/90 active:text-primary-foreground motion-reduce:active:scale-100 [&>svg]:size-4${!isCompanyActive ? " opacity-60" : ""}`}
                 >
-                  <PlusCircleIcon />
+                  <Plus strokeWidth={2.5} />
                   <span>Nouvelle offre</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -220,9 +255,13 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
       )}
       {items.map((group) => (
         <SidebarGroup key={group.id}>
-          {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
+          {group.label && (
+            <SidebarGroupLabel className="px-2.5 font-semibold text-[0.75rem] text-sidebar-foreground/50">
+              {group.label}
+            </SidebarGroupLabel>
+          )}
           <SidebarGroupContent className="flex flex-col gap-2">
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               {group.items.map((item) => {
                 if (role === "center" && isCenterPathLocked(item.url, isCenterVerified)) {
                   return <LockedNavItem key={item.title} item={item} />;
@@ -232,9 +271,7 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
                   if (!item.subItems) {
                     const msgBadge =
                       item.url === "/dashboard/messages" && unreadMessages > 0 ? (
-                        <Badge className="ml-auto h-4 min-w-4 rounded-full px-1 text-[10px]">
-                          {unreadMessages > 99 ? "99+" : unreadMessages}
-                        </Badge>
+                        <CountBadge count={unreadMessages} />
                       ) : null;
                     return (
                       <SidebarMenuItem key={item.title}>
@@ -243,8 +280,15 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
                           aria-disabled={item.comingSoon}
                           tooltip={item.title}
                           isActive={isItemActive(item.url)}
+                          className={NAV_BUTTON}
                         >
-                          <Link prefetch={false} href={item.url} target={item.newTab ? "_blank" : undefined}>
+                          <Link
+                            prefetch={false}
+                            href={item.url}
+                            target={item.newTab ? "_blank" : undefined}
+                            aria-current={isItemActive(item.url) ? "page" : undefined}
+                          >
+                            {isItemActive(item.url) && <ActivePill />}
                             {item.icon && <item.icon />}
                             <span>{item.title}</span>
                             {msgBadge}
@@ -259,9 +303,7 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
                 // Expanded view
                 const expandedBadge =
                   item.url === "/dashboard/messages" && unreadMessages > 0 ? (
-                    <Badge className="ml-auto h-4 min-w-4 rounded-full px-1 text-[10px]">
-                      {unreadMessages > 99 ? "99+" : unreadMessages}
-                    </Badge>
+                    <CountBadge count={unreadMessages} />
                   ) : undefined;
                 return (
                   <NavItemExpanded

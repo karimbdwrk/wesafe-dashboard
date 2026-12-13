@@ -190,10 +190,10 @@ export const candidateSidebarItems: NavGroup[] = [
 export const sidebarItems: NavGroup[] = [
   {
     id: 1,
-    label: "Dashboard",
+    label: "Plateforme",
     items: [
       {
-        title: "Users",
+        title: "Utilisateurs",
         url: "/dashboard/users",
         icon: Users,
       },
@@ -246,7 +246,7 @@ export const sidebarItems: NavGroup[] = [
   },
   {
     id: 2,
-    label: "Analytics",
+    label: "Suivi",
     items: [
       // {
       //   title: "Email",

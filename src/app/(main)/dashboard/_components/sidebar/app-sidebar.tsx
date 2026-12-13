@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
-import { Command } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
 import {
@@ -17,7 +16,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { APP_CONFIG } from "@/config/app-config";
 import { LOGO_EVENT } from "@/lib/supabase/logo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
@@ -135,6 +133,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               <SidebarMenuButton
                 asChild
                 size="lg"
+                className="rounded-xl hover:bg-foreground/[0.05] active:bg-foreground/[0.08]"
                 tooltip={navUser.name || (role === "center" ? "Mon centre" : "Mon entreprise")}
               >
                 <Link prefetch={false} href={role === "center" ? "/dashboard/centre" : "/dashboard/company"}>
@@ -159,10 +158,26 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 </Link>
               </SidebarMenuButton>
             ) : (
-              <SidebarMenuButton asChild>
+              <SidebarMenuButton
+                asChild
+                size="lg"
+                className="rounded-xl hover:bg-foreground/[0.05] active:bg-foreground/[0.08]"
+                tooltip="WeSafe"
+              >
                 <Link prefetch={false} href="/dashboard/default">
-                  <Command />
-                  <span className="font-semibold text-base">{APP_CONFIG.name}</span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-primary to-brand-secondary">
+                    <Image src="/W-fff.svg" alt="" width={14} height={16} className="h-4 w-auto" aria-hidden="true" />
+                  </span>
+                  <span className="grid min-w-0 leading-tight">
+                    <span className="truncate font-semibold text-sm">WeSafe</span>
+                    <span className="truncate text-muted-foreground text-xs">
+                      {role === "candidate"
+                        ? "Espace candidat"
+                        : role === "admin"
+                          ? "Administration formation"
+                          : "Back-office"}
+                    </span>
+                  </span>
                 </Link>
               </SidebarMenuButton>
             )}
