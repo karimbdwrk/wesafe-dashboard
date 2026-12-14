@@ -48,7 +48,7 @@ const COMPANY_LINKS = [
   {
     label: "Messagerie",
     description: "Vos échanges avec les candidats",
-    href: "/dashboard/messages",
+    href: "/dashboard/messagerie",
     icon: MessageSquare,
     color: "bg-violet-500/10 text-violet-500",
   },

@@ -67,6 +67,11 @@ export const companySidebarItems: NavGroup[] = [
         icon: ClipboardList,
       },
       {
+        title: "Messagerie",
+        url: "/dashboard/messagerie",
+        icon: MessageSquare,
+      },
+      {
         title: "Statistiques",
         url: "/dashboard/analytics",
         icon: ChartColumn,
