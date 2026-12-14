@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
-import { CalendarPlus, MoreHorizontal, Pencil, Plus, UserMinus, UserPlus } from "lucide-react";
+import { CalendarPlus, ClipboardList, Lock, MoreHorizontal, Pencil, Plus, UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -28,7 +28,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { centerHasAttendanceSheet } from "@/constants/centerPlans";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { buildAttendanceSheetHtml } from "@/lib/training/attendance";
 import {
   currentUserId,
   FUNDING_OPTIONS,
@@ -94,7 +96,9 @@ export default function CenterTrainingPage() {
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from("trainings")
-      .select("*, training_sessions(*), training_trainers(trainer_id)")
+      .select(
+        "*, training_sessions(*), training_trainers(trainer_id), training_centers(name, nda_number, postcode, city, subscription_status)",
+      )
       .eq("id", id)
       .single();
     if (error) {
@@ -239,6 +243,46 @@ export default function CenterTrainingPage() {
       .eq("trainer_id", trainerId);
     if (error) return toastError(error, "Impossible de retirer ce formateur.");
     load();
+  }
+
+  // ─── Liste d'émargement (Plus, Premium) ─────────────────────────────────
+  const attendanceUnlocked = centerHasAttendanceSheet(training.training_centers?.subscription_status);
+
+  async function printAttendance(s) {
+    if (!attendanceUnlocked) {
+      router.push("/dashboard/abonnement-centre");
+      return;
+    }
+    // Fenêtre ouverte tout de suite (au clic) pour ne pas être bloquée par le navigateur
+    const win = window.open("", "_blank");
+    if (!win) return toast.error("Autorisez les fenêtres pop-up pour imprimer la liste d'émargement.");
+    win.document.write("<p style='font-family:sans-serif;padding:24px'>Préparation de la liste d'émargement…</p>");
+    const { data, error } = await supabase
+      .from("training_bookings")
+      .select("profiles(firstname, lastname)")
+      .eq("session_id", s.id)
+      .eq("status", "confirmed");
+    if (error) {
+      win.close();
+      return toastError(error, "Impossible de générer la liste d'émargement.");
+    }
+    const assigned = new Set((training.training_trainers ?? []).map((t) => t.trainer_id));
+    const trainerNames = team
+      .filter((t) => assigned.has(t.trainer_id))
+      .map((t) => [t.trainers?.profiles?.firstname, t.trainers?.profiles?.lastname].filter(Boolean).join(" "));
+    const html = buildAttendanceSheetHtml({
+      center: training.training_centers,
+      training,
+      session: s,
+      attendees: (data ?? []).map((b) => b.profiles).filter(Boolean),
+      trainerNames,
+    });
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    // Laisse le temps à la mise en page avant d'ouvrir l'impression (« Enregistrer en PDF »)
+    setTimeout(() => win.print(), 300);
   }
 
   // ─── Rendu ──────────────────────────────────────────────────────────────
@@ -402,6 +446,26 @@ export default function CenterTrainingPage() {
                     </span>
                     <Meter value={s.seats_taken} max={s.capacity} label="Places réservées" />
                   </span>
+                  {status !== "cancelled" && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 shrink-0 rounded-full"
+                      onClick={() => printAttendance(s)}
+                      title={
+                        attendanceUnlocked
+                          ? "Liste d'émargement (PDF)"
+                          : "Liste d'émargement : incluse dans les offres Plus et Premium"
+                      }
+                      aria-label={`Liste d'émargement de la session du ${formatSessionDates(s.start_date, s.end_date)}`}
+                    >
+                      {attendanceUnlocked ? (
+                        <ClipboardList className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
+                      )}
+                    </Button>
+                  )}
                   {active ? (
                     <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>

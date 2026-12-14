@@ -94,7 +94,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 
 - `auth/v1`, `auth/v2`, `dashboard/leads`, `dashboard/coming-soon`, `data/users.ts`, `jobs/_components/data.json` : restes du template.
 - `finance/` et `jobs/` réutilisent des copies de la data-table de `users/` (fichiers de ~2 000 lignes quasi identiques).
-- Le menu candidat est entièrement « bientôt ».
+- Espace candidat `/dashboard/candidat` (accueil, candidatures, formations, profil ; `src/lib/candidate/candidate.js`, layout `CandidateGuard`) : consultation seulement, postuler / messagerie / signature / documents restent dans l'app. `/dashboard/default` y redirige les candidats.
 - `src/proxy.disabled.ts` : middleware désactivé.
 - `checkIsSuperAdmin` et `server-actions.ts` contiennent `SUPERADMIN_ID` en dur.
 

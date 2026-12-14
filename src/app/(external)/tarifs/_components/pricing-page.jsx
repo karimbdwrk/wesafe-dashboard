@@ -79,8 +79,10 @@ const CENTER_ROWS = [
   { label: "Badge « Centre vérifié »", values: [false, true, true] },
   { label: "Rappels J-7 et J-1 aux inscrits", values: [false, true, true] },
   { label: "Statistiques d'activité", values: [false, true, true] },
+  { label: "Liste d'émargement PDF", values: [false, true, true] },
   { label: "Offres de formateur (30 jours glissants)", values: ["3", "10", "Illimitées"] },
   { label: "Mise en avant dans le catalogue", values: [false, false, true] },
+  { label: "Recyclages ciblés (candidats dont la carte expire)", values: [false, false, true] },
 ];
 
 const CANDIDATE_FEATURES = [
