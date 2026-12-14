@@ -9,7 +9,6 @@ import {
   Briefcase,
   CalendarClock,
   Car,
-  CheckCheck,
   CheckCircle,
   ChevronLeft,
   ChevronRight,
@@ -25,7 +24,6 @@ import {
   MessagesSquare,
   Phone,
   Plus,
-  Send,
   Shield,
   ShieldCheck,
   Trash2,
@@ -69,6 +67,8 @@ import { regions } from "@/constants/regions";
 import { formatSalary } from "@/constants/salary";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
+
+import { ChatSheet } from "../_components/chat/chat-sheet";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -1393,6 +1393,7 @@ function MessagingSheet({ open, onClose, application, companyId }) {
   const [newMsg, setNewMsg] = useState("");
   const [sending, setSending] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const scrollContainerRef = useRef(null);
   const pendingOptimisticRef = useRef(null);
   const _presenceChannelRef = useRef(null);
@@ -1573,6 +1574,7 @@ function MessagingSheet({ open, onClose, application, companyId }) {
 
       const msgs = data ?? [];
       setMessages(msgs);
+      setLoaded(true);
       scrollToBottom(false);
 
       // Marquer les messages du candidat comme lus
@@ -1709,7 +1711,7 @@ function MessagingSheet({ open, onClose, application, companyId }) {
 
   // ── Envoi de message ──────────────────────────────────────────────────────
   async function sendMessage() {
-    if (!newMsg.trim() || !companyId || !applyId) return;
+    if (!newMsg.trim() || sending || !companyId || !applyId) return;
 
     const content = newMsg.trim();
     const tempId = `temp_${Date.now()}`;
@@ -1821,8 +1823,7 @@ function MessagingSheet({ open, onClose, application, companyId }) {
   }
 
   // ── Indicateur de saisie ──────────────────────────────────────────────────
-  function handleTyping(e) {
-    const text = e.target.value;
+  function handleTyping(text) {
     setNewMsg(text);
 
     if (text.length > 0) {
@@ -1854,85 +1855,28 @@ function MessagingSheet({ open, onClose, application, companyId }) {
   }
 
   return (
-    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" className="flex w-full max-w-md flex-col gap-0 p-0">
-        <SheetHeader className="shrink-0 border-b px-5 py-4">
-          <div className="flex items-center gap-3">
-            <Avatar className="size-9">
-              <AvatarImage src={application?.profiles?.avatar_url} />
-              <AvatarFallback>
-                {getInitials(application?.profiles?.firstname, application?.profiles?.lastname)}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <SheetTitle className="font-semibold text-sm leading-tight">{candidateName || "Candidat"}</SheetTitle>
-              <p className="font-normal text-muted-foreground text-xs">{application?.jobs?.title}</p>
-            </div>
-          </div>
-        </SheetHeader>
-
-        {/* Messages */}
-        <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <div className="flex flex-col gap-3">
-            {messages.length === 0 && (
-              <p className="py-8 text-center text-muted-foreground text-sm">Aucun message pour l'instant.</p>
-            )}
-            {messages.map((msg) => {
-              const isMe = msg.sender_id === companyId;
-              return (
-                <div key={msg.id} className={`flex flex-col gap-0.5 ${isMe ? "items-end" : "items-start"}`}>
-                  <div
-                    className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-sm ${
-                      isMe
-                        ? "rounded-br-sm bg-primary text-primary-foreground"
-                        : "rounded-bl-sm bg-muted text-foreground"
-                    }`}
-                  >
-                    <p className="leading-snug">{msg.content}</p>
-                  </div>
-                  <div className="flex items-center gap-0.5 px-1">
-                    <span className="text-[10px] text-muted-foreground">
-                      {new Date(msg.created_at).toLocaleTimeString("fr-FR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                    {isMe && (
-                      <CheckCheck className={`size-3 ${msg.is_read ? "text-green-500" : "text-muted-foreground/50"}`} />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Indicateur de saisie du candidat */}
-            {isTyping && (
-              <div className="flex flex-col items-start gap-0.5">
-                <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2.5">
-                  <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/50 [animation-delay:0ms]" />
-                  <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/50 [animation-delay:150ms]" />
-                  <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/50 [animation-delay:300ms]" />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Input */}
-        <div className="flex shrink-0 gap-2 border-t px-4 py-3">
-          <Input
-            value={newMsg}
-            onChange={handleTyping}
-            placeholder="Écrire un message…"
-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-            className="flex-1"
-          />
-          <Button size="icon" onClick={sendMessage} disabled={sending || !newMsg.trim()}>
-            <Send className="size-4" />
-          </Button>
-        </div>
-      </SheetContent>
-    </Sheet>
+    <ChatSheet
+      open={open}
+      onOpenChange={(v) => !v && onClose()}
+      title={candidateName || "Candidat"}
+      subtitle={application?.jobs?.title}
+      avatarUrl={application?.profiles?.avatar_url}
+      meId={companyId}
+      loading={!loaded}
+      typing={isTyping}
+      messages={messages.map((m) => ({
+        id: m.id,
+        sender_id: m.sender_id,
+        text: m.content,
+        created_at: m.created_at,
+        is_read: m.is_read,
+        pending: String(m.id).startsWith("temp_"),
+      }))}
+      draft={newMsg}
+      onDraftChange={handleTyping}
+      onSend={sendMessage}
+      emptyHint="Écrivez au candidat : il recevra une notification dans l'app WeSafe."
+    />
   );
 }
 
