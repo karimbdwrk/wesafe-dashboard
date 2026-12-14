@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { Inbox, Phone } from "lucide-react";
+import { Inbox, MessageCircle, Phone } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -16,6 +16,7 @@ import {
   StatusPill,
 } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
+import { centerHasMessaging } from "@/constants/centerPlans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
   BOOKING_STATUS,
@@ -28,6 +29,7 @@ import {
 import { formatDate } from "@/lib/training/training";
 
 import { useConfirm } from "../_components/confirm-dialog";
+import { BookingChat } from "./_components/booking-chat";
 
 const initials = (p) =>
   [p?.firstname, p?.lastname]
@@ -47,6 +49,49 @@ export default function CenterBookingsPage() {
   const [bookings, setBookings] = useState(null);
   const [filter, setFilter] = useState("pending");
   const [busyId, setBusyId] = useState(null);
+  const [center, setCenter] = useState(null);
+  const [unread, setUnread] = useState({});
+  const [chatBooking, setChatBooking] = useState(null);
+  // Ouverture séparée de la réservation : la conversation garde son contenu pendant la fermeture
+  const [chatOpen, setChatOpen] = useState(false);
+
+  // Centre connecté (offre) et messages non lus par réservation
+  const loadMessaging = useCallback(async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+    const [{ data: c }, { data: rows }] = await Promise.all([
+      supabase.from("training_centers").select("id, subscription_status").eq("id", user.id).maybeSingle(),
+      supabase.from("training_booking_messages").select("booking_id").neq("sender_id", user.id).eq("is_read", false),
+    ]);
+    setCenter(c ?? { id: user.id, subscription_status: null });
+    const counts = {};
+    for (const r of rows ?? []) counts[r.booking_id] = (counts[r.booking_id] ?? 0) + 1;
+    setUnread(counts);
+  }, []);
+
+  useEffect(() => {
+    loadMessaging();
+  }, [loadMessaging]);
+
+  // Nouveau message d'un inscrit : le compteur de la réservation se met à jour
+  useEffect(() => {
+    if (!center?.id) return;
+    const channel = supabase
+      .channel(`center-booking-unread-${center.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "training_booking_messages" }, (payload) => {
+        const m = payload.new;
+        if (m.sender_id === center.id) return;
+        setUnread((u) => ({ ...u, [m.booking_id]: (u[m.booking_id] ?? 0) + 1 }));
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [center?.id]);
+
+  const clearUnread = useCallback((bookingId) => setUnread((u) => ({ ...u, [bookingId]: 0 })), []);
 
   const load = useCallback(async () => {
     // La RLS limite aux réservations des sessions du centre
@@ -193,7 +238,27 @@ export default function CenterBookingsPage() {
                         </a>
                       )}
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="relative rounded-full"
+                        onClick={() => {
+                          setChatBooking(b);
+                          setChatOpen(true);
+                        }}
+                        aria-label={
+                          unread[b.id] ? `Message, ${unread[b.id]} non lu${unread[b.id] > 1 ? "s" : ""}` : undefined
+                        }
+                      >
+                        <MessageCircle aria-hidden="true" />
+                        Message
+                        {unread[b.id] > 0 && (
+                          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-semibold text-[0.6875rem] text-primary-foreground tabular-nums">
+                            {unread[b.id] > 99 ? "99+" : unread[b.id]}
+                          </span>
+                        )}
+                      </Button>
                       {b.status === "pending" && isCurrent(b) && (
                         <>
                           <Button
@@ -236,6 +301,14 @@ export default function CenterBookingsPage() {
         </ListGroup>
       )}
       {confirmDialog}
+      <BookingChat
+        booking={chatBooking}
+        centerId={center?.id}
+        hasMessaging={centerHasMessaging(center?.subscription_status)}
+        open={chatOpen}
+        onOpenChange={setChatOpen}
+        onRead={clearUnread}
+      />
     </div>
   );
 }
