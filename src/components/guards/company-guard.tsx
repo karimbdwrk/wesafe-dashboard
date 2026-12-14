@@ -17,7 +17,7 @@ export function CompanyGuard({ children }: { children: React.ReactNode }) {
       } = await supabase.auth.getUser();
 
       if (!user) {
-        router.replace("/auth/login");
+        router.replace("/");
         return;
       }
 

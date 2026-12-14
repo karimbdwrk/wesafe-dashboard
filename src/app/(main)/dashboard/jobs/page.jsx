@@ -19,7 +19,7 @@ export default function Page() {
       const user = auth?.user;
       if (!user) {
         // Session absente ou expirée : reconnexion, puis retour sur la page
-        router.replace(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
+        router.replace("/");
         return;
       }
       const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();

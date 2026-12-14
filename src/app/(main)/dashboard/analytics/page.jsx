@@ -350,7 +350,7 @@ export default function AnalyticsPage() {
       } = await supabase.auth.getUser();
       if (!user) {
         // Session absente ou expirée : reconnexion, puis retour sur la page
-        router.replace(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
+        router.replace("/");
         return;
       }
 

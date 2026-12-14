@@ -30,7 +30,7 @@ export function CenterGuard({ children }: { children: React.ReactNode }) {
 
       if (!user) {
         clearUserRoleCookie();
-        router.replace(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
+        router.replace("/");
         return;
       }
 

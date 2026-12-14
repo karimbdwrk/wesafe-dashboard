@@ -22,7 +22,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
       } = await supabase.auth.getUser();
 
       if (!user) {
-        router.replace(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
+        router.replace("/");
         return;
       }
 
