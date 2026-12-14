@@ -13,6 +13,9 @@ const COMPANY_ONLY_ROUTES = [
   "/dashboard/company",
 ];
 
+// Espace candidat (le guard du layout vérifie la ligne profiles)
+const CANDIDATE_ROUTES = ["/dashboard/candidat"];
+
 // Espace centre de formation. Un centre n'a accès qu'à ces routes.
 const CENTER_ROUTES = ["/dashboard/centre", "/dashboard/abonnement-centre"];
 
@@ -31,6 +34,13 @@ export function middleware(request: NextRequest) {
   }
 
   if (userRole && matches(pathname, CENTER_ROUTES)) {
+    return NextResponse.redirect(new URL("/dashboard/default", request.url));
+  }
+
+  if (
+    (userRole === "company" || userRole === "admin" || userRole === "super_admin") &&
+    matches(pathname, CANDIDATE_ROUTES)
+  ) {
     return NextResponse.redirect(new URL("/dashboard/default", request.url));
   }
 

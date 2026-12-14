@@ -222,8 +222,10 @@ export default function DefaultPage() {
         .maybeSingle();
 
       if (profile) {
-        setUserName(`${profile.firstname ?? ""} ${profile.lastname ?? ""}`.trim() || null);
-        setRole("candidate");
+        // Candidat : espace dédié (/dashboard/candidat)
+        setUserRoleCookie("candidate");
+        router.replace("/dashboard/candidat");
+        return;
       }
 
       setLoading(false);
@@ -277,12 +279,7 @@ export default function DefaultPage() {
 
   return (
     <div className="relative">
-      {/* Contenu flouté pour les candidats */}
-      <div
-        className={`mx-auto max-w-4xl space-y-8 py-2 transition-all duration-300 ${
-          isCandidate ? "pointer-events-none select-none blur-sm" : ""
-        }`}
-      >
+      <div className="mx-auto max-w-4xl space-y-8 py-2">
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -344,20 +341,6 @@ export default function DefaultPage() {
           </section>
         )}
 
-        {/* CTA candidat (dans la zone floutée) */}
-        {!loading && isCandidate && (
-          <section>
-            <Card className="border-dashed bg-muted/30">
-              <CardContent className="p-6">
-                <p className="font-medium">Trouvez votre prochaine mission</p>
-                <p className="mt-0.5 text-muted-foreground text-sm">
-                  Parcourez les offres disponibles et postulez en quelques secondes.
-                </p>
-              </CardContent>
-            </Card>
-          </section>
-        )}
-
         {/* CTA admin */}
         {!loading && !isCompany && !isCandidate && (
           <section>
@@ -380,30 +363,6 @@ export default function DefaultPage() {
           </section>
         )}
       </div>
-
-      {/* Overlay candidat */}
-      {isCandidate && !loading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center">
-          <div className="mx-4 w-full max-w-md space-y-4 rounded-2xl border bg-background/80 p-8 text-center shadow-xl backdrop-blur-none">
-            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-violet-500/10">
-              <UserCircle className="size-7 text-violet-500" />
-            </div>
-            <div>
-              <h2 className="font-semibold text-lg">Espace non disponible sur web</h2>
-              <p className="mt-2 text-muted-foreground text-sm leading-relaxed">
-                Le dashboard web est réservé aux entreprises et administrateurs. Pour accéder à vos candidatures,
-                contrats et offres d'emploi, utilisez l'application mobile WeSafe.
-              </p>
-            </div>
-            <Button asChild className="w-full">
-              <Link href="/jobs">
-                <Briefcase className="mr-2 size-4" />
-                Voir les offres disponibles
-              </Link>
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

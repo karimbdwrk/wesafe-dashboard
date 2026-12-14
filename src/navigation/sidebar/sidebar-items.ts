@@ -9,6 +9,7 @@ import {
   ClipboardList,
   CreditCard,
   FileText,
+  GraduationCap,
   House,
   Inbox,
   type LucideIcon,
@@ -166,22 +167,40 @@ export const candidateSidebarItems: NavGroup[] = [
     id: 1,
     items: [
       {
-        title: "Offres d'emploi",
-        url: "/dashboard/jobs",
-        icon: Briefcase,
-        comingSoon: true,
+        title: "Accueil",
+        url: "/dashboard/candidat",
+        icon: House,
       },
       {
         title: "Mes candidatures",
-        url: "/dashboard/my-applications",
+        url: "/dashboard/candidat/candidatures",
         icon: ClipboardList,
-        comingSoon: true,
       },
       {
-        title: "Infos personnelles",
-        url: "/dashboard/profile",
+        title: "Mes formations",
+        url: "/dashboard/candidat/formations",
+        icon: GraduationCap,
+      },
+      {
+        title: "Mon profil",
+        url: "/dashboard/candidat/profil",
         icon: UserCircle,
-        comingSoon: true,
+      },
+    ],
+  },
+  {
+    id: 2,
+    label: "Explorer",
+    items: [
+      {
+        title: "Offres d'emploi",
+        url: "/jobs",
+        icon: Briefcase,
+      },
+      {
+        title: "Formations",
+        url: "/formations",
+        icon: BookOpen,
       },
     ],
   },
