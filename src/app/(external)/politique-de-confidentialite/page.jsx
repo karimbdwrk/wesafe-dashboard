@@ -25,12 +25,8 @@ const SECTIONS = [
   { id: "s11", label: "11. Mineurs" },
   { id: "s12", label: "12. Notifications push" },
   { id: "s13", label: "13. Modifications" },
-  { id: "s14", label: "14. Contact & DPO" },
+  { id: "s14", label: "14. Contact données personnelles" },
 ];
-
-function Placeholder({ children }) {
-  return <mark className="rounded bg-amber-100 px-1 font-semibold text-amber-800 not-italic">{children}</mark>;
-}
 
 function SectionTitle({ id, children }) {
   return (
@@ -191,7 +187,7 @@ export default function PolitiqueConfidentialitePage() {
                       </a>,
                     ],
                     [
-                      "Email DPO",
+                      "Contact données personnelles",
                       <a
                         key="dpo"
                         href="mailto:dpo@wesafeapp.fr"
@@ -1276,16 +1272,15 @@ export default function PolitiqueConfidentialitePage() {
 
           {/* ── 14 ── */}
           <section id="s14">
-            <SectionTitle id="s14">14. Contact et Délégué à la Protection des Données</SectionTitle>
+            <SectionTitle id="s14">14. Contact données personnelles</SectionTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               Pour toute question relative à la présente politique ou à l&apos;exercice de vos droits, vous pouvez
-              contacter notre Délégué à la Protection des Données (DPO) :
+              contacter le responsable des données personnelles d&apos;AIZEN SECURITY :
             </p>
             <div className="mb-4 overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <tbody>
                   {[
-                    ["Nom du DPO", <Placeholder key="nom">[NOM DU DPO]</Placeholder>],
                     [
                       "Email",
                       <a

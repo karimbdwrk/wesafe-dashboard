@@ -641,7 +641,7 @@ export default function CGUPage() {
             <SubTitle>9.1 Responsable du traitement</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               Le responsable du traitement des données personnelles est : <strong>AIZEN SECURITY</strong>, 94 Avenue
-              Paul Vaillant Couturier, 94400 Vitry-sur-Seine — Email DPO :{" "}
+              Paul Vaillant Couturier, 94400 Vitry-sur-Seine — Contact données personnelles :{" "}
               <a href="mailto:dpo@wesafeapp.fr" className="text-primary underline-offset-2 hover:underline">
                 dpo@wesafeapp.fr
               </a>

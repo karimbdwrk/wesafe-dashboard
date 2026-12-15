@@ -259,13 +259,9 @@ export default function MentionsLegalesPage() {
               .
             </p>
 
-            <h3 className="mt-5 mb-2 font-semibold text-base text-foreground">
-              Délégué à la Protection des Données (DPO)
-            </h3>
+            <h3 className="mt-5 mb-2 font-semibold text-base text-foreground">Contact données personnelles</h3>
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
-              <li>
-                Nom : <Placeholder>[NOM DU DPO ou &quot;Responsable du traitement&quot;]</Placeholder>
-              </li>
+              <li>Responsable du traitement : AIZEN SECURITY</li>
               <li>
                 Email :{" "}
                 <a href="mailto:dpo@wesafeapp.fr" className="text-primary underline-offset-2 hover:underline">
@@ -276,8 +272,8 @@ export default function MentionsLegalesPage() {
             </ul>
             <p className="mb-4 text-muted-foreground leading-7">
               Vous pouvez exercer vos droits (accès, rectification, effacement, opposition, portabilité, limitation) en
-              contactant le DPO ou par courrier recommandé au siège social. En cas de litige non résolu, vous avez le
-              droit d&apos;introduire une réclamation auprès de la <strong>CNIL</strong> :{" "}
+              écrivant à cette adresse ou par courrier recommandé au siège social. En cas de litige non résolu, vous
+              avez le droit d&apos;introduire une réclamation auprès de la <strong>CNIL</strong> :{" "}
               <a
                 href="https://www.cnil.fr"
                 target="_blank"
