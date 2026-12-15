@@ -11,6 +11,7 @@ const COMPANY_ONLY_ROUTES = [
   "/dashboard/billing",
   "/dashboard/leads",
   "/dashboard/company",
+  "/dashboard/contacts",
   "/dashboard/messagerie",
 ];
 

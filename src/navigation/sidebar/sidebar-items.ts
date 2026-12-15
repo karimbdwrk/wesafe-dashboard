@@ -2,6 +2,7 @@ import {
   Banknote,
   BookOpen,
   BookOpenCheck,
+  BookUser,
   Briefcase,
   Building2,
   ChartColumn,
@@ -70,6 +71,11 @@ export const companySidebarItems: NavGroup[] = [
         title: "Messagerie",
         url: "/dashboard/messagerie",
         icon: MessageSquare,
+      },
+      {
+        title: "Mes contacts",
+        url: "/dashboard/contacts",
+        icon: BookUser,
       },
       {
         title: "Statistiques",
