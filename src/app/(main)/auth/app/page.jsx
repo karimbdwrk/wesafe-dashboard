@@ -74,7 +74,7 @@ export default function AppHandoffPage() {
       } = await supabase.auth.getUser();
       const role = user ? await detectUserRole(user.id) : null;
       if (!role || role === "deleted") {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         throw new Error("Compte sans accès au site");
       }
 

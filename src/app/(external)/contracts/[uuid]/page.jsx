@@ -397,7 +397,7 @@ function LoginDialog({ open, onLogin }) {
       }
       const status = await onLogin(authData.user);
       if (status === "unauthorized") {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setError("Ce contrat ne vous appartient pas. Connectez-vous avec le bon compte.");
       } else {
         logActivity(authData.user.id, "login", { context: "contract_view" });
@@ -773,7 +773,7 @@ export default function ContractPage() {
             variant="outline"
             className="rounded-full"
             onClick={async () => {
-              await supabase.auth.signOut();
+              await supabase.auth.signOut({ scope: "local" });
               setAuthState("unauthenticated");
             }}
           >

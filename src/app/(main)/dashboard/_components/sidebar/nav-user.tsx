@@ -34,7 +34,7 @@ export function NavUser({
   const router = useRouter();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     clearUserRoleCookie();
     router.push("/");
   };

@@ -123,7 +123,7 @@ export function LoginForm() {
     }
 
     // Aucun rôle reconnu
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     toast.error("Accès refusé", { description: "Aucun compte associé à cet identifiant." });
   };
 

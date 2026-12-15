@@ -90,7 +90,7 @@ export function AccountAvatar({ identity, className }) {
 }
 
 async function signOut(router) {
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   clearUserRoleCookie();
   router.push("/");
 }
