@@ -86,8 +86,8 @@ export default function CGVPage() {
             Conditions Générales de Vente
           </h1>
           <p className="text-primary-foreground/70 text-sm">
-            Applicables à compter du <strong className="text-primary-foreground">20 avril 2026</strong> — Dernière mise
-            à jour : <strong className="text-primary-foreground">20 avril 2026</strong>
+            Applicables à compter du <strong className="text-primary-foreground">15 janvier 2027</strong> — Dernière
+            mise à jour : <strong className="text-primary-foreground">15 décembre 2026</strong>
           </p>
         </div>
       </section>
@@ -125,9 +125,10 @@ export default function CGVPage() {
               souscrivant à un ou plusieurs des services payants proposés via la Plateforme WeSafe.
             </p>
             <CardInfo>
-              <strong>Public cible des CGV :</strong> Les produits commerciaux de WeSafe (abonnements, crédits,
-              sponsoring) sont destinés <strong>exclusivement aux Entreprises</strong> (personnes morales). L&apos;accès
-              à l&apos;application pour les Candidats (agents de sécurité) est entièrement gratuit.
+              <strong>Public cible des CGV :</strong> Les produits commerciaux de WeSafe (abonnements, crédits Last
+              Minute, sponsoring) sont destinés{" "}
+              <strong>exclusivement aux Entreprises et aux Centres de formation</strong> (personnes morales).
+              L&apos;utilisation de la Plateforme par les Candidats et les Formateurs est entièrement gratuite.
             </CardInfo>
             <p className="mb-4 text-muted-foreground leading-7">
               Toute commande de service payant implique l&apos;acceptation pleine et entière des présentes CGV, qui
@@ -142,7 +143,8 @@ export default function CGVPage() {
 
             <SubTitle>2.1 Abonnements Entreprises</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              WeSafe propose aux Entreprises trois formules d&apos;abonnement :
+              WeSafe propose aux Entreprises trois formules d&apos;abonnement. Le nombre d&apos;offres publiées se
+              calcule sur les 30 derniers jours, annonces Last Minute comprises.
             </p>
 
             {/* Pricing cards */}
@@ -158,12 +160,7 @@ export default function CGVPage() {
                 </div>
                 <p className="text-muted-foreground text-xs">Accès de base, sans engagement</p>
                 <ul className="space-y-1 text-muted-foreground text-sm">
-                  {[
-                    "Publications d'annonces",
-                    "Réception de candidatures",
-                    "Messagerie",
-                    "Profil entreprise public",
-                  ].map((f) => (
+                  {["3 offres publiées par mois", "Suivi des candidatures", "Support par email"].map((f) => (
                     <li key={f} className="flex items-center gap-1.5">
                       <span className="font-bold text-primary text-xs">✓</span>
                       {f}
@@ -187,11 +184,11 @@ export default function CGVPage() {
                 <ul className="space-y-1 text-muted-foreground text-sm">
                   {[
                     "Tout le Standard",
-                    "Annonces Last Minute",
-                    "Publications illimitées",
-                    "Statistiques avancées",
+                    "10 offres publiées par mois",
+                    "Annonces prioritaires",
+                    "Messagerie interne avec les candidats",
+                    "Support prioritaire par messagerie",
                     "Badge entreprise vérifiée",
-                    "Génération de contrats",
                   ].map((f) => (
                     <li key={f} className="flex items-center gap-1.5">
                       <span className="font-bold text-primary text-xs">✓</span>
@@ -216,10 +213,9 @@ export default function CGVPage() {
                 <ul className="space-y-1 text-muted-foreground text-sm">
                   {[
                     "Tout le Standard+",
-                    "Mise en avant des annonces",
-                    "Dashboard analytique complet",
-                    "Support prioritaire 7j/7",
-                    "Accès API WeSafe",
+                    "Offres illimitées",
+                    "Génération et signature de contrats",
+                    "Répertoire des candidats scannés",
                   ].map((f) => (
                     <li key={f} className="flex items-center gap-1.5">
                       <span className="font-bold text-primary text-xs">✓</span>
@@ -230,11 +226,73 @@ export default function CGVPage() {
               </div>
             </div>
 
-            <SubTitle>2.2 Pack de crédits « Last Minute »</SubTitle>
+            <SubTitle>2.2 Abonnements Centres de formation</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Les crédits Last Minute permettent aux Entreprises (formules Standard+ et Premium) de publier des annonces
-              urgentes avec un délai de mission inférieur à 7 jours. Un crédit est consommé à chaque publication
-              d&apos;une annonce Last Minute.
+              WeSafe propose aux Centres de formation trois formules d&apos;abonnement. Les limites portent sur les
+              sessions publiées simultanément, les formateurs rattachés et les offres de recrutement de formateur
+              publiées sur 30 jours glissants ; <strong>les réservations sont illimitées</strong> sur toutes les
+              formules.
+            </p>
+            <div className="mb-4 overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="bg-muted">
+                    {["Formule", "Prix TTC", "Principales fonctionnalités"].map((h) => (
+                      <th
+                        key={h}
+                        className="border-border border-b px-3 py-2.5 text-left font-semibold text-foreground"
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    [
+                      "Standard",
+                      "Gratuit",
+                      "3 sessions actives, 3 formateurs rattachés, 3 offres de formateur sur 30 jours, réservations illimitées",
+                    ],
+                    [
+                      "Plus",
+                      "39 € / mois ou 390 € / an",
+                      "15 sessions actives, 15 formateurs, 10 offres de formateur sur 30 jours, badge « Centre vérifié », rappels J-7 et J-1 aux inscrits, statistiques d'activité, messagerie avec les inscrits, liste d'émargement PDF, support par messagerie",
+                    ],
+                    [
+                      "Premium",
+                      "79 € / mois ou 790 € / an",
+                      "Sessions, formateurs et offres de formateur illimités, mise en avant dans le catalogue, recyclages ciblés, tous les avantages Plus",
+                    ],
+                  ].map(([plan, prix, desc]) => (
+                    <tr key={plan} className="border-border border-b last:border-0">
+                      <td className="px-3 py-2.5 align-top font-medium text-foreground">{plan}</td>
+                      <td className="px-3 py-2.5 align-top font-semibold text-foreground">{prix}</td>
+                      <td className="px-3 py-2.5 align-top text-muted-foreground">{desc}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mb-4 text-muted-foreground leading-7">
+              <strong>Recyclages ciblés (Premium) :</strong> WeSafe informe les Candidats qui l&apos;ont accepté, et
+              dont une carte ou un certificat (CNAPS, SSIAP, SST) arrive à échéance, des sessions proches de chez eux.
+              Le Centre ne reçoit jamais la liste ni les coordonnées des Candidats concernés.
+            </p>
+            <CardInfo>
+              <strong>Prix des formations :</strong> le prix d&apos;une formation affiché sur la Plateforme est
+              indicatif et fixé par le Centre. Le Candidat règle la formation{" "}
+              <strong>directement auprès du Centre</strong> (financements CPF, France Travail ou OPCO selon ce que le
+              Centre accepte). WeSafe n&apos;encaisse aucune somme au titre des formations, ne prélève aucune commission
+              et n&apos;est pas partie au contrat de formation.
+            </CardInfo>
+
+            <SubTitle>2.3 Crédits « Last Minute »</SubTitle>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Les crédits Last Minute permettent aux Entreprises, quelle que soit leur formule, de publier des annonces
+              urgentes dont la mission débute dans moins de 7 jours. Un crédit est consommé à chaque publication
+              d&apos;une annonce Last Minute ; sans crédit disponible, la publication est bloquée. Une annonce Last
+              Minute peut aussi être payée à l&apos;unité (5,00 € TTC) au moment de sa publication sur le site.
             </p>
             <div className="mb-4 overflow-x-auto">
               <table className="w-full border-collapse text-sm">
@@ -269,11 +327,11 @@ export default function CGVPage() {
               transférables.
             </CardInfo>
 
-            <SubTitle>2.3 Sponsoring d&apos;annonces (boost de visibilité)</SubTitle>
+            <SubTitle>2.4 Sponsoring d&apos;annonces (boost de visibilité)</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              L&apos;option de sponsoring permet à une Entreprise de mettre en avant une annonce spécifique dans les
-              résultats de recherche et en page d&apos;accueil de la Plateforme, afin d&apos;augmenter sa visibilité
-              auprès des Candidats.
+              L&apos;option de sponsoring, proposée depuis l&apos;espace Entreprise du site, permet de mettre en avant
+              une annonce spécifique dans les résultats de recherche et en page d&apos;accueil de la Plateforme, afin
+              d&apos;augmenter sa visibilité auprès des Candidats.
             </p>
             <div className="mb-4 overflow-x-auto">
               <table className="w-full border-collapse text-sm">
@@ -334,12 +392,17 @@ export default function CGVPage() {
             <SectionTitle id="art4">Article 4 – Commande et conclusion du contrat</SectionTitle>
             <SubTitle>4.1 Processus de commande</SubTitle>
             <p className="mb-3 text-muted-foreground leading-7">
-              La commande se déroule intégralement depuis l&apos;application mobile WeSafe :
+              Aucun achat n&apos;est réalisé dans l&apos;application mobile. La commande se déroule sur le site{" "}
+              <strong>wesafeapp.fr</strong>, depuis l&apos;espace du Client (page Facturation pour les Entreprises, page
+              Abonnement pour les Centres de formation) ; les écrans d&apos;abonnement et de crédits de
+              l&apos;application y renvoient :
             </p>
             <ol className="mb-4 ml-4 list-inside list-decimal space-y-1 text-muted-foreground">
-              <li>Sélection de la formule ou du produit souhaité (abonnement, crédit ou sponsoring)</li>
+              <li>
+                Sélection de la formule ou du produit souhaité (abonnement, crédits, annonce Last Minute ou sponsoring)
+              </li>
               <li>Récapitulatif de commande avec affichage du prix TTC et des conditions applicables</li>
-              <li>Saisie des informations de paiement via l&apos;interface sécurisée Stripe</li>
+              <li>Saisie des informations de paiement sur la page de paiement sécurisée de Stripe</li>
               <li>Confirmation de commande par la validation du paiement</li>
               <li>Envoi immédiat d&apos;un email de confirmation avec récapitulatif et facture</li>
             </ol>
@@ -364,8 +427,7 @@ export default function CGVPage() {
             <SubTitle>5.2 Moyens de paiement acceptés</SubTitle>
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
               <li>Carte bancaire (Visa, Mastercard, American Express)</li>
-              <li>Apple Pay (iOS)</li>
-              <li>Google Pay (Android)</li>
+              <li>Selon l&apos;appareil et le navigateur, Apple Pay ou Google Pay lorsque Stripe les propose</li>
             </ul>
             <SubTitle>5.3 Abonnements — prélèvement automatique</SubTitle>
             <p className="mb-3 text-muted-foreground leading-7">
@@ -397,8 +459,8 @@ export default function CGVPage() {
             <SectionTitle id="art6">Article 6 – Facturation</SectionTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               Une <strong>facture électronique</strong> est générée automatiquement et envoyée à l&apos;adresse email du
-              compte Client immédiatement après chaque paiement. Les factures sont également accessibles depuis
-              l&apos;espace « Mon compte » de l&apos;application.
+              compte Client immédiatement après chaque paiement. Les factures sont également accessibles depuis la page
+              Facturation (Entreprises) ou Abonnement (Centres de formation) de l&apos;espace du Client sur le site.
             </p>
             <p className="mb-4 text-muted-foreground leading-7">
               Les factures mentionnent : date de transaction, désignation du service, prix HT, TVA applicable (20 %),
@@ -424,7 +486,7 @@ export default function CGVPage() {
               </li>
               <li>
                 <strong>Crédits Last Minute :</strong> crédits crédités sur le compte dans les 5 minutes suivant le
-                paiement
+                paiement ; une annonce Last Minute payée à l&apos;unité est publiée dès la confirmation du paiement
               </li>
               <li>
                 <strong>Sponsoring :</strong> activation dans un délai maximum de 2 heures ouvrées suivant la
@@ -491,10 +553,10 @@ Date : ___________
             <SectionTitle id="art9">Article 9 – Résiliation des abonnements</SectionTitle>
             <SubTitle>9.1 Résiliation mensuelle</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Les abonnements mensuels peuvent être résiliés à tout moment depuis les paramètres de l&apos;application
-              (section « Mon abonnement » → « Annuler »). La résiliation prend effet à la{" "}
-              <strong>fin de la période en cours</strong> déjà facturée. Aucun remboursement au prorata n&apos;est
-              effectué pour le mois en cours.
+              Les abonnements mensuels peuvent être résiliés à tout moment depuis l&apos;espace du Client sur le site
+              (page Facturation ou Abonnement) ou, pour les Entreprises, depuis l&apos;écran Abonnement de
+              l&apos;application. La résiliation prend effet à la <strong>fin de la période en cours</strong> déjà
+              facturée. Aucun remboursement au prorata n&apos;est effectué pour le mois en cours.
             </p>
             <SubTitle>9.2 Résiliation annuelle</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
@@ -513,10 +575,11 @@ Date : ___________
             </p>
             <SubTitle>9.4 Effets de la résiliation</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              À la date d&apos;effet de la résiliation : toutes les fonctionnalités de la formule souscrite sont
-              désactivées ; les crédits Last Minute non utilisés sont <strong>définitivement perdus</strong> ; les
-              données de l&apos;Entreprise restent accessibles en lecture seule pendant une période transitoire de 30
-              jours.
+              À la date d&apos;effet de la résiliation, le compte passe automatiquement sur la formule Standard gratuite
+              : les fonctionnalités de la formule payante sont désactivées et les limites de la formule Standard
+              s&apos;appliquent de nouveau (nombre d&apos;offres, de sessions, de formateurs). Les données du Client
+              sont conservées. Les crédits Last Minute non utilisés restent utilisables jusqu&apos;à leur expiration ;
+              ils sont perdus en cas de clôture du compte.
             </p>
           </section>
 
@@ -639,8 +702,15 @@ Date : ___________
             </p>
             <p className="mb-4 text-muted-foreground leading-7">
               Le traitement complet des données personnelles est décrit dans les{" "}
-              <Link href="/cgu#art9" className="text-primary underline-offset-2 hover:underline">
+              <Link
+                href="/conditions-generales-d-utilisation#art9"
+                className="text-primary underline-offset-2 hover:underline"
+              >
                 CGU — Article 9
+              </Link>{" "}
+              et dans la{" "}
+              <Link href="/politique-de-confidentialite" className="text-primary underline-offset-2 hover:underline">
+                politique de confidentialité
               </Link>
               .
             </p>

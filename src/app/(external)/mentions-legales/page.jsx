@@ -250,7 +250,10 @@ export default function MentionsLegalesPage() {
             <p className="mb-4 text-muted-foreground leading-7">
               Les informations détaillées relatives aux traitements, aux bases légales, aux durées de conservation, aux
               droits des personnes et aux mesures de sécurité sont décrites dans les{" "}
-              <Link href="/cgu#donnees" className="text-primary underline-offset-2 hover:underline">
+              <Link
+                href="/conditions-generales-d-utilisation#art9"
+                className="text-primary underline-offset-2 hover:underline"
+              >
                 Conditions Générales d&apos;Utilisation — Section 9
               </Link>
               .

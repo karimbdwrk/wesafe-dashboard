@@ -84,6 +84,17 @@ function BadgePro() {
   );
 }
 
+function BadgeCentre() {
+  return (
+    <span className="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-700 text-xs">
+      Centre
+    </span>
+  );
+}
+
+const userBadge = (u) =>
+  u === "Candidat" ? <BadgeCandidat key={u} /> : u === "Centre" ? <BadgeCentre key={u} /> : <BadgePro key={u} />;
+
 export default function CGUPage() {
   return (
     <div className="min-h-screen bg-background">
@@ -104,8 +115,8 @@ export default function CGUPage() {
             Conditions Générales d&apos;Utilisation
           </h1>
           <p className="text-primary-foreground/70 text-sm">
-            Applicables à compter du <strong className="text-primary-foreground">20 avril 2026</strong> — Dernière mise
-            à jour : <strong className="text-primary-foreground">20 avril 2026</strong>
+            Applicables à compter du <strong className="text-primary-foreground">15 janvier 2027</strong> — Dernière
+            mise à jour : <strong className="text-primary-foreground">15 décembre 2026</strong>
           </p>
         </div>
       </section>
@@ -139,16 +150,17 @@ export default function CGUPage() {
               Les présentes Conditions Générales d&apos;Utilisation (ci-après « CGU ») ont pour objet de définir les
               modalités et conditions d&apos;accès et d&apos;utilisation de la plateforme numérique{" "}
               <strong>WeSafe</strong>, accessible via l&apos;application mobile (iOS et Android) et le site internet{" "}
-              wesafe.fr (ci-après « la Plateforme »), éditée par <strong>AIZEN SECURITY</strong>, SAS au capital de 10
-              €, immatriculée au RCS de Créteil sous le numéro 984 566 083 00015, dont le siège social est situé 94
+              wesafeapp.fr (ci-après « la Plateforme »), éditée par <strong>AIZEN SECURITY</strong>, SAS au capital de
+              10 €, immatriculée au RCS de Créteil sous le numéro 984 566 083 00015, dont le siège social est situé 94
               Avenue Paul Vaillant Couturier, 94400 Vitry-sur-Seine (ci-après « l&apos;Éditeur »).
             </p>
             <p className="mb-4 text-muted-foreground leading-7">
               WeSafe est une plateforme de{" "}
-              <strong>mise en relation entre des professionnels de la sécurité privée</strong> (agents, opérateurs) et
-              des <strong>entreprises du secteur de la sécurité privée</strong> (sociétés de sécurité, structures de
-              gardiennage, etc.). Elle offre des outils de gestion des candidatures, de vérification de documents
-              réglementaires, de génération de contrats de travail et de communication interne.
+              <strong>mise en relation entre des professionnels de la sécurité privée</strong> (agents, opérateurs), des{" "}
+              <strong>entreprises du secteur de la sécurité privée</strong> (sociétés de sécurité, structures de
+              gardiennage, etc.) et des <strong>centres de formation</strong> aux métiers de la sécurité. Elle offre des
+              outils de gestion des candidatures, de vérification de documents réglementaires, de génération de contrats
+              de travail, de publication et de réservation de formations, et de communication interne.
             </p>
             <p className="mb-4 text-muted-foreground leading-7">
               Tout accès ou utilisation de la Plateforme implique l&apos;acceptation pleine et entière des présentes
@@ -182,7 +194,26 @@ export default function CGUPage() {
                       "Entreprise",
                       "Toute personne morale (société de sécurité privée) créant un compte utilisateur de type « Entreprise/Pro ».",
                     ],
-                    ["Utilisateur", "Désigne indifféremment un Candidat ou une Entreprise."],
+                    [
+                      "Centre de formation",
+                      "Toute personne morale dispensant des formations aux métiers de la sécurité, titulaire d'un numéro de déclaration d'activité (NDA), créant un compte de type « Centre de formation ».",
+                    ],
+                    [
+                      "Formateur",
+                      "Candidat ayant déclaré une activité de formateur, vérifié par spécialité de formation, et pouvant être rattaché à un ou plusieurs Centres de formation.",
+                    ],
+                    [
+                      "Formation / Session",
+                      "Formation publiée par un Centre de formation dans le catalogue de la Plateforme, proposée à des dates déterminées (sessions).",
+                    ],
+                    [
+                      "Réservation",
+                      "Demande d'inscription d'un Candidat à une Session, confirmée ou refusée par le Centre de formation.",
+                    ],
+                    [
+                      "Utilisateur",
+                      "Désigne indifféremment un Candidat (y compris Formateur), une Entreprise ou un Centre de formation.",
+                    ],
                     [
                       "Compte",
                       "Espace personnel sécurisé créé lors de l'inscription, donnant accès aux fonctionnalités de la Plateforme.",
@@ -194,11 +225,11 @@ export default function CGUPage() {
                     ],
                     [
                       "Crédit",
-                      "Unité virtuelle acquise par une Entreprise permettant de publier des Annonces Last Minute.",
+                      "Unité virtuelle acquise par une Entreprise sur le site, permettant de publier des Annonces Last Minute.",
                     ],
                     [
                       "Abonnement",
-                      "Formule commerciale souscrite par une Entreprise donnant accès à des fonctionnalités avancées.",
+                      "Formule commerciale souscrite par une Entreprise ou un Centre de formation sur le site, donnant accès à des fonctionnalités avancées.",
                     ],
                     ["CNAPS", "Conseil National des Activités Privées de Sécurité, autorité de régulation du secteur."],
                     [
@@ -257,7 +288,19 @@ export default function CGUPage() {
                   sécurité intérieure.
                 </span>
               </li>
+              <li>
+                <BadgeCentre />{" "}
+                <span className="ml-1">
+                  Toute personne morale régulièrement immatriculée en France, déclarée comme organisme de formation
+                  (numéro de déclaration d&apos;activité) et disposant, le cas échéant, des autorisations CNAPS requises
+                  pour les formations aux activités privées de sécurité qu&apos;elle dispense.
+                </span>
+              </li>
             </ul>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Un compte Entreprise et un compte Centre de formation ne peuvent pas être cumulés avec un autre type de
+              compte. Un Candidat peut en revanche déclarer une activité de Formateur depuis son compte.
+            </p>
             <SubTitle>4.2 Création de compte Candidat</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               Lors de l&apos;inscription, le Candidat fournit obligatoirement : adresse e-mail, mot de passe, prénom,
@@ -270,6 +313,11 @@ export default function CGUPage() {
               SSIAP, numéro de sécurité sociale (NIR) et documents d&apos;identité (dans le cadre du processus de
               vérification documentaire — voir Article 6).
             </p>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Un Candidat qui débute dans la sécurité peut l&apos;indiquer (« Je débute dans la sécurité ») : il est
+              alors vérifié sans document professionnel et peut réserver des formations, mais ne peut pas postuler aux
+              offres d&apos;emploi tant qu&apos;il n&apos;a pas fait vérifier ses documents professionnels.
+            </p>
             <SubTitle>4.3 Création de compte Entreprise</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               Lors de l&apos;inscription, l&apos;Entreprise fournit : nom de la société, SIRET (14 chiffres), nom et
@@ -279,7 +327,23 @@ export default function CGUPage() {
               La vérification de l&apos;existence et de la validité de la société est effectuée via le document KBIS
               transmis lors du processus de vérification (voir Article 6).
             </p>
-            <SubTitle>4.4 Sécurité du compte</SubTitle>
+            <SubTitle>4.4 Création de compte Centre de formation</SubTitle>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Lors de l&apos;inscription, le Centre de formation fournit : nom, SIRET, numéro de déclaration
+              d&apos;activité (NDA), coordonnées, adresse e-mail et mot de passe. Il transmet ensuite, pour
+              vérification, l&apos;attestation de NDA, un extrait K-bis, une attestation de vigilance URSSAF de moins de
+              6 mois et une attestation d&apos;assurance responsabilité civile professionnelle (voir Article 6).
+            </p>
+            <SubTitle>4.5 Activité de Formateur</SubTitle>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Un Candidat peut déclarer une activité de Formateur. Il transmet les documents exigés pour chaque
+              spécialité de formation (carte professionnelle CNAPS de formateur, attestations de formation de formateur,
+              diplômes ou justificatifs d&apos;expérience, monitorats ou certificats propres à la spécialité). Sa pièce
+              d&apos;identité est celle de son profil Candidat. Il est vérifié spécialité par spécialité et peut être
+              rattaché à un ou plusieurs Centres de formation, sur invitation ou à la suite d&apos;une offre de
+              recrutement de formateur.
+            </p>
+            <SubTitle>4.6 Sécurité du compte</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               Chaque Utilisateur est responsable de la confidentialité de ses identifiants de connexion. En cas de
               suspicion de compromission, il doit immédiatement modifier son mot de passe et notifier l&apos;Éditeur à
@@ -298,14 +362,17 @@ export default function CGUPage() {
             <SubTitle>5.1 Services accessibles aux Candidats (compte gratuit)</SubTitle>
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
               {[
-                "Création et gestion d'un profil professionnel complet (CV numérique, compétences, certifications)",
-                "Consultation des annonces d'emploi publiées par les Entreprises",
-                "Candidature aux offres d'emploi et aux missions Last Minute",
-                "Messagerie directe avec les Entreprises recrutant",
-                "Génération d'une carte professionnelle numérique (ProCard) incluant un QR code de profil",
-                "Réception et signature électronique des contrats de travail générés par les Entreprises",
-                "Notifications en temps réel (statut des candidatures, messages, vérifications)",
-                "Liste de souhaits d'annonces (wishlist)",
+                "Création et gestion d'un profil professionnel complet (CV numérique, métiers, documents professionnels)",
+                "Consultation des annonces d'emploi publiées par les Entreprises, sur l'application et sur le site",
+                "Candidature aux offres d'emploi et aux missions Last Minute, sur l'application et sur le site",
+                "Messagerie avec les Entreprises qui disposent de la messagerie candidatures (selon leur formule)",
+                "QR code personnel renouvelé automatiquement, permettant à une Entreprise qui le scanne de consulter le profil pendant 24 heures",
+                "Réception et signature électronique des contrats de travail générés par les Entreprises, consultation des contrats depuis l'application et le site",
+                "Consultation du catalogue de formations et réservation de sessions (paiement directement auprès du Centre de formation)",
+                "Alertes de recyclage, sur option : information lorsqu'une carte ou un certificat (CNAPS, SSIAP, SST) arrive à échéance",
+                "Profil public, sur option (désactivé par défaut) : page de présentation sans coordonnées",
+                "Notifications en temps réel (statut des candidatures et réservations, messages, vérifications)",
+                "Liste de favoris d'annonces",
               ].map((f) => (
                 <li key={f}>{f}</li>
               ))}
@@ -331,17 +398,16 @@ export default function CGUPage() {
                 </thead>
                 <tbody>
                   {[
-                    ["Publication d'annonces d'emploi", "✓", "✓ Illimité", "✓ Illimité"],
-                    ["Réception de candidatures", "✓", "✓", "✓"],
-                    ["Messagerie avec les candidats", "✓", "✓", "✓"],
-                    ["Profil entreprise public", "✓", "✓", "✓"],
-                    ["Annonces Last Minute (crédits)", "—", "✓", "✓"],
-                    ["Statistiques avancées", "—", "✓", "✓"],
+                    ["Offres publiées (30 derniers jours)", "3", "10", "✓ Illimité"],
+                    ["Suivi des candidatures", "✓", "✓", "✓"],
+                    ["Annonces Last Minute (crédits, en option)", "✓", "✓", "✓"],
+                    ["Scan du QR code des candidats", "✓", "✓", "✓"],
+                    ["Annonces prioritaires", "—", "✓", "✓"],
+                    ["Messagerie interne avec les candidats", "—", "✓", "✓"],
+                    ["Support prioritaire par messagerie", "—", "✓", "✓"],
                     ["Badge entreprise vérifiée", "—", "✓", "✓"],
-                    ["Génération & signature de contrats", "—", "✓", "✓"],
-                    ["Mise en avant des annonces", "—", "—", "✓"],
-                    ["Support 7j/7 prioritaire", "—", "—", "✓"],
-                    ["Dashboard analytique complet", "—", "—", "✓"],
+                    ["Génération & signature de contrats", "—", "—", "✓"],
+                    ["Répertoire des candidats", "—", "—", "✓"],
                   ].map(([feat, std, stdp, prem]) => (
                     <tr key={feat} className="border-border border-b last:border-0">
                       <td className="px-3 py-2.5 text-muted-foreground">{feat}</td>
@@ -367,10 +433,50 @@ export default function CGUPage() {
             </div>
             <p className="text-muted-foreground text-sm">
               Les modalités tarifaires des abonnements et des crédits sont détaillées dans les{" "}
-              <Link href="/cgv" className="text-primary underline-offset-2 hover:underline">
+              <Link href="/conditions-generales-de-vente" className="text-primary underline-offset-2 hover:underline">
                 Conditions Générales de Vente
               </Link>
-              .
+              . Les abonnements et crédits s&apos;achètent uniquement sur le site, jamais dans l&apos;application.
+            </p>
+            <SubTitle>5.3 Services accessibles aux Centres de formation</SubTitle>
+            <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
+              {[
+                "Fiche du centre et publication de formations et de sessions (dates, lieu, places, prix indicatif, prérequis)",
+                "Gestion des réservations : confirmation ou refus des demandes, suivi des places disponibles",
+                "Invitation et rattachement de Formateurs, assignation de Formateurs aux formations",
+                "Publication d'offres de recrutement de Formateurs ; le Candidat retenu est rattaché automatiquement au centre",
+                "Selon la formule : rappels J-7 et J-1 aux inscrits, statistiques d'activité, messagerie avec les inscrits, liste d'émargement PDF, mise en avant dans le catalogue, recyclages ciblés",
+              ].map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Une formation n&apos;est visible publiquement que si le Centre est vérifié et que tous les Formateurs qui
+              y sont assignés, s&apos;il y en a, sont vérifiés pour la spécialité concernée. Lorsqu&apos;un document
+              arrive à expiration, les formations concernées peuvent être retirées automatiquement du catalogue
+              jusqu&apos;à son renouvellement. Le Centre de formation est seul responsable du contenu, de
+              l&apos;organisation et de la facturation de ses formations ; WeSafe n&apos;est pas partie au contrat de
+              formation et n&apos;encaisse aucune somme à ce titre.
+            </p>
+            <SubTitle>5.4 Visibilité des profils Candidats</SubTitle>
+            <p className="mb-3 text-muted-foreground leading-7">
+              Le profil d&apos;un Candidat n&apos;est pas public par défaut. Il n&apos;est consultable que par :
+            </p>
+            <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
+              <li>le Candidat lui-même et l&apos;équipe WeSafe ;</li>
+              <li>
+                une Entreprise en relation avec lui : candidature à l&apos;une de ses offres, contrat, répertoire de
+                l&apos;Entreprise, ou scan de son QR code depuis moins de 24 heures ;
+              </li>
+              <li>
+                un Centre de formation en relation avec lui : réservation d&apos;une session, rattachement ou invitation
+                comme Formateur, candidature à une offre de recrutement de Formateur.
+              </li>
+            </ul>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Le Candidat peut, s&apos;il le souhaite, activer un profil public (Paramètres &gt; Confidentialité) : une
+              page de présentation visible par tous, sans coordonnées ni documents. Le numéro de sécurité sociale
+              n&apos;est jamais affiché sur le profil (voir Article 9.3).
             </p>
           </section>
 
@@ -405,9 +511,30 @@ export default function CGUPage() {
                 validité, photo
               </li>
               <li>
-                <strong>Diplôme(s) SSIAP</strong> (niveau 1, 2 ou 3)
+                <strong>Diplômes et certifications</strong> requis par les métiers choisis (SSIAP, SST, etc.)
               </li>
             </ul>
+            <p className="mb-2 text-muted-foreground">
+              <BadgeCentre />
+            </p>
+            <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
+              <li>
+                <strong>Attestation de déclaration d&apos;activité (NDA)</strong>
+              </li>
+              <li>
+                <strong>Extrait K-bis</strong>
+              </li>
+              <li>
+                <strong>Attestation de vigilance URSSAF</strong> de moins de 6 mois
+              </li>
+              <li>
+                <strong>Attestation d&apos;assurance responsabilité civile professionnelle</strong>
+              </li>
+            </ul>
+            <p className="mb-4 text-muted-foreground leading-7">
+              <strong>Formateurs :</strong> documents propres à chaque spécialité de formation (voir Article 4.5). Les
+              documents communs à toutes les spécialités ne sont transmis qu&apos;une fois.
+            </p>
             <p className="mb-2 text-muted-foreground">
               <BadgePro />
             </p>
@@ -416,7 +543,8 @@ export default function CGUPage() {
                 <strong>Extrait KBIS :</strong> document PDF daté de moins de 3 mois
               </li>
               <li>
-                <strong>Tampon d&apos;entreprise :</strong> image traitée par API
+                <strong>Tampon d&apos;entreprise :</strong> photo convertie en image noir et transparent directement sur
+                l&apos;appareil
               </li>
               <li>
                 <strong>Signature du représentant légal :</strong> numérisée pour apposition sur les contrats générés
@@ -426,7 +554,8 @@ export default function CGUPage() {
             <p className="mb-4 text-muted-foreground leading-7">
               Tout document soumis suit le cycle : <strong>En attente</strong> → <strong>Vérifié</strong> ou{" "}
               <strong>Refusé</strong>. L&apos;Utilisateur est notifié à chaque changement de statut. En cas de refus, le
-              motif est communiqué.
+              motif est communiqué. Un document arrivé à expiration doit être renouvelé ; les fonctionnalités qui en
+              dépendent peuvent être suspendues dans l&apos;intervalle.
             </p>
             <SubTitle>6.4 Limites de la vérification</SubTitle>
             <CardWarn>
@@ -437,8 +566,9 @@ export default function CGUPage() {
             </CardWarn>
             <SubTitle>6.5 Conservation des documents</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Les documents transmis sont conservés dans des espaces de stockage sécurisés et chiffrés (buckets Supabase
-              dédiés). La durée de conservation est définie à l&apos;Article 9.5.
+              Les documents transmis sont conservés dans des espaces de stockage privés et chiffrés : ils ne sont pas
+              accessibles par un lien public et ne s&apos;affichent qu&apos;au moyen de liens temporaires, délivrés aux
+              seules personnes autorisées. La durée de conservation est définie à l&apos;Article 9.5.
             </p>
           </section>
 
@@ -447,15 +577,17 @@ export default function CGUPage() {
             <SectionTitle id="art7">Article 7 – Génération et signature de contrats</SectionTitle>
             <SubTitle>7.1 Contrats générés</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Les Entreprises abonnées (Standard+ et Premium) peuvent générer des contrats de travail directement depuis
+              Les Entreprises abonnées à la formule Premium peuvent générer des contrats de travail directement depuis
               la Plateforme. Les contrats générés sont des <strong>modèles pré-remplis</strong> à partir des données du
               profil du Candidat et des informations saisies par l&apos;Entreprise.
             </p>
             <SubTitle>7.2 Signature électronique</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               La signature électronique est réalisée via la capture d&apos;une signature manuscrite numérisée sur écran
-              tactile, complétée par une validation par code OTP envoyé par email ou SMS. Ce processus vise à garantir
-              un niveau d&apos;authentification renforcé conformément au Règlement (UE) n° 910/2014 (eIDAS).
+              tactile, complétée par une validation par code à usage unique envoyé par email à l&apos;adresse du compte
+              de chaque signataire, ainsi que, pour l&apos;Entreprise, par l&apos;apposition de son tampon. Ce processus
+              vise à garantir un niveau d&apos;authentification renforcé conformément au Règlement (UE) n° 910/2014
+              (eIDAS).
             </p>
             <CardInfo>
               La signature électronique utilisée par WeSafe est de type « signature électronique avancée ».
@@ -464,9 +596,10 @@ export default function CGUPage() {
             </CardInfo>
             <SubTitle>7.3 Conservation des contrats</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Les contrats signés sont stockés dans un bucket sécurisé et accessibles aux deux parties (Candidat et
-              Entreprise) depuis leur espace personnel. La durée de conservation est alignée sur les obligations légales
-              en matière de droit du travail (5 ans minimum après la fin de la relation contractuelle).
+              Les contrats signés sont stockés dans un espace privé et accessibles aux seules parties (Candidat et
+              Entreprise) depuis l&apos;application et leur espace sur le site, ainsi qu&apos;à l&apos;équipe WeSafe. La
+              durée de conservation est alignée sur les obligations légales en matière de droit du travail (5 ans
+              minimum après la fin de la relation contractuelle).
             </p>
           </section>
 
@@ -475,8 +608,10 @@ export default function CGUPage() {
             <SectionTitle id="art8">Article 8 – Messagerie</SectionTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               La Plateforme intègre un service de messagerie temps réel permettant aux Candidats et aux Entreprises de
-              communiquer directement. Les messages échangés sont stockés dans la base de données Supabase avec
-              chiffrement en transit (TLS 1.3).
+              communiquer au sujet d&apos;une candidature, aux Centres de formation et à leurs inscrits de communiquer
+              au sujet d&apos;une réservation (selon la formule du Centre), ainsi qu&apos;aux Utilisateurs de contacter
+              le support WeSafe. Les messages échangés sont stockés dans la base de données Supabase avec chiffrement en
+              transit (TLS 1.3).
             </p>
             <p className="mb-3 text-muted-foreground leading-7">
               L&apos;utilisation de la messagerie est soumise aux règles suivantes :
@@ -603,20 +738,50 @@ export default function CGUPage() {
                       base: "Art. 6.1.c – Obligation légale",
                     },
                     {
+                      data: "NDA, K-bis, attestation URSSAF, attestation RC professionnelle",
+                      users: ["Centre"],
+                      finalite: "Vérification de l'existence légale et de la capacité à dispenser des formations",
+                      base: "Art. 6.1.b – Exécution du contrat + Art. 6.1.f – Intérêt légitime",
+                    },
+                    {
+                      data: "Documents de formateur (cartes, attestations, diplômes par spécialité)",
+                      users: ["Candidat"],
+                      finalite: "Vérification de la qualification des Formateurs avant publication des formations",
+                      base: "Art. 6.1.b – Exécution du contrat",
+                    },
+                    {
+                      data: "Réservations de formation, liste des inscrits d'une session",
+                      users: ["Candidat", "Centre"],
+                      finalite: "Gestion des inscriptions, rappels de session, liste d'émargement",
+                      base: "Art. 6.1.b – Exécution du contrat",
+                    },
+                    {
+                      data: "Dates d'échéance des cartes et certificats, département",
+                      users: ["Candidat"],
+                      finalite: "Alertes de recyclage (sur option), sans transmission aux Centres de formation",
+                      base: "Art. 6.1.a – Consentement",
+                    },
+                    {
+                      data: "Scans de QR code (Entreprise, Candidat, date)",
+                      users: ["Candidat", "Entreprise"],
+                      finalite: "Accès temporaire (24 h) de l'Entreprise au profil scanné, prévention des abus",
+                      base: "Art. 6.1.b – Exécution du contrat",
+                    },
+                    {
                       data: "Données de paiement (référence Stripe)",
-                      users: ["Entreprise"],
+                      users: ["Entreprise", "Centre"],
                       finalite: "Gestion des abonnements, crédits, historique d'achat",
                       base: "Art. 6.1.b – Exécution du contrat",
                     },
                     {
                       data: "Messages échangés, historique de candidatures",
-                      users: ["Candidat", "Entreprise"],
+                      users: ["Candidat", "Entreprise", "Centre"],
                       finalite: "Fonctionnement du service, prévention de la fraude",
                       base: "Art. 6.1.b – Exécution du contrat + Art. 6.1.f – Intérêt légitime",
                     },
                     {
                       data: "Token de notification push, logs d'activité",
-                      users: ["Candidat", "Entreprise"],
+                      users: ["Candidat", "Entreprise", "Centre"],
                       finalite: "Envoi de notifications, sécurité du service",
                       base: "Art. 6.1.b – Exécution du contrat",
                     },
@@ -628,9 +793,7 @@ export default function CGUPage() {
                         {row.data}
                       </td>
                       <td className="px-3 py-2.5 align-top">
-                        <div className="flex flex-wrap gap-1">
-                          {row.users.map((u) => (u === "Candidat" ? <BadgeCandidat key={u} /> : <BadgePro key={u} />))}
-                        </div>
+                        <div className="flex flex-wrap gap-1">{row.users.map(userBadge)}</div>
                       </td>
                       <td className="px-3 py-2.5 align-top text-muted-foreground">{row.finalite}</td>
                       <td className="px-3 py-2.5 align-top text-muted-foreground">{row.base}</td>
@@ -649,13 +812,15 @@ export default function CGUPage() {
                 <li>
                   <strong>Numéro de sécurité sociale (NIR) :</strong> traité sur le fondement de l&apos;article 87 de la
                   loi Informatique et Libertés modifiée, dans le cadre strictement nécessaire à l&apos;établissement de
-                  contrats de travail. AIZEN SECURITY s&apos;engage à recueillir le consentement explicite de
-                  l&apos;Utilisateur et à mettre en œuvre les mesures techniques appropriées (chiffrement, accès
-                  restreint).
+                  contrats de travail. Il est conservé séparément du profil, n&apos;est lisible que par le Candidat et
+                  l&apos;équipe WeSafe, et n&apos;est communiqué à une Entreprise qu&apos;au sein du contrat de travail
+                  établi avec elle à la suite d&apos;une candidature.
                 </li>
                 <li>
                   <strong>Documents d&apos;identité :</strong> traités sur le fondement d&apos;une obligation légale
-                  (vérification du droit au travail) et conservés uniquement le temps nécessaire à la vérification.
+                  (vérification du droit au travail), conservés dans un espace privé et consultables uniquement par le
+                  Candidat et l&apos;équipe WeSafe ; seul le statut de vérification est visible des Entreprises et des
+                  Centres en relation avec le Candidat.
                 </li>
                 <li>
                   <strong>Données relatives à la santé (carte vitale) :</strong> traitées sur le fondement de
@@ -703,16 +868,22 @@ export default function CGUPage() {
                       "Certifié PCI-DSS niveau 1, clauses contractuelles types",
                     ],
                     [
-                      "Railway Corp.",
+                      "Resend, Inc.",
                       "USA",
-                      "Images de tampons (données non personnelles)",
-                      "Contrat de service — données traitées de façon éphémère",
+                      "Adresse e-mail, contenu des e-mails transactionnels (codes, notifications)",
+                      "Clauses contractuelles types",
                     ],
                     [
-                      "Google LLC (Firebase)",
+                      "650 Industries, Inc. (Expo)",
+                      "USA",
+                      "Token de notification push, contenu des notifications",
+                      "Clauses contractuelles types",
+                    ],
+                    [
+                      "Apple Inc. (APNs) / Google LLC (FCM)",
                       "UE / USA",
                       "Token de notification push (identifiant d'appareil)",
-                      "Clauses contractuelles types, Privacy Shield successeur",
+                      "Clauses contractuelles types, Data Privacy Framework UE–États-Unis",
                     ],
                   ].map(([st, pays, data, garanties]) => (
                     <tr key={st} className="border-border border-b last:border-0">
@@ -840,7 +1011,11 @@ export default function CGUPage() {
               <li>Chiffrement des données en transit (TLS 1.3) et au repos (AES-256)</li>
               <li>Authentification sécurisée (JWT, expo-secure-store pour les tokens)</li>
               <li>Contrôle d&apos;accès aux données (Row Level Security Supabase)</li>
-              <li>Stockage des documents sensibles dans des buckets isolés avec accès restreint</li>
+              <li>
+                Stockage des documents, signatures, tampons et contrats dans des espaces privés, affichés uniquement par
+                des liens temporaires
+              </li>
+              <li>Numéro de sécurité sociale conservé séparément du profil, avec un accès limité au titulaire</li>
               <li>Mots de passe stockés sous forme hachée (bcrypt via Supabase Auth)</li>
               <li>Journalisation des accès et détection d&apos;anomalies</li>
             </ul>
@@ -957,8 +1132,8 @@ export default function CGUPage() {
             <SectionTitle id="art14">Article 14 – Suspension et résiliation du compte</SectionTitle>
             <SubTitle>14.1 Résiliation à l&apos;initiative de l&apos;Utilisateur</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Tout Utilisateur peut clôturer son compte à tout moment depuis les paramètres de l&apos;application ou en
-              envoyant une demande écrite à{" "}
+              Tout Utilisateur peut clôturer son compte à tout moment depuis les paramètres de l&apos;application,
+              depuis la page « Supprimer mon compte » du site ou en envoyant une demande écrite à{" "}
               <a href="mailto:support@wesafeapp.fr" className="text-primary underline-offset-2 hover:underline">
                 support@wesafeapp.fr
               </a>
