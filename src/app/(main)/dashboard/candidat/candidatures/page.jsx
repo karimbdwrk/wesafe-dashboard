@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { ClipboardList, Search } from "lucide-react";
+import { ClipboardList, FileSignature, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   APPLICATION_STATUS,
   APPLICATION_STEPS,
   applicationNeedsAction,
+  CONTRACT_SIGN_STATUS,
+  contractSignStatus,
   currentCandidateId,
   fetchMyApplications,
   isApplicationOpen,
@@ -69,6 +71,9 @@ export default function CandidateApplicationsPage() {
   const done = applications.filter((a) => !isApplicationOpen(a.current_status));
   const list = filter === "open" ? open : filter === "done" ? done : applications;
   const toSign = applications.filter((a) => applicationNeedsAction(a.current_status)).length;
+  const contracts = applications
+    .flatMap((a) => (a.contracts ?? []).map((c) => ({ ...c, application: a })))
+    .sort((x, y) => new Date(y.generated_at ?? 0) - new Date(x.generated_at ?? 0));
 
   return (
     <div className="flex flex-col gap-6">
@@ -89,6 +94,28 @@ export default function CandidateApplicationsPage() {
         <AppOnlyNote title={toSign > 1 ? `${toSign} contrats à signer` : "Un contrat à signer"}>
           Ouvrez l'app WeSafe pour relire et signer votre contrat avec le code reçu par email.
         </AppOnlyNote>
+      )}
+
+      {contracts.length > 0 && (
+        <section className="flex flex-col gap-3" aria-labelledby="contracts-title">
+          <h2 id="contracts-title" className="font-semibold text-lg tracking-[-0.01em]">
+            Mes contrats
+          </h2>
+          <ListGroup>
+            {contracts.map((c) => (
+              <ListRow
+                key={c.id}
+                href={`/contracts/${c.id}`}
+                icon={FileSignature}
+                title={c.application.jobs?.title ?? "Contrat de travail"}
+                subtitle={[c.application.companies?.name, c.generated_at && `Établi le ${formatDate(c.generated_at)}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+                trailing={<StatusPill map={CONTRACT_SIGN_STATUS} status={contractSignStatus(c)} />}
+              />
+            ))}
+          </ListGroup>
+        </section>
       )}
 
       {applications.length === 0 ? (

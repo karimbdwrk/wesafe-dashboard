@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { ArrowUpRight, ChevronRight, MapPin, Pencil } from "lucide-react";
+import { ArrowUpRight, ChevronRight, FileSignature, MapPin, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -278,6 +278,19 @@ function JobDetail({ job, applications, onStatusChange, onRename, onOpenApplicat
 
 function ApplicationDetail({ application: a, job, onOpenJob }) {
   const [events, setEvents] = useState(null);
+  const [contract, setContract] = useState(null);
+
+  useEffect(() => {
+    setContract(null);
+    supabase
+      .from("contracts")
+      .select("id, isSigned, isProSigned, generated_at")
+      .eq("apply_id", a.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => setContract(data ?? null));
+  }, [a.id]);
 
   useEffect(() => {
     supabase
@@ -319,6 +332,24 @@ function ApplicationDetail({ application: a, job, onOpenJob }) {
               leading={<Avatar url={a.profiles?.avatar_url} name={name} className="size-8" />}
               title="Profil public du candidat"
               subtitle={name}
+            />
+          )}
+          {contract && (
+            <LinkRow
+              href={`/contracts/${contract.id}`}
+              leading={
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <FileSignature className="size-4" aria-hidden="true" />
+                </span>
+              }
+              title="Contrat de travail"
+              subtitle={
+                contract.isSigned && contract.isProSigned
+                  ? "Signé par les deux parties"
+                  : contract.isSigned
+                    ? "Signé par le candidat, en attente de l'entreprise"
+                    : "En attente de la signature du candidat"
+              }
             />
           )}
         </ListGroup>

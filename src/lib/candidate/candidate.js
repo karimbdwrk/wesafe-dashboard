@@ -21,6 +21,16 @@ export const APPLICATION_STATUS = badges({
   rejected: { tone: "danger", label: "Non retenue" },
 });
 
+/** Signature d'un contrat vue du candidat (contracts.isSigned / isProSigned). */
+export const CONTRACT_SIGN_STATUS = badges({
+  to_sign: { tone: "warning", label: "À signer" },
+  waiting_pro: { tone: "info", label: "En attente du recruteur" },
+  signed: { tone: "success", label: "Signé" },
+});
+
+export const contractSignStatus = (c) =>
+  c.isSigned && c.isProSigned ? "signed" : c.isSigned ? "waiting_pro" : "to_sign";
+
 /** Ordre du cycle, pour la barre de progression. */
 export const APPLICATION_STEPS = [
   "applied",
@@ -59,7 +69,7 @@ export async function fetchMyApplications(candidateId) {
   const { data, error } = await supabase
     .from("applications")
     .select(
-      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, contract_type, isLastMinute, is_archived), companies(name, logo_url)",
+      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, contract_type, isLastMinute, is_archived), companies(name, logo_url), contracts(id, isSigned, isProSigned, generated_at)",
     )
     .eq("candidate_id", candidateId)
     .order("updated_at", { ascending: false, nullsFirst: false })
