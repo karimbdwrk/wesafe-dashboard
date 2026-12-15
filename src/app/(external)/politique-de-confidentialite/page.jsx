@@ -90,6 +90,14 @@ function BadgePro() {
   );
 }
 
+function BadgeCentre() {
+  return (
+    <span className="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-700 text-xs">
+      Centre
+    </span>
+  );
+}
+
 function RightBadge({ children }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-0.5 font-semibold text-foreground text-xs">
@@ -119,7 +127,7 @@ export default function PolitiqueConfidentialitePage() {
           </h1>
           <p className="text-primary-foreground/70 text-sm">
             Conforme au RGPD (UE) 2016/679 et à la loi Informatique et Libertés — Dernière mise à jour :{" "}
-            <strong className="text-primary-foreground">20 avril 2026</strong>
+            <strong className="text-primary-foreground">15 décembre 2026</strong>
           </p>
         </div>
       </section>
@@ -148,10 +156,12 @@ export default function PolitiqueConfidentialitePage() {
         <main className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-8">
           <CardRgpd>
             <strong>Résumé accessible :</strong> WeSafe collecte vos données uniquement pour faire fonctionner la
-            plateforme de mise en relation dans le secteur de la sécurité privée. Certaines données sont sensibles
-            (pièce d&apos;identité, numéro de sécurité sociale, cartes CNAPS) — elles sont collectées parce que la loi
-            l&apos;exige pour exercer dans ce secteur. Vos données ne sont <strong>jamais vendues</strong>. Vous pouvez
-            accéder, modifier ou supprimer vos données à tout moment.
+            plateforme de mise en relation et de formation dans le secteur de la sécurité privée. Certaines données sont
+            sensibles (pièce d&apos;identité, numéro de sécurité sociale, cartes CNAPS) — elles sont collectées parce
+            que la loi l&apos;exige pour exercer dans ce secteur. Vos données ne sont <strong>jamais vendues</strong>.
+            Vous pouvez accéder, modifier ou supprimer vos données à tout moment. Votre profil n&apos;est visible que
+            des entreprises et centres de formation avec qui vous êtes en relation, et votre numéro de sécurité sociale
+            n&apos;est transmis qu&apos;à l&apos;employeur, dans votre contrat de travail.
           </CardRgpd>
 
           {/* ── 1 ── */}
@@ -159,7 +169,8 @@ export default function PolitiqueConfidentialitePage() {
             <SectionTitle id="s1">1. Qui sommes-nous ?</SectionTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               WeSafe est une plateforme numérique de mise en relation entre des professionnels de la sécurité privée
-              (agents, opérateurs) et des entreprises du secteur, éditée par :
+              (agents, opérateurs, formateurs), des entreprises du secteur et des centres de formation aux métiers de la
+              sécurité, éditée par :
             </p>
             <div className="mb-4 overflow-x-auto">
               <table className="w-full border-collapse text-sm">
@@ -232,12 +243,12 @@ export default function PolitiqueConfidentialitePage() {
                   {[
                     {
                       data: "Adresse e-mail",
-                      users: ["both"],
+                      users: ["both", "centre"],
                       required: true,
                     },
                     {
                       data: "Mot de passe (haché, non lisible)",
-                      users: ["both"],
+                      users: ["both", "centre"],
                       required: true,
                     },
                     {
@@ -271,6 +282,11 @@ export default function PolitiqueConfidentialitePage() {
                       users: ["pro"],
                       required: true,
                     },
+                    {
+                      data: "Nom du centre, SIRET, numéro de déclaration d'activité (NDA), coordonnées",
+                      users: ["centre"],
+                      required: true,
+                    },
                   ].map((row) => (
                     <tr key={row.data} className="border-border border-b last:border-0">
                       <td className="px-3 py-2.5 align-top text-muted-foreground">{row.data}</td>
@@ -278,6 +294,7 @@ export default function PolitiqueConfidentialitePage() {
                         <div className="flex flex-wrap gap-1">
                           {(row.users.includes("both") || row.users.includes("cand")) && <BadgeCandidat />}
                           {(row.users.includes("both") || row.users.includes("pro")) && <BadgePro />}
+                          {row.users.includes("centre") && <BadgeCentre />}
                         </div>
                       </td>
                       <td className="px-3 py-2.5 align-top">
@@ -317,7 +334,7 @@ export default function PolitiqueConfidentialitePage() {
                   {[
                     {
                       data: "Photo de profil / logo",
-                      users: ["both"],
+                      users: ["both", "centre"],
                     },
                     {
                       data: "Langues parlées",
@@ -332,8 +349,20 @@ export default function PolitiqueConfidentialitePage() {
                       users: ["cand"],
                     },
                     {
+                      data: "Métiers recherchés, mention « Je débute dans la sécurité »",
+                      users: ["cand"],
+                    },
+                    {
+                      data: "Préférences : profil public, alertes de recyclage (désactivés par défaut)",
+                      users: ["cand"],
+                    },
+                    {
                       data: "Description de l'entreprise",
                       users: ["pro"],
+                    },
+                    {
+                      data: "Description du centre, formations et sessions publiées",
+                      users: ["centre"],
                     },
                   ].map((row) => (
                     <tr key={row.data} className="border-border border-b last:border-0">
@@ -342,6 +371,7 @@ export default function PolitiqueConfidentialitePage() {
                         <div className="flex flex-wrap gap-1">
                           {(row.users.includes("both") || row.users.includes("cand")) && <BadgeCandidat />}
                           {(row.users.includes("both") || row.users.includes("pro")) && <BadgePro />}
+                          {row.users.includes("centre") && <BadgeCentre />}
                         </div>
                       </td>
                       <td className="px-3 py-2.5 align-top text-muted-foreground">Facultatif</td>
@@ -389,9 +419,19 @@ export default function PolitiqueConfidentialitePage() {
                       fin: "Vérification de l'habilitation professionnelle",
                     },
                     {
-                      doc: "Diplôme SSIAP (1/2/3)",
+                      doc: "Diplômes et certifications (SSIAP, SST, etc.)",
                       users: ["cand"],
                       fin: "Vérification de qualification",
+                    },
+                    {
+                      doc: "Documents de formateur (carte CNAPS de formateur, attestations, diplômes par spécialité)",
+                      users: ["cand"],
+                      fin: "Vérification des Formateurs avant publication des formations",
+                    },
+                    {
+                      doc: "Attestation NDA, K-bis, attestation URSSAF, attestation RC professionnelle",
+                      users: ["centre"],
+                      fin: "Vérification du Centre de formation",
                     },
                     {
                       doc: "Extrait KBIS (PDF)",
@@ -399,9 +439,9 @@ export default function PolitiqueConfidentialitePage() {
                       fin: "Vérification d'existence légale",
                     },
                     {
-                      doc: "Tampon d'entreprise (image)",
+                      doc: "Tampon d'entreprise (image convertie sur l'appareil)",
                       users: ["pro"],
-                      fin: "Apposition sur documents officiels",
+                      fin: "Apposition sur les contrats",
                     },
                     {
                       doc: "Signature manuscrite numérisée",
@@ -415,6 +455,7 @@ export default function PolitiqueConfidentialitePage() {
                         <div className="flex flex-wrap gap-1">
                           {(row.users.includes("both") || row.users.includes("cand")) && <BadgeCandidat />}
                           {(row.users.includes("both") || row.users.includes("pro")) && <BadgePro />}
+                          {row.users.includes("centre") && <BadgeCentre />}
                         </div>
                       </td>
                       <td className="px-3 py-2.5 align-top text-muted-foreground">{row.fin}</td>
@@ -428,15 +469,21 @@ export default function PolitiqueConfidentialitePage() {
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
               <li>Candidatures soumises et leur statut (acceptée, refusée, en attente)</li>
               <li>Annonces d&apos;emploi publiées par les Entreprises</li>
-              <li>Messages échangés via la messagerie interne</li>
+              <li>Messages échangés via la messagerie interne (candidatures, réservations, support)</li>
+              <li>Réservations de formation et leur statut (en attente, confirmée, annulée)</li>
+              <li>
+                Scans de QR code : Entreprise ayant scanné, Candidat scanné et date (accès au profil pendant 24 heures)
+              </li>
+              <li>Offres de recrutement de Formateurs et candidatures à ces offres</li>
               <li>Contrats de travail générés et signés</li>
               <li>Historique de notifications reçues</li>
               <li>Tokens de session (JWT, conservés en stockage sécurisé sur l&apos;appareil)</li>
-              <li>Token de notification push (identifiant d&apos;appareil Firebase)</li>
+              <li>Token de notification push (Expo, via Apple APNs ou Google FCM)</li>
               <li>Logs d&apos;activité techniques (horodatage, type d&apos;action)</li>
               <li>
-                Données de paiement : référence de transaction Stripe, statut d&apos;abonnement (aucune donnée bancaire
-                brute stockée par WeSafe)
+                Données de paiement des Entreprises et Centres : référence de transaction Stripe, statut
+                d&apos;abonnement (aucune donnée bancaire brute stockée par WeSafe). Les formations sont payées
+                directement au Centre : WeSafe ne traite aucune donnée de paiement des Candidats.
               </li>
             </ul>
           </section>
@@ -465,17 +512,19 @@ export default function PolitiqueConfidentialitePage() {
             <p className="mb-4 text-muted-foreground leading-7">
               Base légale : <strong>Article 87 de la loi Informatique et Libertés modifiée</strong> — traitement
               nécessaire au respect d&apos;une obligation légale incombant au responsable de traitement en matière de
-              droit du travail et de sécurité sociale. Le NIR est chiffré en base de données et accessible uniquement
-              aux agents habilités de WeSafe et aux Entreprises ayant recruté le Candidat, dans le strict cadre de leur
-              relation contractuelle.
+              droit du travail et de sécurité sociale. Le NIR est conservé séparément du profil, dans une table à
+              laquelle seuls le Candidat et les agents habilités de WeSafe ont accès. Il n&apos;est jamais affiché sur
+              le profil : une Entreprise ne le reçoit qu&apos;au sein du contrat de travail établi avec le Candidat à la
+              suite d&apos;une candidature.
             </p>
 
             <SubTitle>3.2 Documents d&apos;identité (CNI, passeport)</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
               Collectés sur le fondement de l&apos;
               <strong>article L. 8221-5 du Code du travail</strong> (obligation de vérification du droit au travail en
-              France). Les images sont stockées dans un bucket sécurisé à accès restreint et ne sont utilisées qu&apos;à
-              des fins de vérification manuelle par l&apos;équipe WeSafe.
+              France). Les images sont stockées dans un espace privé, consultables uniquement par l&apos;équipe WeSafe
+              pour la vérification manuelle. Les Entreprises et les Centres en relation avec le Candidat ne voient que
+              le statut de vérification, jamais les images.
             </p>
 
             <SubTitle>3.3 Carte vitale / attestation de sécurité sociale</SubTitle>
@@ -527,8 +576,28 @@ export default function PolitiqueConfidentialitePage() {
                       users: ["both"],
                     },
                     {
-                      fin: "Afficher votre profil public aux recruteurs",
+                      fin: "Afficher votre profil aux Entreprises et Centres de formation en relation avec vous",
                       base: "Art. 6.1.b – Exécution du contrat",
+                      users: ["cand"],
+                    },
+                    {
+                      fin: "Publier une page de profil public sans coordonnées (sur option)",
+                      base: "Art. 6.1.a – Consentement",
+                      users: ["cand"],
+                    },
+                    {
+                      fin: "Publier des formations, gérer les réservations et les rappels de session",
+                      base: "Art. 6.1.b – Exécution du contrat",
+                      users: ["cand", "centre"],
+                    },
+                    {
+                      fin: "Vérifier les Formateurs et les rattacher à des Centres",
+                      base: "Art. 6.1.b – Exécution du contrat",
+                      users: ["cand", "centre"],
+                    },
+                    {
+                      fin: "Alertes de recyclage quand une carte ou un certificat arrive à échéance (sur option)",
+                      base: "Art. 6.1.a – Consentement",
                       users: ["cand"],
                     },
                     {
@@ -559,12 +628,12 @@ export default function PolitiqueConfidentialitePage() {
                     {
                       fin: "Gérer les abonnements et les paiements",
                       base: "Art. 6.1.b – Exécution du contrat",
-                      users: ["pro"],
+                      users: ["pro", "centre"],
                     },
                     {
                       fin: "Émettre des factures et respecter les obligations comptables",
                       base: "Art. 6.1.c – Obligation légale",
-                      users: ["pro"],
+                      users: ["pro", "centre"],
                     },
                     {
                       fin: "Prévenir la fraude et sécuriser la Plateforme",
@@ -572,9 +641,9 @@ export default function PolitiqueConfidentialitePage() {
                       users: ["both"],
                     },
                     {
-                      fin: "Fournir des statistiques anonymisées aux Entreprises",
+                      fin: "Fournir des statistiques anonymisées aux Entreprises et aux Centres",
                       base: "Art. 6.1.b – Exécution du contrat",
-                      users: ["pro"],
+                      users: ["pro", "centre"],
                     },
                     {
                       fin: "Améliorer la Plateforme (analytics internes anonymisés)",
@@ -599,6 +668,7 @@ export default function PolitiqueConfidentialitePage() {
                         <div className="flex flex-wrap gap-1">
                           {(row.users.includes("both") || row.users.includes("cand")) && <BadgeCandidat />}
                           {(row.users.includes("both") || row.users.includes("pro")) && <BadgePro />}
+                          {row.users.includes("centre") && <BadgeCentre />}
                         </div>
                       </td>
                     </tr>
@@ -672,6 +742,24 @@ export default function PolitiqueConfidentialitePage() {
                       "Réglementation CSI / CNAPS",
                     ],
                     [
+                      "Documents des Centres et des Formateurs",
+                      "Durée de validité du document",
+                      "1 an après expiration",
+                      "Vérification des formations",
+                    ],
+                    [
+                      "Réservations de formation et messages associés",
+                      "Durée de la relation contractuelle",
+                      "3 ans après la session",
+                      "Prescription de droit commun",
+                    ],
+                    [
+                      "Scans de QR code",
+                      "24 heures (accès au profil)",
+                      "12 mois (prévention des abus)",
+                      "Intérêt légitime",
+                    ],
+                    [
                       "Signature numérisée",
                       "Durée de la relation contractuelle",
                       "5 ans après fin de relation",
@@ -726,15 +814,30 @@ export default function PolitiqueConfidentialitePage() {
 
             <SubTitle>6.1 Entre utilisateurs de la Plateforme</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Le profil public d&apos;un Candidat (prénom, photo, compétences, certifications vérifiées, ville) est
-              visible par les Entreprises inscrites sur la Plateforme. Les informations suivantes ne sont{" "}
-              <strong>jamais</strong> visibles publiquement : NIR, photos de documents d&apos;identité, carte vitale,
-              date de naissance complète, poids.
+              Le profil d&apos;un Candidat n&apos;est pas public par défaut. Il n&apos;est consultable que par les
+              personnes en relation avec lui, selon des règles appliquées directement par la base de données :
+            </p>
+            <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
+              <li>
+                une Entreprise à laquelle il a postulé, avec laquelle il a un contrat, qui l&apos;a ajouté à son
+                répertoire ou qui a scanné son QR code depuis moins de 24 heures ;
+              </li>
+              <li>
+                un Centre de formation auprès duquel il a réservé une session, auquel il est rattaché ou invité comme
+                Formateur, ou dont il a postulé à une offre de Formateur ;
+              </li>
+              <li>les agents habilités de l&apos;équipe WeSafe.</li>
+            </ul>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Ces personnes voient le profil professionnel (identité, coordonnées, métiers, expériences, statut de
+              vérification des documents). Elles ne voient <strong>jamais</strong> : le NIR, les photos de pièce
+              d&apos;identité ou de carte vitale. Le NIR n&apos;est transmis à l&apos;Entreprise qu&apos;au sein du
+              contrat de travail établi avec elle.
             </p>
             <p className="mb-4 text-muted-foreground leading-7">
-              Une Entreprise ayant recruté un Candidat peut accéder à son NIR et à ses documents d&apos;identité
-              uniquement dans le cadre strict de la relation de travail et pour les obligations légales associées (DSN,
-              DPAE, etc.).
+              Si le Candidat active le profil public (Paramètres &gt; Confidentialité), une page de présentation sans
+              coordonnées ni documents devient visible de tous. Pour les alertes de recyclage, c&apos;est WeSafe qui
+              informe les Candidats : les Centres de formation ne reçoivent jamais la liste des Candidats concernés.
             </p>
 
             <SubTitle>6.2 Sous-traitants techniques</SubTitle>
@@ -769,25 +872,32 @@ export default function PolitiqueConfidentialitePage() {
                       garanties: "PCI-DSS niveau 1, clauses contractuelles types CE",
                     },
                     {
-                      name: "Google LLC (Firebase)",
-                      role: "Notifications push (Android)",
-                      data: "Token d'appareil (identifiant anonyme)",
+                      name: "Resend, Inc.",
+                      role: "Envoi des e-mails transactionnels",
+                      data: "Adresse e-mail, prénom, contenu des e-mails (codes, notifications)",
+                      loc: "🇺🇸 USA",
+                      garanties: "Clauses contractuelles types CE",
+                    },
+                    {
+                      name: "650 Industries, Inc. (Expo)",
+                      role: "Acheminement des notifications push",
+                      data: "Token de notification, contenu de la notification",
+                      loc: "🇺🇸 USA",
+                      garanties: "Clauses contractuelles types CE",
+                    },
+                    {
+                      name: "Apple Inc. (APNs) / Google LLC (FCM)",
+                      role: "Notifications push (iOS / Android)",
+                      data: "Token d'appareil, contenu de la notification",
                       loc: "🇪🇺 UE + 🇺🇸 USA",
                       garanties: "Clauses contractuelles types CE, Data Privacy Framework",
                     },
                     {
-                      name: "Railway Corp.",
-                      role: "Traitement d'images (tampons)",
-                      data: "Image du tampon uniquement (non rattachée à un profil)",
-                      loc: "🇺🇸 USA",
-                      garanties: "Traitement éphémère, pas de stockage persistant",
-                    },
-                    {
-                      name: "geo.api.gouv.fr",
-                      role: "Autocomplétion des communes",
-                      data: "Code postal saisi (aucune donnée personnelle)",
+                      name: "geo.api.gouv.fr / api-adresse.data.gouv.fr",
+                      role: "Autocomplétion des communes et des adresses",
+                      data: "Code postal ou début d'adresse saisi",
                       loc: "🇫🇷 France",
-                      garanties: "API publique de l'État français",
+                      garanties: "API publiques de l'État français",
                     },
                     {
                       name: "restcountries.com",
@@ -832,14 +942,14 @@ export default function PolitiqueConfidentialitePage() {
           <section id="s7">
             <SectionTitle id="s7">7. Transferts de données hors Union Européenne</SectionTitle>
             <p className="mb-3 text-muted-foreground leading-7">
-              Certains de nos sous-traitants sont établis ou hébergent des données aux États-Unis (Stripe, Google
-              Firebase, Railway). Ces transferts hors de l&apos;Espace Économique Européen sont encadrés par les
-              garanties suivantes :
+              Certains de nos sous-traitants sont établis ou hébergent des données aux États-Unis (Stripe, Resend, Expo,
+              Apple, Google). Ces transferts hors de l&apos;Espace Économique Européen sont encadrés par les garanties
+              suivantes :
             </p>
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
               <li>
                 <strong>Clauses contractuelles types (CCT)</strong> adoptées par la Commission européenne en vertu de
-                l&apos;article 46.2.c du RGPD — applicables à Stripe, Google LLC et Railway
+                l&apos;article 46.2.c du RGPD — applicables à Stripe, Resend, Expo, Apple et Google
               </li>
               <li>
                 <strong>Data Privacy Framework UE-USA</strong> (décision d&apos;adéquation de la Commission du 10
@@ -882,19 +992,26 @@ export default function PolitiqueConfidentialitePage() {
               </li>
               <li>
                 <strong>Contrôle d&apos;accès granulaire :</strong> Row Level Security (RLS) Supabase — chaque
-                utilisateur n&apos;accède qu&apos;à ses propres données
+                utilisateur n&apos;accède qu&apos;à ses propres données et à celles des personnes avec qui il est en
+                relation (voir section 6.1) ; hors profil public activé par le Candidat, aucune donnée de profil
+                n&apos;est lisible sans être connecté
               </li>
               <li>
-                <strong>Buckets isolés :</strong> les documents sensibles (identité, NIR, CNAPS) sont dans des espaces
-                de stockage séparés avec des politiques d&apos;accès strictes
+                <strong>Stockage privé :</strong> les documents (identité, sécurité sociale, CNAPS, K-bis), signatures,
+                tampons et contrats sont dans des espaces de stockage privés, sans lien public ; ils ne s&apos;affichent
+                qu&apos;au moyen de liens temporaires délivrés aux seules personnes autorisées
+              </li>
+              <li>
+                <strong>NIR isolé :</strong> le numéro de sécurité sociale est conservé dans une table séparée,
+                accessible au seul titulaire et aux agents habilités de WeSafe
               </li>
               <li>
                 <strong>Hachage des mots de passe :</strong> algorithme bcrypt via Supabase Auth — les mots de passe en
                 clair ne sont jamais stockés
               </li>
               <li>
-                <strong>Authentification forte :</strong> OTP (code à usage unique) requis pour la signature des
-                contrats
+                <strong>Authentification forte :</strong> code à usage unique envoyé par e-mail, requis pour la
+                signature des contrats
               </li>
             </ul>
 
@@ -982,8 +1099,12 @@ export default function PolitiqueConfidentialitePage() {
             <SubTitle>Comment exercer vos droits ?</SubTitle>
             <ol className="mb-4 ml-4 list-inside list-decimal space-y-1 text-muted-foreground">
               <li>
-                <strong>Via l&apos;application :</strong> certains droits (rectification, suppression du profil) sont
-                directement accessibles dans Paramètres → Mon compte.
+                <strong>Via l&apos;application ou le site :</strong> certains droits (rectification, suppression du
+                compte) sont directement accessibles dans Paramètres de l&apos;application ou sur la page{" "}
+                <Link href="/supprimer-mon-compte" className="text-primary underline-offset-2 hover:underline">
+                  Supprimer mon compte
+                </Link>
+                . Les alertes de recyclage et le profil public se désactivent à tout moment dans les Paramètres.
               </li>
               <li>
                 <strong>Par email :</strong>{" "}
@@ -1072,14 +1193,15 @@ export default function PolitiqueConfidentialitePage() {
 
             <SubTitle>10.2 Site internet</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">
-              Le site internet de WeSafe utilise uniquement des cookies <strong>strictement nécessaires</strong> à son
-              fonctionnement (session, préférences RGPD). Aucun cookie publicitaire ou de traçage tiers n&apos;est
-              déposé sans votre consentement préalable, conformément aux recommandations de la CNIL (délibération n°
-              2020-091 du 17 septembre 2020).
+              Le site internet de WeSafe utilise uniquement des cookies et un stockage local{" "}
+              <strong>strictement nécessaires</strong> à son fonctionnement (session de connexion, type de compte,
+              préférence d&apos;affichage). Il ne dépose aucun cookie de mesure d&apos;audience, publicitaire ou de
+              traçage tiers, conformément aux recommandations de la CNIL (délibération n° 2020-091 du 17 septembre
+              2020).
             </p>
             <CardInfo>
-              Un bandeau de gestion des cookies est présent sur le site internet. Vous pouvez à tout moment modifier vos
-              préférences en cliquant sur « Gérer mes cookies » en bas de chaque page.
+              Ces cookies étant exemptés de consentement, aucun bandeau cookies n&apos;est affiché. Si des cookies
+              soumis à consentement étaient ajoutés, un bandeau vous permettrait de les accepter ou de les refuser.
             </CardInfo>
           </section>
 
@@ -1108,16 +1230,19 @@ export default function PolitiqueConfidentialitePage() {
               sont utilisées pour vous informer de :
             </p>
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
-              <li>Nouvelles candidatures reçues (Entreprises)</li>
+              <li>Nouvelles candidatures reçues et suivi des candidatures</li>
+              <li>Contrats à signer ou signés</li>
               <li>Statuts de vérification de vos documents</li>
               <li>Nouveaux messages reçus</li>
-              <li>Nouvelles annonces correspondant à votre profil (Candidats)</li>
-              <li>Confirmations de paiement (Entreprises)</li>
+              <li>Réservations de formation (demandes, confirmations, rappels J-7 et J-1)</li>
+              <li>Invitations et offres de Formateur</li>
+              <li>Alertes de recyclage, si vous les avez activées</li>
             </ul>
             <p className="mb-4 text-muted-foreground leading-7">
               Les notifications push nécessitent l&apos;enregistrement d&apos;un <strong>token d&apos;appareil</strong>{" "}
-              auprès de Google Firebase (Android) ou Apple APNs (iOS). Ce token est un identifiant technique anonyme qui
-              ne contient aucune donnée personnelle.
+              auprès du service de notifications d&apos;Expo, qui transmet les notifications via Apple APNs (iOS) ou
+              Google FCM (Android). Ce token est un identifiant technique de l&apos;appareil, rattaché à votre compte
+              pour vous adresser vos notifications.
             </p>
             <p className="mb-4 text-muted-foreground leading-7">
               Vous pouvez <strong>désactiver les notifications push</strong> à tout moment depuis les paramètres de
