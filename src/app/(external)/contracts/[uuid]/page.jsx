@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { buildCddHtml, buildCdiHtml, buildVacationsHtml, DAY_FR as PDF_DAY_FR } from "@/lib/contract-pdf-templates";
+import { withSignedUrls } from "@/lib/storage/signed-url";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { toneClass } from "@/lib/training/catalog";
@@ -356,7 +357,23 @@ async function loadContract(uuid, user) {
     .maybeSingle();
   if (!contract) return { status: "not_found" };
   logActivity(user.id, "contract_view", { contractId: contract.id });
-  return { status: "authorized", contract };
+  // Signatures et tampon : liens temporaires (buckets privés), fiches et instantanés
+  const [companies, profiles, companySnapshot, candidateSnapshot] = await Promise.all([
+    withSignedUrls(contract.companies, ["signature_url", "stamp_url"]),
+    withSignedUrls(contract.profiles, ["signature_url"]),
+    withSignedUrls(contract.company_snapshot, ["signature_url", "stamp_url"]),
+    withSignedUrls(contract.candidate_snapshot, ["signature_url"]),
+  ]);
+  return {
+    status: "authorized",
+    contract: {
+      ...contract,
+      companies,
+      profiles,
+      company_snapshot: companySnapshot,
+      candidate_snapshot: candidateSnapshot,
+    },
+  };
 }
 
 // ─── Login dialog ─────────────────────────────────────────────────────────────

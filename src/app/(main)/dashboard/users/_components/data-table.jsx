@@ -32,9 +32,12 @@ import { UsersBrowser } from "./users-browser";
 
 // import type { sectionSchema } from "./schema";
 
+// import type { sectionSchema } from "./schema";
+
 import { toast } from "sonner";
 
 import { fetchPendingProDocuments } from "@/lib/admin/pending";
+import { useSignedUrl } from "@/lib/storage/signed-url";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 const COMPANY_DECISIONS = [
@@ -680,6 +683,10 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
 
   const [companyStampDialogOpen, setCompanyStampDialogOpen] = useState(false);
   const [selectedCompanyStamp, setSelectedCompanyStamp] = useState(null);
+  // Signatures et tampons : buckets privés, aperçus par lien temporaire
+  const signatureSrc = useSignedUrl(signedSignatureUrl);
+  const companySignatureSrc = useSignedUrl(selectedCompanySignature?.signature_url);
+  const companyStampSrc = useSignedUrl(selectedCompanyStamp?.stamp_url);
   const [newCompanyStampStatus, setNewCompanyStampStatus] = useState("");
 
   const [companySheetOpen, setCompanySheetOpen] = useState(false);
@@ -871,7 +878,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
     function handleOpenSignatureDialog(e) {
       setSelectedSignatureProfile(e.detail);
       setNewSignatureStatus(e.detail.signature_status || "");
-      // signature_url est une URL publique complète, pas besoin de signed URL
+      // Lien signé au rendu (useSignedUrl), le bucket signatures devient privé
       setSignedSignatureUrl(e.detail.signature_url || "");
       setSignatureDialogOpen(true);
     }
@@ -1433,7 +1440,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
           canSave={!!newSignatureStatus && newSignatureStatus !== selectedSignatureProfile?.signature_status}
         >
           <DocumentPreview
-            url={signedSignatureUrl}
+            url={signatureSrc}
             kind="image"
             paper
             caption="Signature électronique"
@@ -1458,7 +1465,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
           }
         >
           <DocumentPreview
-            url={selectedCompanySignature?.signature_url}
+            url={companySignatureSrc}
             kind="image"
             paper
             caption="Signature électronique"
@@ -1480,13 +1487,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
           onSave={handleUpdateCompanyStampStatus}
           canSave={!!newCompanyStampStatus && newCompanyStampStatus !== selectedCompanyStamp?.stamp_status}
         >
-          <DocumentPreview
-            url={selectedCompanyStamp?.stamp_url}
-            kind="image"
-            paper
-            caption="Tampon"
-            empty="Aucun tampon envoyé"
-          />
+          <DocumentPreview url={companyStampSrc} kind="image" paper caption="Tampon" empty="Aucun tampon envoyé" />
           <DecisionPicker
             value={newCompanyStampStatus}
             onChange={setNewCompanyStampStatus}

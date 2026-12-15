@@ -22,6 +22,7 @@ import {
 import { FactList } from "@/app/(main)/dashboard/users/_components/review-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { openStorageFile } from "@/lib/storage/signed-url";
 import { getWithAuth } from "@/lib/supabase/auth-fetch";
 import { cn } from "@/lib/utils";
 
@@ -227,11 +228,9 @@ function ContractDetail({ contract: c, onRead }) {
             Lire le contrat
           </Button>
           {c.pdf_url && (
-            <Button size="sm" variant="outline" className="rounded-full" asChild>
-              <a href={c.pdf_url} target="_blank" rel="noopener noreferrer">
-                <FileDown className="mr-1.5 size-3.5" aria-hidden="true" />
-                PDF signé
-              </a>
+            <Button size="sm" variant="outline" className="rounded-full" onClick={() => openStorageFile(c.pdf_url)}>
+              <FileDown className="mr-1.5 size-3.5" aria-hidden="true" />
+              PDF signé
             </Button>
           )}
         </div>
@@ -310,11 +309,14 @@ function ContractReader({ contract, onClose }) {
             </DialogDescription>
           </div>
           {(text?.pdf_url ?? contract?.pdf_url) && (
-            <Button size="sm" variant="outline" className="rounded-full" asChild>
-              <a href={text?.pdf_url ?? contract.pdf_url} target="_blank" rel="noopener noreferrer">
-                <FileDown className="mr-1.5 size-3.5" aria-hidden="true" />
-                PDF
-              </a>
+            <Button
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => openStorageFile(text?.pdf_url ?? contract.pdf_url)}
+            >
+              <FileDown className="mr-1.5 size-3.5" aria-hidden="true" />
+              PDF
             </Button>
           )}
           <DialogClose

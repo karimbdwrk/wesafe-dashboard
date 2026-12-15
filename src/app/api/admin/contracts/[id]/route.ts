@@ -19,5 +19,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ error: "Chargement du contrat impossible." }, { status: 500 });
   }
   if (!data) return NextResponse.json({ error: "Contrat introuvable." }, { status: 404 });
-  return NextResponse.json({ contract: data });
+  return NextResponse.json({ contract: { ...data, contract_html: await signStorageUrls(data.contract_html) } });
+}
+
+// Le HTML enregistré contient les liens des signatures et du tampon ; ces
+// buckets deviennent privés : on les remplace par des liens temporaires.
+const STORAGE_URL_RE =
+  /https?:\/\/[^"'\s)]+\/storage\/v1\/object\/(?:(?:public|sign|authenticated)\/)?(signatures|stamps)\/([^"'\s)?#]+)(?:\?[^"'\s)]*)?/g;
+
+async function signStorageUrls(html: string | null) {
+  if (!html) return html;
+  const urls = [...new Set(html.match(STORAGE_URL_RE) ?? [])];
+  let out = html;
+  for (const url of urls) {
+    const [, bucket, path] = new RegExp(STORAGE_URL_RE.source).exec(url) ?? [];
+    if (!bucket || !path) continue;
+    const { data } = await supabaseAdmin.storage.from(bucket).createSignedUrl(decodeURIComponent(path), 3600);
+    if (data?.signedUrl) out = out.split(url).join(data.signedUrl);
+  }
+  return out;
 }
