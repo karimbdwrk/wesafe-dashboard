@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChevronDown, Search, X, Zap } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 
+import { JobRowMarks } from "@/components/jobs/job-candidate-actions";
 import {
   CONTRACT_LABEL,
   CompanyLogo,
@@ -284,6 +285,7 @@ function JobRow({ job, active, onSelect }) {
           {[place, meta].filter(Boolean).join(" · ")}
         </p>
         {isSponsored(job) && <p className="mt-1.5 font-medium text-[0.75rem] text-primary">Mise en avant</p>}
+        <JobRowMarks jobId={job.id} />
       </div>
     </Link>
   );

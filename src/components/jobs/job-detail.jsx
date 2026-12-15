@@ -1,12 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { BadgeCheck, Building2, MapPin, Sparkles, Zap } from "lucide-react";
 
-import { BadgeCheck, Building2, MapPin, Smartphone, Sparkles, Zap } from "lucide-react";
-
-import { AppStoreBadges } from "@/components/app-store-badges";
-import { Press } from "@/components/landing/motion/press";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ApplyButton, WishButton } from "@/components/jobs/job-candidate-actions";
 import { getCategoryLabel } from "@/constants/categories";
 import { formatSalary } from "@/constants/salary";
 import { cn } from "@/lib/utils";
@@ -103,7 +99,6 @@ export function VerifiedMark({ className }) {
 /* ─── Détail ─── */
 
 export function JobDetail({ job, className }) {
-  const [applyOpen, setApplyOpen] = useState(false);
   const company = job.companies;
   const salary = jobSalary(job);
 
@@ -156,7 +151,7 @@ export function JobDetail({ job, className }) {
       <header>
         <div className="flex items-center gap-4">
           <CompanyLogo company={company} size="lg" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 font-medium text-[0.9375rem] text-muted-foreground">
               <span className="truncate">{company?.name ?? "Entreprise"}</span>
               {isVerifiedCompany(company) && <VerifiedMark />}
@@ -166,6 +161,7 @@ export function JobDetail({ job, className }) {
               {jobPlace(job) || "Lieu non précisé"}
             </p>
           </div>
+          <WishButton job={job} className="shrink-0" />
         </div>
 
         <h1 className="mt-5 text-balance font-(family-name:--font-heading) font-bold text-[1.75rem] text-foreground leading-[1.15] tracking-[-0.02em] md:text-[2rem]">
@@ -254,41 +250,9 @@ export function JobDetail({ job, className }) {
       {/* Action : barre translucide accrochée en bas de la zone de lecture, le texte défile dessous */}
       <div className="material-chrome sticky bottom-0 z-10 mt-10 -mx-6 flex items-center justify-between gap-4 border-border/60 border-t px-6 py-3 lg:-mx-10 lg:px-10">
         <p className="text-[0.8125rem] text-muted-foreground">Publiée {relativeDate(job.created_at).toLowerCase()}</p>
-        <Press>
-          <button
-            type="button"
-            onClick={() => setApplyOpen(true)}
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-linear-to-r from-primary to-brand-secondary px-6 font-semibold text-[0.9375rem] text-primary-foreground tracking-[-0.01em] shadow-[0_6px_20px_-6px_var(--brand-glow)] outline-none transition-[filter] hover:brightness-110 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            Postuler
-          </button>
-        </Press>
+        <ApplyButton job={job} />
       </div>
-
-      <ApplyDialog open={applyOpen} onOpenChange={setApplyOpen} />
     </article>
-  );
-}
-
-export function ApplyDialog({ open, onOpenChange }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm rounded-[28px] p-7 text-center">
-        <DialogHeader className="items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-[18px] bg-primary/10">
-            <Smartphone className="size-7 text-primary" aria-hidden="true" />
-          </div>
-          <DialogTitle className="text-center text-[1.25rem] tracking-[-0.01em]">
-            Postulez depuis l'application
-          </DialogTitle>
-          <DialogDescription className="text-center leading-relaxed">
-            Candidature en un geste, suivi en temps réel et signature du contrat : tout se passe dans l'app WeSafe,
-            gratuite sur iPhone et Android.
-          </DialogDescription>
-        </DialogHeader>
-        <AppStoreBadges height={40} className="mt-2 justify-center" />
-      </DialogContent>
-    </Dialog>
   );
 }
 
