@@ -5,11 +5,22 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
-import { CalendarPlus, ClipboardList, Lock, MoreHorizontal, Pencil, Plus, UserMinus, UserPlus } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronDown,
+  ClipboardList,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  UserMinus,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
   EmptyState,
+  InitialsAvatar,
   ListGroup,
   Meter,
   PageHeader,
@@ -32,6 +43,7 @@ import { centerHasAttendanceSheet } from "@/constants/centerPlans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { buildAttendanceSheetHtml } from "@/lib/training/attendance";
 import {
+  BOOKING_STATUS,
   currentUserId,
   FUNDING_OPTIONS,
   fetchCategories,
@@ -81,6 +93,42 @@ function DateTile({ date, muted }) {
 }
 
 /** Fiche d'une formation : publication, sessions, formateurs assignés. */
+/** Inscrits d'une session (en attente et confirmés), avec lien vers leur fiche. */
+function SessionAttendees({ rows }) {
+  if (rows === undefined) {
+    return <div className="h-10 animate-pulse rounded-xl bg-muted" aria-busy="true" />;
+  }
+  if (!rows.length) {
+    return <p className="text-muted-foreground text-sm">Aucun inscrit pour l'instant.</p>;
+  }
+  return (
+    <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
+      {rows.map((b) => {
+        const name = [b.profiles?.firstname, b.profiles?.lastname].filter(Boolean).join(" ") || "Candidat";
+        return (
+          <li key={b.id}>
+            <Link
+              href={`/profile/${b.candidate_id}`}
+              target="_blank"
+              rel="noopener"
+              className="flex items-center gap-3 px-3 py-2.5 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/70 active:bg-muted active:duration-0"
+            >
+              {b.profiles?.avatar_url ? (
+                // biome-ignore lint/performance/noImgElement: photo Supabase Storage, hors next/image
+                <img src={b.profiles.avatar_url} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+              ) : (
+                <InitialsAvatar name={name} />
+              )}
+              <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+              <StatusPill map={BOOKING_STATUS} status={b.status} />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function CenterTrainingPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -92,6 +140,8 @@ export default function CenterTrainingPage() {
   const [verifiedIds, setVerifiedIds] = useState(new Set());
   const [busy, setBusy] = useState(false);
   const [sessionDialog, setSessionDialog] = useState({ open: false, session: null });
+  const [openSessionId, setOpenSessionId] = useState(null);
+  const [attendees, setAttendees] = useState({});
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -285,6 +335,24 @@ export default function CenterTrainingPage() {
     setTimeout(() => win.print(), 300);
   }
 
+  // ─── Inscrits d'une session (dépliée au clic) ──────────────────────────
+  async function toggleSession(s) {
+    if (openSessionId === s.id) return setOpenSessionId(null);
+    setOpenSessionId(s.id);
+    const { data, error } = await supabase
+      .from("training_bookings")
+      .select("id, candidate_id, status, profiles(firstname, lastname, avatar_url)")
+      .eq("session_id", s.id)
+      .in("status", ["pending", "confirmed"])
+      .order("created_at", { ascending: true });
+    if (error) {
+      toastError(error, "Impossible de charger les inscrits.");
+      setAttendees((a) => ({ ...a, [s.id]: [] }));
+      return;
+    }
+    setAttendees((a) => ({ ...a, [s.id]: data ?? [] }));
+  }
+
   // ─── Rendu ──────────────────────────────────────────────────────────────
   const addSession = () => setSessionDialog({ open: true, session: null });
 
@@ -422,79 +490,99 @@ export default function CenterTrainingPage() {
               const status = sessionDisplayStatus(s);
               const active = status === "scheduled";
               return (
-                <li key={s.id} className="flex items-center gap-4 px-4 py-3.5">
-                  <DateTile date={s.start_date} muted={!active} />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-[0.9375rem] tracking-[-0.005em]">
-                      {formatSessionDates(s.start_date, s.end_date)}
-                      <span className="ml-2 font-normal text-muted-foreground text-sm tabular-nums sm:hidden">
-                        {s.seats_taken}/{s.capacity}
-                      </span>
-                    </p>
-                    <p className="truncate text-muted-foreground text-sm">
-                      {[
-                        s.schedule_details,
-                        s.registration_deadline && `Inscriptions jusqu'au ${formatDate(s.registration_deadline)}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ") || "—"}
-                    </p>
-                  </div>
-                  <span className="hidden w-32 shrink-0 flex-col gap-1.5 sm:flex">
-                    <span className="text-muted-foreground text-xs tabular-nums">
-                      {s.seats_taken}/{s.capacity} inscrits
-                    </span>
-                    <Meter value={s.seats_taken} max={s.capacity} label="Places réservées" />
-                  </span>
-                  {status !== "cancelled" && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 shrink-0 rounded-full"
-                      onClick={() => printAttendance(s)}
-                      title={
-                        attendanceUnlocked
-                          ? "Liste d'émargement (PDF)"
-                          : "Liste d'émargement : incluse dans les offres Plus et Premium"
-                      }
-                      aria-label={`Liste d'émargement de la session du ${formatSessionDates(s.start_date, s.end_date)}`}
+                <li key={s.id}>
+                  <div className="flex items-center gap-4 px-4 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleSession(s)}
+                      aria-expanded={openSessionId === s.id}
+                      className="-my-1 -ml-1 flex min-w-0 flex-1 items-center gap-4 rounded-xl p-1 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/70 active:bg-muted active:duration-0"
                     >
-                      {attendanceUnlocked ? (
-                        <ClipboardList className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
+                      <DateTile date={s.start_date} muted={!active} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-[0.9375rem] tracking-[-0.005em]">
+                          {formatSessionDates(s.start_date, s.end_date)}
+                          <span className="ml-2 font-normal text-muted-foreground text-sm tabular-nums sm:hidden">
+                            {s.seats_taken}/{s.capacity}
+                          </span>
+                        </p>
+                        <p className="truncate text-muted-foreground text-sm">
+                          {[
+                            s.schedule_details,
+                            s.registration_deadline && `Inscriptions jusqu'au ${formatDate(s.registration_deadline)}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
+                        </p>
+                      </div>
+                      <span className="hidden w-32 shrink-0 flex-col gap-1.5 sm:flex">
+                        <span className="text-muted-foreground text-xs tabular-nums">
+                          {s.seats_taken}/{s.capacity} inscrits
+                        </span>
+                        <Meter value={s.seats_taken} max={s.capacity} label="Places réservées" />
+                      </span>
+                      <ChevronDown
+                        className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 ${openSessionId === s.id ? "rotate-180" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {active ? (
+                      <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 shrink-0 rounded-full"
+                            aria-label={`Actions pour la session du ${formatSessionDates(s.start_date, s.end_date)}`}
+                          >
+                            <MoreHorizontal className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setSessionDialog({ open: true, session: s })}>
+                            Modifier la session
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => cancelSession(s)}>Annuler la session</DropdownMenuItem>
+                          {s.seats_taken === 0 && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem variant="destructive" onSelect={() => deleteSession(s)}>
+                                Supprimer
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : (
+                      <StatusPill map={SESSION_STATUS} status={status} />
+                    )}
+                  </div>
+                  {openSessionId === s.id && (
+                    <div className="flex flex-col gap-3 border-border/60 border-t bg-muted/20 px-4 py-4">
+                      <SessionAttendees rows={attendees[s.id]} />
+                      {status !== "cancelled" && (
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="rounded-full"
+                            onClick={() => printAttendance(s)}
+                          >
+                            {attendanceUnlocked ? (
+                              <ClipboardList className="mr-1.5 size-3.5" aria-hidden="true" />
+                            ) : (
+                              <Lock className="mr-1.5 size-3.5" aria-hidden="true" />
+                            )}
+                            Liste d'émargement (PDF)
+                          </Button>
+                          {!attendanceUnlocked && (
+                            <span className="text-muted-foreground text-xs">
+                              Incluse dans les offres Plus et Premium.
+                            </span>
+                          )}
+                        </div>
                       )}
-                    </Button>
-                  )}
-                  {active ? (
-                    <DropdownMenu modal={false}>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 shrink-0 rounded-full"
-                          aria-label={`Actions pour la session du ${formatSessionDates(s.start_date, s.end_date)}`}
-                        >
-                          <MoreHorizontal className="size-4" aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setSessionDialog({ open: true, session: s })}>
-                          Modifier la session
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => cancelSession(s)}>Annuler la session</DropdownMenuItem>
-                        {s.seats_taken === 0 && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" onSelect={() => deleteSession(s)}>
-                              Supprimer
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ) : (
-                    <StatusPill map={SESSION_STATUS} status={status} />
+                    </div>
                   )}
                 </li>
               );
