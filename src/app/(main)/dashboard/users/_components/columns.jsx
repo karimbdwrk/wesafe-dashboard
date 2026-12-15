@@ -259,7 +259,8 @@ const SS_DOC_LABELS = {
 export function SocialSecurityModal({ row, onChange }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(row.original.social_security_verification_status ?? "pending");
-  const [socialSecurityNumber, setSocialSecurityNumber] = useState(row.original.social_security_number || "");
+  // Numéro stocké dans profile_sensitive (titulaire + admins), chargé à l'ouverture
+  const [socialSecurityNumber, setSocialSecurityNumber] = useState("");
   const [signedUrl, setSignedUrl] = useState("");
   const [loadingUrl, setLoadingUrl] = useState(false);
 
@@ -269,17 +270,18 @@ export function SocialSecurityModal({ row, onChange }) {
   const handleChange = async () => {
     const { error } = await supabase
       .from("profiles")
-      .update({
-        social_security_verification_status: status,
-        social_security_number: socialSecurityNumber,
-      })
+      .update({ social_security_verification_status: status })
       .eq("id", row.original.id);
-    if (error) {
+    const { error: ssnError } = error
+      ? { error: null }
+      : await supabase
+          .from("profile_sensitive")
+          .upsert({ id: row.original.id, social_security_number: socialSecurityNumber.trim() || null });
+    if (error || ssnError) {
       toast.error("Erreur lors de la mise à jour");
       return;
     }
     row.original.social_security_verification_status = status;
-    row.original.social_security_number = socialSecurityNumber;
     toast.success("Statut mis à jour !");
     setOpen(false);
     onChange?.();
@@ -324,7 +326,13 @@ export function SocialSecurityModal({ row, onChange }) {
         setOpen(isOpen);
         if (isOpen) {
           setStatus(row.original.social_security_verification_status ?? "pending");
-          setSocialSecurityNumber(row.original.social_security_number || "");
+          setSocialSecurityNumber("");
+          supabase
+            .from("profile_sensitive")
+            .select("social_security_number")
+            .eq("id", row.original.id)
+            .maybeSingle()
+            .then(({ data }) => setSocialSecurityNumber(data?.social_security_number || ""));
           if (docUrl) {
             setLoadingUrl(true);
             setSignedUrl(await getSignedUrl(docUrl));
