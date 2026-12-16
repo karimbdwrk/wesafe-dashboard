@@ -69,7 +69,7 @@ export async function fetchMyApplications(candidateId) {
   const { data, error } = await supabase
     .from("applications")
     .select(
-      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, contract_type, isLastMinute, is_archived), companies(name, logo_url), contracts(id, isSigned, isProSigned, generated_at)",
+      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, contract_type, isLastMinute, status), companies(name, logo_url), contracts(id, isSigned, isProSigned, generated_at)",
     )
     .eq("candidate_id", candidateId)
     .order("updated_at", { ascending: false, nullsFirst: false })

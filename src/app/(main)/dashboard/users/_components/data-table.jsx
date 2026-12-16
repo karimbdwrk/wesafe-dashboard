@@ -9,9 +9,7 @@ import { Building2, Copy, Landmark, Mars, Pencil, Signature, Stamp, Venus, Zap }
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { DataTableColumnHeader } from "../../../../../components/data-table/data-table-column-header";
@@ -220,24 +218,6 @@ const _jobsColumns = [
         <Badge variant="secondary">{contractTypeLabel[ct] ?? ct}</Badge>
       ) : (
         <span className="text-muted-foreground text-xs">—</span>
-      );
-    },
-  },
-  {
-    accessorKey: "is_archived",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Archivé" />,
-    cell: ({ row }) => {
-      const archived = row.original.is_archived;
-      return archived ? (
-        <Badge variant="outline" className="flex w-fit items-center gap-1.5">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />
-          Archivé
-        </Badge>
-      ) : (
-        <Badge variant="outline" className="flex w-fit items-center gap-1.5">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-green-500" />
-          Publié
-        </Badge>
       );
     },
   },
@@ -720,7 +700,6 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
       setSelectedJob(e.detail);
       setJobFormData({
         title: e.detail.title || "",
-        is_archived: e.detail.is_archived ?? false,
       });
       setJobSheetOpen(true);
     }
@@ -1254,7 +1233,6 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
                 .from("jobs")
                 .update({
                   title: jobFormData.title,
-                  is_archived: jobFormData.is_archived,
                 })
                 .eq("id", selectedJob.id);
               if (error) {
@@ -1279,21 +1257,6 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
                   }))
                 }
                 className="w-full rounded border px-2 py-1"
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="job-is-archived" className="font-medium text-sm">
-                Archivé
-              </Label>
-              <Switch
-                id="job-is-archived"
-                checked={jobFormData.is_archived ?? false}
-                onCheckedChange={(checked) =>
-                  setJobFormData((prev) => ({
-                    ...prev,
-                    is_archived: checked,
-                  }))
-                }
               />
             </div>
             <Button type="submit" className="mt-4 w-full">

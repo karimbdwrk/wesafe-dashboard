@@ -121,7 +121,7 @@ export default function CandidateHomePage() {
             {recent.map((a) => (
               <ListRow
                 key={a.id}
-                href={a.jobs?.id && !a.jobs.is_archived ? `/jobs/${a.jobs.id}` : undefined}
+                href={a.jobs?.id && a.jobs.status !== "archived" ? `/jobs/${a.jobs.id}` : undefined}
                 icon={ClipboardList}
                 title={a.jobs?.title ?? "Offre supprimée"}
                 subtitle={[a.companies?.name, a.jobs?.city].filter(Boolean).join(" · ")}
