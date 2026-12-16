@@ -133,6 +133,7 @@ export function OffersSection() {
       .from("jobs")
       .select("*, companies(name, logo_url)")
       .eq("status", "published")
+      .eq("is_archived", false)
       .neq("isLastMinute", true)
       .order("sponsorship_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
