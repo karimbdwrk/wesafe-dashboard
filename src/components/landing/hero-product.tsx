@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
 
@@ -13,7 +13,11 @@ import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "mo
  */
 export function HeroProduct() {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const prefersReduced = useReducedMotion();
+  // Préférence appliquée après l'hydratation : le serveur ne la connaît pas (sinon styles différents)
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const reduce = mounted && prefersReduced;
 
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "start 0.35"] });
   const progress = useSpring(scrollYProgress, { bounce: 0, visualDuration: 0.25 });

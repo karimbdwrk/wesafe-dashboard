@@ -1,23 +1,25 @@
+import { CandidatesSection } from "@/components/candidates-section";
+import { CompaniesSection } from "@/components/companies-section";
 import { CtaSection } from "@/components/cta-section";
-import { DashboardPreviewSection } from "@/components/dashboard-preview-section";
 import { FaqSection } from "@/components/faq-section";
-import { FeaturesSection } from "@/components/features-section";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { HeroSection } from "@/components/hero-section";
 import { LandingMotion } from "@/components/landing/motion/landing-motion";
-import { MobilePreviewSection } from "@/components/mobile-preview-section";
-import { NewsletterSection } from "@/components/newsletter-section";
 import { OffersSection } from "@/components/offers-section";
 import { PricingSection } from "@/components/pricing-section";
 import { ProcessSection } from "@/components/process-section";
 import { TrainingSection } from "@/components/training-section";
+import { TrustSection } from "@/components/trust-section";
 
 // import { StatsSection } from "@/components/stats-section"; // désactivé : chiffres faux/trop faibles, à rétablir plus tard
 
-const TITLE = "WeSafe - Recrutement en sécurité privée : agents & entreprises";
+// Prochaines sessions de formation (section Formation) : rafraîchies toutes les heures
+export const revalidate = 3600;
+
+const TITLE = "WeSafe - Recrutement et formation en sécurité privée";
 const DESCRIPTION =
-  "Trouvez les meilleurs agents de sécurité ou décrochez votre prochain poste en quelques clics. Offres classiques, missions last minute et contrats générés automatiquement.";
+  "Offres d'emploi et missions Last Minute pour les agents de sécurité, recrutement d'agents vérifiés avec contrats signés en ligne, formations SSIAP, APS et SST près de chez vous.";
 
 export const metadata = {
   title: TITLE,
@@ -44,17 +46,15 @@ export default function Home() {
       <main className="min-h-screen bg-background">
         <Header />
         <HeroSection />
-        {/* <StatsSection /> désactivé : chiffres faux/trop faibles, à rétablir plus tard */}
-        <FeaturesSection />
-        <DashboardPreviewSection />
-        <MobilePreviewSection />
+        <CandidatesSection />
+        <CompaniesSection />
         <ProcessSection />
         <OffersSection />
         <TrainingSection />
+        <TrustSection />
         <PricingSection />
         <FaqSection />
         <CtaSection />
-        <NewsletterSection />
         <Footer />
       </main>
     </LandingMotion>
