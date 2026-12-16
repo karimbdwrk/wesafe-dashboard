@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Pencil, Zap } from "lucide-react";
 
+import { AccountModeration } from "@/app/(main)/dashboard/_components/account-moderation";
 import {
   DetailSection,
   ListGroup,
@@ -48,6 +49,7 @@ const COMPANY_STATUS = {
   pending: { chip: "pending", label: "À valider" },
   rejected: { chip: "rejected", label: "Refusée" },
   suspended: { chip: "suspended", label: "Suspendue" },
+  deleted: { chip: "none", label: "Supprimée" },
 };
 
 const DOC_STATUS = {
@@ -321,11 +323,26 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
           ]}
         />
       </DetailSection>
+
+      <DetailSection title="Accès au compte">
+        <AccountModeration
+          as="div"
+          type="candidate"
+          id={profile.id}
+          status={profile.profile_status}
+          deletionDate={profile.deletion_date}
+          onChange={({ status, deletion_date }) =>
+            onProfilesChange((prev) =>
+              prev.map((p) => (p.id === profile.id ? { ...p, profile_status: status, deletion_date } : p)),
+            )
+          }
+        />
+      </DetailSection>
     </div>
   );
 }
 
-function CompanyDetail({ company }) {
+function CompanyDetail({ company, onCompaniesChange }) {
   const status = COMPANY_STATUS[company.company_status];
   const kbis = DOC_STATUS[company.kbis_verification_status];
   const signature = DOC_STATUS[company.signature_status];
@@ -417,6 +434,21 @@ function CompanyDetail({ company }) {
           <p className="whitespace-pre-line text-sm leading-relaxed">{company.description}</p>
         </DetailSection>
       )}
+
+      <DetailSection title="Accès au compte">
+        <AccountModeration
+          as="div"
+          type="company"
+          id={company.id}
+          status={company.company_status}
+          deletionDate={company.deletion_date}
+          onChange={({ status, deletion_date }) =>
+            onCompaniesChange((prev) =>
+              prev.map((c) => (c.id === company.id ? { ...c, company_status: status, deletion_date } : c)),
+            )
+          }
+        />
+      </DetailSection>
     </div>
   );
 }
@@ -432,6 +464,7 @@ export function UsersBrowser({
   pendingOnly,
   onPendingOnlyChange,
   onProfilesChange,
+  onCompaniesChange,
   onProDocsChange,
 }) {
   const [search, setSearch] = useState("");
@@ -543,7 +576,7 @@ export function UsersBrowser({
           detail={
             current &&
             (isCompanies ? (
-              <CompanyDetail key={current.id} company={current} />
+              <CompanyDetail key={current.id} company={current} onCompaniesChange={onCompaniesChange} />
             ) : (
               <CandidateDetail
                 key={current.id}

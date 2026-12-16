@@ -39,6 +39,13 @@ export function LoginForm() {
   const onSubmit = async (data: z.infer<typeof FormSchema>) => {
     const { email, password } = data;
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    // Compte bloqué par l'administration (bannissement Supabase Auth, voir /api/admin/accounts)
+    if (authError?.code === "user_banned") {
+      toast.error("Compte bloqué", {
+        description: "Ce compte a été bloqué par WeSafe. Écrivez à support@wesafeapp.fr pour en savoir plus.",
+      });
+      return;
+    }
     if (authError || !authData.user) {
       toast.error("Échec de la connexion", { description: authError?.message || "Identifiants invalides." });
       return;

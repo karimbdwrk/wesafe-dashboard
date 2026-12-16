@@ -234,7 +234,13 @@ export function StatusChip({ status, label }) {
 }
 
 const DOC_LABELS = { pending: "À vérifier", verified: "Vérifié", rejected: "Refusé" };
-const PROFILE_LABELS = { pending: "À valider", verified: "Vérifié", rejected: "Refusé", suspended: "Suspendu" };
+const PROFILE_LABELS = {
+  pending: "À valider",
+  verified: "Vérifié",
+  rejected: "Refusé",
+  suspended: "Suspendu",
+  deleted: "Supprimé",
+};
 
 function getStatusBadge(status) {
   return <StatusChip status={status in DOC_LABELS ? status : "none"} label={DOC_LABELS[status] ?? "Non vérifié"} />;

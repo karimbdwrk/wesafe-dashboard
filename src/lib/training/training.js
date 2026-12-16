@@ -14,6 +14,7 @@ export const CENTER_STATUS = {
   verified: { label: "Vérifié", className: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300" },
   rejected: { label: "Refusé", className: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300" },
   suspended: { label: "Suspendu", className: "bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300" },
+  deleted: { label: "Supprimé", className: "bg-muted text-muted-foreground" },
 };
 
 export const DOCUMENT_STATUS = {

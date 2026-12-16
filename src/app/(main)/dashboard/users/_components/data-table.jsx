@@ -1199,6 +1199,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
         pendingOnly={pendingOnly}
         onPendingOnlyChange={setPendingOnly}
         onProfilesChange={setData}
+        onCompaniesChange={setCompaniesData}
         onProDocsChange={refreshProDocs}
       />
       <ProfileEditSheet

@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { CENTER_PLAN_LABELS, CENTER_STATUS, DOCUMENT_STATUS, errorMessage, formatDate } from "@/lib/training/training";
 
+import { AccountModeration } from "../../_components/account-moderation";
 import { DocumentList, ReasonDialog, StatusBadge } from "../_components/training-ui";
 
 const STATUS_FILTERS = [
@@ -24,6 +25,7 @@ const STATUS_FILTERS = [
   { value: "verified", label: "Vérifiés" },
   { value: "rejected", label: "Refusés" },
   { value: "suspended", label: "Suspendus" },
+  { value: "deleted", label: "Supprimés" },
 ];
 
 /** Changements de statut proposés selon le statut actuel. */
@@ -176,20 +178,32 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
 
               <Separator />
 
-              <section className="flex flex-wrap gap-2">
-                {(ACTIONS[center.status] ?? []).map((status) => (
-                  <Button
-                    key={status}
-                    variant={status === "verified" ? "default" : NEEDS_REASON.has(status) ? "destructive" : "outline"}
-                    size="sm"
-                    disabled={!!saving}
-                    onClick={() => (NEEDS_REASON.has(status) ? setReasonFor(status) : setStatus(status))}
-                  >
-                    {saving === status && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-                    {ACTION_LABELS[status]}
-                  </Button>
-                ))}
-              </section>
+              {ACTIONS[center.status] && (
+                <section className="flex flex-wrap gap-2">
+                  {ACTIONS[center.status].map((status) => (
+                    <Button
+                      key={status}
+                      variant={status === "verified" ? "default" : NEEDS_REASON.has(status) ? "destructive" : "outline"}
+                      size="sm"
+                      disabled={!!saving}
+                      onClick={() => (NEEDS_REASON.has(status) ? setReasonFor(status) : setStatus(status))}
+                    >
+                      {saving === status && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
+                      {ACTION_LABELS[status]}
+                    </Button>
+                  ))}
+                </section>
+              )}
+
+              {/* Super admin uniquement (la route répond 403 aux autres) */}
+              <AccountModeration
+                type="center"
+                title="Accès au compte"
+                id={center.id}
+                status={center.status}
+                deletionDate={center.deletion_date}
+                onChange={() => onStatusChanged()}
+              />
             </div>
 
             <ReasonDialog
@@ -223,9 +237,8 @@ export default function TrainingCentersPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from("training_centers")
-      .select(
-        "id, name, siret, nda_number, email, phone, website, street, postcode, city, status, rejection_reason, subscription_status, created_at",
-      )
+      // Toutes les colonnes : deletion_date n'existe qu'une fois la migration de suppression appliquée
+      .select("*")
       .order("created_at", { ascending: false });
     if (error) toast.error(errorMessage(error, "Impossible de charger les centres."));
     setCenters(data ?? []);
