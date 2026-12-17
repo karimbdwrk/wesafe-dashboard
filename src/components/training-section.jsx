@@ -36,9 +36,9 @@ const trainerPoints = [
 const ctaClass =
   "inline-flex h-12 items-center gap-2 rounded-[16px] bg-linear-to-r from-primary to-brand-secondary px-6 font-semibold text-primary-foreground tracking-[-0.01em] shadow-[0_8px_30px_-8px_var(--brand-glow)] transition-[box-shadow,filter] hover:brightness-110";
 
-function Points({ items }) {
+function Points({ items, className = "mt-6" }) {
   return (
-    <ul className="mt-6 space-y-3">
+    <ul className={`space-y-3 ${className}`}>
       {items.map((p) => (
         <li key={p} className="flex items-start gap-3 text-muted-foreground leading-relaxed">
           <Check className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -127,43 +127,47 @@ export function TrainingSection() {
           </article>
         </Reveal>
 
-        {/* Centres : l'espace web du centre */}
+        {/* Centres : l'espace web du centre, MacBook en grand sous le texte */}
         <Reveal index={1} className="mt-5">
           <article
             id="formation-centres"
-            className="grid overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-sm lg:grid-cols-[1fr_1.15fr]"
+            className="overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-sm"
           >
-            <div className="flex flex-col justify-center p-8 md:p-12">
-              <IconTile icon={School} />
-              <p className="text-eyebrow text-muted-foreground">Centres de formation</p>
-              <h3 className="mt-2 text-[1.75rem] text-foreground text-title leading-tight">Remplissez vos sessions</h3>
-              <Points items={centerPoints} />
-              <p className="mt-6 text-muted-foreground text-sm">
-                Formule Standard gratuite, Plus et Premium à partir de 39 €/mois.{" "}
-                <Link
-                  href="/tarifs#centres"
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
-                >
-                  Voir les formules
-                </Link>
-              </p>
-              <div className="mt-8">
-                <Press lift={2}>
-                  <Link href="/auth/register?role=center" className={ctaClass}>
-                    Inscrire mon centre
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <div className="grid gap-8 p-8 md:p-12 lg:grid-cols-[1fr_1.15fr] lg:gap-12">
+              <div>
+                <IconTile icon={School} />
+                <p className="text-eyebrow text-muted-foreground">Centres de formation</p>
+                <h3 className="mt-2 text-[1.75rem] text-foreground text-title leading-tight">
+                  Remplissez vos sessions
+                </h3>
+                <p className="mt-4 text-muted-foreground text-sm">
+                  Formule Standard gratuite, Plus et Premium à partir de 39 €/mois.{" "}
+                  <Link
+                    href="/tarifs#centres"
+                    className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  >
+                    Voir les formules
                   </Link>
-                </Press>
+                </p>
+                <div className="mt-8">
+                  <Press lift={2}>
+                    <Link href="/auth/register?role=center" className={ctaClass}>
+                      Inscrire mon centre
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Press>
+                </div>
               </div>
+              <Points items={centerPoints} className="lg:pt-2" />
             </div>
 
-            <div className="flex items-center bg-linear-to-br from-primary/[0.06] to-brand-accent/[0.04] p-6 md:p-10">
-              <MacbookFrame tilt={false} className="w-full">
+            <div className="bg-linear-to-b from-transparent to-primary/[0.06] px-4 pt-4 pb-12 sm:px-10 md:px-16 md:pb-16">
+              <MacbookFrame tilt={false} className="mx-auto w-full max-w-4xl">
                 <ThemedShot
                   light={centre}
                   dark={centreDark}
                   alt="Espace centre de formation sur wesafeapp.fr : demandes, sessions à venir, remplissage et documents légaux"
-                  sizes="(min-width: 1024px) 640px, 100vw"
+                  sizes="(min-width: 1024px) 800px, 100vw"
                 />
               </MacbookFrame>
             </div>
