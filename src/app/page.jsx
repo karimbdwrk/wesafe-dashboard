@@ -14,9 +14,6 @@ import { TrustSection } from "@/components/trust-section";
 
 // import { StatsSection } from "@/components/stats-section"; // désactivé : chiffres faux/trop faibles, à rétablir plus tard
 
-// Prochaines sessions de formation (section Formation) : rafraîchies toutes les heures
-export const revalidate = 3600;
-
 const TITLE = "WeSafe - Recrutement et formation en sécurité privée";
 const DESCRIPTION =
   "Offres d'emploi et missions Last Minute pour les agents de sécurité, recrutement d'agents vérifiés avec contrats signés en ligne, formations SSIAP, APS et SST près de chez vous.";
