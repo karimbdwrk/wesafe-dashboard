@@ -15,7 +15,7 @@ export function IphoneFrame({ children, className = "", island = true }: IphoneF
   return (
     <div className={`relative ${className}`}>
       <div
-        className="-translate-x-1/2 absolute top-1/4 left-1/2 h-[120%] w-[90%] rounded-full blur-[70px]"
+        className="-translate-x-1/2 pointer-events-none absolute top-1/4 left-1/2 h-[120%] w-[90%] rounded-full blur-[70px]"
         style={{ backgroundColor: "var(--brand-glow)", opacity: 0.5 }}
         aria-hidden="true"
       />

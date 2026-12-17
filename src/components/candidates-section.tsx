@@ -1,19 +1,10 @@
-import type { StaticImageData } from "next/image";
 import Link from "next/link";
 
 import { ArrowRight, BellRing, FileSignature, MessageCircle, QrCode, Sprout, Zap } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
-import { IphoneFrame } from "@/components/iphone-frame";
+import { CandidatesShowcase } from "@/components/candidates-showcase";
 import { Reveal } from "@/components/landing/motion/reveal";
-import { ThemedShot } from "@/components/landing/themed-shot";
-
-import accueil from "../../media/landing/app-accueil.png";
-import accueilDark from "../../media/landing/app-accueil-dark.png";
-import candidature from "../../media/landing/app-candidature.png";
-import candidatureDark from "../../media/landing/app-candidature-dark.png";
-import contrat from "../../media/landing/app-contrat.png";
-import contratDark from "../../media/landing/app-contrat-dark.png";
 
 const features = [
   {
@@ -51,21 +42,14 @@ const features = [
   },
 ];
 
-/* ─── Captures de l'app (media/landing) ─── */
-
-function Phone({ light, dark, alt }: { light: StaticImageData; dark: StaticImageData; alt: string }) {
-  return (
-    <IphoneFrame island={false}>
-      <ThemedShot light={light} dark={dark} alt={alt} sizes="240px" />
-    </IphoneFrame>
-  );
-}
-
 export function CandidatesSection() {
   return (
-    <section id="candidats" className="relative scroll-mt-20 border-border/60 border-y bg-secondary/30 py-20 md:py-32">
+    <section
+      id="candidats"
+      className="relative scroll-mt-20 overflow-x-clip border-border/60 border-y bg-secondary/30 py-20 md:py-32"
+    >
       <div className="mx-auto max-w-7xl px-6">
-        <div className="grid items-center gap-16 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
+        <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
           <div>
             <Reveal>
               <p className="text-eyebrow text-primary">Agents et candidats</p>
@@ -102,23 +86,9 @@ export function CandidatesSection() {
             </Reveal>
           </div>
 
-          {/* Trois écrans en éventail : l'accueil devant, la candidature et le contrat derrière */}
-          <Reveal index={1} y={32} scale={0.96} className="flex justify-center">
-            <div className="relative h-[540px] w-[330px] sm:h-[560px] sm:w-[520px]">
-              <div className="absolute top-10 left-0 hidden -rotate-[7deg] opacity-90 sm:block">
-                <Phone light={candidature} dark={candidatureDark} alt="Suivi d'une candidature dans l'app WeSafe" />
-              </div>
-              <div className="absolute top-10 right-0 rotate-[7deg] opacity-90">
-                <Phone light={contrat} dark={contratDark} alt="Contrat de travail à signer dans l'app WeSafe" />
-              </div>
-              <div className="absolute top-0 left-0 z-10 sm:left-1/2 sm:-translate-x-1/2">
-                <Phone
-                  light={accueil}
-                  dark={accueilDark}
-                  alt="Accueil de l'app WeSafe : offres recommandées et candidatures"
-                />
-              </div>
-            </div>
+          {/* Captures de l'app : Accueil, Last Minute, QR code, Candidature, Contrat */}
+          <Reveal index={1} y={32} scale={0.96}>
+            <CandidatesShowcase />
           </Reveal>
         </div>
       </div>
