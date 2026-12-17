@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowRight, Award, CheckCircle2, Heart, Mail, MapPin, Shield, Target, Users, Zap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { OG_IMAGE } from "@/lib/seo";
 
 // Page dépubliée temporairement (contenu/chiffres pas encore représentatifs) :
 // redirection vers l'accueil, le contenu ci-dessous est conservé pour une republication future.
@@ -16,6 +17,7 @@ export const metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/a-propos" },
   openGraph: {
+    images: [OG_IMAGE],
     title: TITLE,
     description: DESCRIPTION,
     url: "/a-propos",

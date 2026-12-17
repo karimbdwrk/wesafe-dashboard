@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import type { Metadata } from "next";
 
+import { OG_IMAGE } from "@/lib/seo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 type Props = {
@@ -43,13 +44,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       type: "article",
       publishedTime: article.published_at ?? undefined,
       authors: article.author ? [article.author] : undefined,
-      images: article.cover_image ? [{ url: article.cover_image }] : undefined,
+      images: article.cover_image ? [{ url: article.cover_image }] : [OG_IMAGE],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: article.cover_image ? [article.cover_image] : undefined,
+      images: article.cover_image ? [article.cover_image] : [OG_IMAGE.url],
     },
   };
 }

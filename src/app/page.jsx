@@ -11,6 +11,7 @@ import { PricingSection } from "@/components/pricing-section";
 import { ProcessSection } from "@/components/process-section";
 import { TrainingSection } from "@/components/training-section";
 import { TrustSection } from "@/components/trust-section";
+import { OG_IMAGE } from "@/lib/seo";
 
 // import { StatsSection } from "@/components/stats-section"; // désactivé : chiffres faux/trop faibles, à rétablir plus tard
 
@@ -23,6 +24,7 @@ export const metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/" },
   openGraph: {
+    images: [OG_IMAGE],
     title: TITLE,
     description: DESCRIPTION,
     url: "/",

@@ -7,6 +7,7 @@ import { ArrowLeft, BadgeCheck, Building2, Globe, GraduationCap, Mail, MapPin, P
 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
+import { OG_IMAGE } from "@/lib/seo";
 import {
   excerpt,
   fetchPublicCategories,
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }) {
       siteName: "WeSafe",
       locale: "fr_FR",
       type: "website",
-      images: center.logo_url ? [{ url: center.logo_url }] : undefined,
+      images: center.logo_url ? [{ url: center.logo_url }] : [OG_IMAGE],
     },
     twitter: { card: "summary", title, description },
   };

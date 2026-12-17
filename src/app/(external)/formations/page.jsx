@@ -5,6 +5,7 @@ import { ChevronRight, GraduationCap, Sprout } from "lucide-react";
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
 import { departements } from "@/constants/departements";
+import { OG_IMAGE } from "@/lib/seo";
 import { BEGINNER_TRAINING_CATEGORIES, TRAINING_FAMILIES } from "@/lib/training/catalog";
 import { fetchPublicCategories, fetchPublicTrainings } from "@/lib/training/public";
 
@@ -24,6 +25,7 @@ export async function generateMetadata({ searchParams }) {
     // Les combinaisons de filtres ne sont pas des pages à indexer.
     robots: filtered ? { index: false, follow: true } : undefined,
     openGraph: {
+      images: [OG_IMAGE],
       title: TITLE,
       description: DESCRIPTION,
       url: "/formations",

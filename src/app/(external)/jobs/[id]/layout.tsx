@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 
 import { getLocation } from "@/components/job-card";
+import { OG_IMAGE } from "@/lib/seo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 type Props = {
@@ -66,7 +67,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       siteName: "WeSafe",
       locale: "fr_FR",
       type: "website",
-      images: company?.logo_url ? [{ url: company.logo_url }] : undefined,
+      images: company?.logo_url ? [{ url: company.logo_url }] : [OG_IMAGE],
     },
     twitter: {
       card: "summary",

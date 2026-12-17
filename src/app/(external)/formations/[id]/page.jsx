@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Globe, Mail, MapPin, Phone } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
+import { OG_IMAGE } from "@/lib/seo";
 import { FUNDING_OPTIONS, formatPrice, formatSessionDates, locationLabel } from "@/lib/training/catalog";
 import {
   excerpt,
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }) {
       siteName: "WeSafe",
       locale: "fr_FR",
       type: "website",
-      images: center?.logo_url ? [{ url: center.logo_url }] : undefined,
+      images: center?.logo_url ? [{ url: center.logo_url }] : [OG_IMAGE],
     },
     twitter: { card: "summary", title, description },
   };

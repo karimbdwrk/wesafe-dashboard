@@ -1,4 +1,5 @@
 import { FAQ } from "@/lib/pricing-data";
+import { OG_IMAGE } from "@/lib/seo";
 
 import { PricingPage } from "./_components/pricing-page";
 
@@ -11,6 +12,7 @@ export const metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/tarifs" },
   openGraph: {
+    images: [OG_IMAGE],
     title: TITLE,
     description: DESCRIPTION,
     url: "/tarifs",

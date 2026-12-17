@@ -12,6 +12,8 @@ import { PreferencesStoreProvider } from "@/stores/preferences/preferences-provi
 
 import "./globals.css";
 
+import { OG_IMAGE } from "@/lib/seo";
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://wesafeapp.fr"),
   title: {
@@ -19,6 +21,9 @@ export const metadata: Metadata = {
     template: "%s | WeSafe",
   },
   description: APP_CONFIG.meta.description,
+  // Pages sans bloc openGraph propre
+  openGraph: { siteName: "WeSafe", locale: "fr_FR", type: "website", images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", images: [OG_IMAGE.url] },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
