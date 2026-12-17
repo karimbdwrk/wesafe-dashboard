@@ -16,17 +16,11 @@ import {
   fetchMyProfile,
   isApplicationOpen,
 } from "@/lib/candidate/candidate";
+import { greeting } from "@/lib/greeting";
 import { formatSessionDates, todayISO } from "@/lib/training/catalog";
 
 import { ListGroup, ListRow, PageHeader, PageSkeleton, SectionTitle, Stat, StatusPill } from "../_components/space-ui";
 import { AppOnlyNote } from "./_components/app-only-note";
-
-const greeting = () => {
-  const h = new Date().getHours();
-  if (h < 12) return "Bonjour";
-  if (h < 18) return "Bon après-midi";
-  return "Bonsoir";
-};
 
 export default function CandidateHomePage() {
   const [data, setData] = useState(null);

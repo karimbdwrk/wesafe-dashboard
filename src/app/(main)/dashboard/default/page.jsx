@@ -23,9 +23,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { greeting as greetingFor } from "@/lib/greeting";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
 
+import { LiveDateTime, useNow } from "../_components/live-clock";
+import { TodoList } from "../_components/todo-list";
 import { AdminHome } from "./_components/admin-home";
 
 // ─── Quick links par rôle ─────────────────────────────────────────────────────
@@ -169,6 +172,7 @@ export default function DefaultPage() {
   const [companyStatus, setCompanyStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authUser, setAuthUser] = useState(null);
+  const now = useNow();
 
   useEffect(() => {
     async function detectRole() {
@@ -240,12 +244,8 @@ export default function DefaultPage() {
   const isCandidate = role === "candidate";
   const links = isCompany ? COMPANY_LINKS : isCandidate ? CANDIDATE_LINKS : ADMIN_LINKS;
 
-  const greeting = (() => {
-    const h = new Date().getHours();
-    if (h < 12) return "Bonjour";
-    if (h < 18) return "Bon après-midi";
-    return "Bonsoir";
-  })();
+  // Recalculée à chaque minute : passe à « Bonsoir » sans recharger la page
+  const greeting = greetingFor(now ?? new Date());
 
   const roleLabel = isCompany
     ? "Entreprise"
@@ -287,7 +287,15 @@ export default function DefaultPage() {
               {greeting}
               {userName ? `, ${userName}` : ""} 👋
             </h1>
-            <p className="mt-1 text-muted-foreground text-sm">{subtitle}</p>
+            <p className="mt-1 text-muted-foreground text-sm">
+              <LiveDateTime now={now} />
+              <span className="block sm:inline">
+                <span className="hidden px-1.5 text-muted-foreground/60 sm:inline" aria-hidden="true">
+                  ·
+                </span>
+                {subtitle}
+              </span>
+            </p>
           </div>
           {!loading && (
             <div
@@ -340,6 +348,9 @@ export default function DefaultPage() {
             </Card>
           </section>
         )}
+
+        {/* Pense-bête de l'entreprise */}
+        {!loading && isCompany && <TodoList />}
 
         {/* CTA admin */}
         {!loading && !isCompany && !isCandidate && (

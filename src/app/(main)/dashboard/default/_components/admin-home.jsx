@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { LiveDateTime, useNow } from "@/app/(main)/dashboard/_components/live-clock";
 import {
   ListGroup,
   ListRow,
@@ -25,8 +26,10 @@ import {
   SectionTitle,
   Stat,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { TodoList } from "@/app/(main)/dashboard/_components/todo-list";
 import { revenueCategory, sumRevenue } from "@/app/(main)/dashboard/finance/_components/revenue";
 import { countPendingProfiles, PENDING_COMPANY_FIELDS, pendingOrFilter, pendingUsersHref } from "@/lib/admin/pending";
+import { greeting } from "@/lib/greeting";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -162,15 +165,11 @@ async function loadPlatform(userId) {
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 5 || h >= 18 ? "Bonsoir" : "Bonjour";
-}
-
 /** Accueil du back-office : ce qui attend une action, puis l'état de la plateforme. */
 export function AdminHome({ user, role }) {
   const isSuper = role === "super_admin";
   const [data, setData] = useState(null);
+  const now = useNow();
 
   useEffect(() => {
     let cancelled = false;
@@ -185,7 +184,6 @@ export function AdminHome({ user, role }) {
   if (!data) return <PageSkeleton />;
 
   const firstName = (user.user_metadata?.full_name || user.user_metadata?.name || "").split(" ")[0];
-  const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   const { training, platform } = data;
 
   const tasks = [
@@ -287,11 +285,11 @@ export function AdminHome({ user, role }) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 pb-10">
       <PageHeader
-        title={`${greeting()}${firstName ? `, ${firstName}` : ""}`}
+        title={`${greeting(now ?? new Date())}${firstName ? `, ${firstName}` : ""}`}
         meta={<Pill className="bg-primary/10 text-primary">{isSuper ? "Super admin" : "Admin formation"}</Pill>}
         description={
           <>
-            {today.charAt(0).toUpperCase() + today.slice(1)}
+            <LiveDateTime now={now} />
             {" · "}
             {todo ? `${plural(todo, "élément attend", "éléments attendent")} votre validation.` : "Tout est à jour."}
           </>
@@ -334,6 +332,9 @@ export function AdminHome({ user, role }) {
           />
         </div>
       )}
+
+      {/* Pense-bête du super admin */}
+      {isSuper && <TodoList />}
 
       {/* Les raccourcis sont dans la barre latérale : ici, seulement ce qui demande une action */}
       <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8", isSuper && "lg:grid-cols-2")}>

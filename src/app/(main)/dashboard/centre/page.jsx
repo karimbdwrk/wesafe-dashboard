@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { LiveDateTime, useNow } from "@/app/(main)/dashboard/_components/live-clock";
 import { LogoMark } from "@/app/(main)/dashboard/_components/logo-uploader";
 import {
   ListGroup,
@@ -30,6 +31,7 @@ import {
   StatusPill,
   Surface,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { TodoList } from "@/app/(main)/dashboard/_components/todo-list";
 import { Button } from "@/components/ui/button";
 import { getCenterPlan } from "@/constants/centerPlans";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -53,6 +55,7 @@ const DOC_STATUS = { ...DOCUMENT_STATUS, missing: { label: "À envoyer", classNa
 /** Accueil d'un centre de formation : ce qu'il y a à faire maintenant. */
 export default function CenterHomePage() {
   const [data, setData] = useState(null);
+  const now = useNow();
 
   useEffect(() => {
     async function load() {
@@ -102,7 +105,17 @@ export default function CenterHomePage() {
         }
         title={center?.name || "Mon centre"}
         meta={<StatusPill map={CENTER_STATUS} status={center?.status} />}
-        description={verified ? "Voici ce qui se passe dans votre centre." : "Bienvenue sur WeSafe."}
+        description={
+          <>
+            <LiveDateTime now={now} />
+            <span className="block sm:inline">
+              <span className="hidden px-1.5 text-muted-foreground/60 sm:inline" aria-hidden="true">
+                ·
+              </span>
+              {verified ? "Voici ce qui se passe dans votre centre." : "Bienvenue sur WeSafe."}
+            </span>
+          </>
+        }
       />
       {verified ? (
         <VerifiedHome
@@ -115,6 +128,8 @@ export default function CenterHomePage() {
       ) : (
         <Onboarding center={center} documents={documents} />
       )}
+      {/* Pense-bête du centre */}
+      <TodoList />
     </div>
   );
 }
