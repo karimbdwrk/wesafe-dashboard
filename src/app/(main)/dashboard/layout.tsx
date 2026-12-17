@@ -11,6 +11,7 @@ import { SIDEBAR_COLLAPSIBLE_VALUES, SIDEBAR_VARIANT_VALUES } from "@/lib/prefer
 import { cn } from "@/lib/utils";
 import { getPreference } from "@/server/server-actions";
 
+import { DemoBanner } from "./_components/demo-banner";
 import { NotificationProvider } from "./_components/notification-context";
 import { ReturnToAppBanner } from "./_components/return-to-app-banner";
 import { NotificationsDrawer } from "./_components/sidebar/notifications-drawer";
@@ -67,6 +68,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               <Suspense fallback={null}>
                 <ReturnToAppBanner />
               </Suspense>
+              <DemoBanner />
               {children}
             </div>
           </SidebarInset>

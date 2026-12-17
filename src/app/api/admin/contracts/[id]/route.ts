@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isDemoId } from "@/lib/demo";
 import { forbidUnlessSuperAdmin } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -11,15 +12,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const { data, error } = await supabaseAdmin
     .from("contracts")
-    .select("id, job_title, contract_html, pdf_url")
+    .select("id, job_title, contract_html, pdf_url, company_id, candidate_id")
     .eq("id", id)
     .maybeSingle();
   if (error) {
     console.error("[admin/contracts/id]", error);
     return NextResponse.json({ error: "Chargement du contrat impossible." }, { status: 500 });
   }
-  if (!data) return NextResponse.json({ error: "Contrat introuvable." }, { status: 404 });
-  return NextResponse.json({ contract: { ...data, contract_html: await signStorageUrls(data.contract_html) } });
+  if (!data || isDemoId(data.company_id) || isDemoId(data.candidate_id)) {
+    return NextResponse.json({ error: "Contrat introuvable." }, { status: 404 });
+  }
+  const { company_id: _company, candidate_id: _candidate, ...contract } = data;
+  return NextResponse.json({ contract: { ...contract, contract_html: await signStorageUrls(contract.contract_html) } });
 }
 
 // Le HTML enregistré contient les liens des signatures et du tampon ; ces

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import type { User } from "@supabase/supabase-js";
 
+import { isDemoId } from "@/lib/demo";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /**
@@ -32,6 +33,12 @@ export async function forbidUnlessOwner(req: Request, ownerId: string): Promise<
     return NextResponse.json({ error: "Action non autorisée." }, { status: 403 });
   }
   return null;
+}
+
+/** Paiements refusés aux comptes de démonstration (aucun abonnement ni achat réel). */
+export function refuseDemoPayment(ownerId: string): NextResponse | null {
+  if (!isDemoId(ownerId)) return null;
+  return NextResponse.json({ error: "Compte de démonstration : les paiements sont désactivés." }, { status: 403 });
 }
 
 /** Vérifie que l'offre appartient à l'entreprise. */

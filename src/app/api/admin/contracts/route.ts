@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isDemoId } from "@/lib/demo";
 import { forbidUnlessSuperAdmin } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -25,7 +26,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Chargement des contrats impossible." }, { status: 500 });
   }
 
-  const rows = contracts ?? [];
+  // Jamais de données de démo dans le back-office (bac à sable, voir /dashboard/demo)
+  const rows = (contracts ?? []).filter((c) => !isDemoId(c.company_id) && !isDemoId(c.candidate_id));
   const companyIds = [...new Set(rows.map((c) => c.company_id).filter(Boolean))];
   const candidateIds = [...new Set(rows.map((c) => c.candidate_id).filter(Boolean))];
 

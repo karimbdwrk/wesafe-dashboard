@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { isDemoEmail } from "@/lib/demo";
 import { currentNext } from "@/lib/safe-next";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -40,6 +41,12 @@ export function LoginForm() {
     const { email, password } = data;
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email, password });
     // Compte bloqué par l'administration (bannissement Supabase Auth, voir /api/admin/accounts)
+    if (authError?.code === "user_banned" && isDemoEmail(email)) {
+      toast.error("Démo indisponible", {
+        description: "La démonstration est momentanément désactivée. Contactez-nous à support@wesafeapp.fr.",
+      });
+      return;
+    }
     if (authError?.code === "user_banned") {
       toast.error("Compte bloqué", {
         description: "Ce compte a été bloqué par WeSafe. Écrivez à support@wesafeapp.fr pour en savoir plus.",

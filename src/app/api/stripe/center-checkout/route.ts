@@ -9,7 +9,7 @@ import {
   storedCenterCustomer,
 } from "@/lib/stripe/center-billing";
 import { stripe } from "@/lib/stripe/stripe";
-import { forbidUnlessOwner } from "@/lib/supabase/request-auth";
+import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /** Session Checkout d'un abonnement centre (center_plus | center_premium). */
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
     }
 
-    const denied = await forbidUnlessOwner(req, centerId);
+    const denied = (await forbidUnlessOwner(req, centerId)) ?? refuseDemoPayment(centerId);
     if (denied) return denied;
 
     const priceId = CENTER_PRICES[planKey][cycle as CenterCycle];

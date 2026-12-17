@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getAppUrl } from "@/lib/stripe/app-url";
 import type { BillingCycle, PlanKey } from "@/lib/stripe/stripe";
 import { PLANS, stripe } from "@/lib/stripe/stripe";
-import { forbidUnlessOwner } from "@/lib/supabase/request-auth";
+import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 export async function POST(req: Request) {
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
     }
 
-    const denied = await forbidUnlessOwner(req, companyId);
+    const denied = (await forbidUnlessOwner(req, companyId)) ?? refuseDemoPayment(companyId);
     if (denied) return denied;
 
     const plan = PLANS[planKey as PlanKey];

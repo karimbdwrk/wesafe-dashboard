@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { centerPortalConfiguration, storedCenterCustomer } from "@/lib/stripe/center-billing";
 import { stripe } from "@/lib/stripe/stripe";
-import { forbidUnlessOwner } from "@/lib/supabase/request-auth";
+import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 
 /** Portail client Stripe d'un centre (configuration dédiée aux offres centres). */
 export async function POST(req: Request) {
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "centerId manquant." }, { status: 400 });
     }
 
-    const denied = await forbidUnlessOwner(req, centerId);
+    const denied = (await forbidUnlessOwner(req, centerId)) ?? refuseDemoPayment(centerId);
     if (denied) return denied;
 
     const customerId = await storedCenterCustomer(centerId);

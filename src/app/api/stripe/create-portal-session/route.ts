@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { stripe } from "@/lib/stripe/stripe";
-import { forbidUnlessOwner } from "@/lib/supabase/request-auth";
+import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 export async function POST(req: Request) {
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "companyId manquant." }, { status: 400 });
     }
 
-    const denied = await forbidUnlessOwner(req, companyId);
+    const denied = (await forbidUnlessOwner(req, companyId)) ?? refuseDemoPayment(companyId);
     if (denied) return denied;
 
     const { data: company, error } = await supabaseAdmin
