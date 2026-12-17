@@ -151,15 +151,18 @@ export function Header() {
                 </Link>
               </Press>
             )}
-            <Press>
-              <Button
-                size="sm"
-                className="rounded-[16px] bg-linear-to-r from-primary to-brand-secondary px-5 text-primary-foreground shadow-[0_4px_20px_-4px_var(--brand-glow)] transition-[box-shadow,filter] hover:shadow-[0_6px_28px_-4px_var(--brand-glow)] hover:brightness-110"
-                onClick={handleDownloadClick}
-              >
-                Télécharger
-              </Button>
-            </Press>
+            {/* Connecté (n'importe quel compte) : pas de bouton Télécharger */}
+            {!isAuthenticated && (
+              <Press>
+                <Button
+                  size="sm"
+                  className="rounded-[16px] bg-linear-to-r from-primary to-brand-secondary px-5 text-primary-foreground shadow-[0_4px_20px_-4px_var(--brand-glow)] transition-[box-shadow,filter] hover:shadow-[0_6px_28px_-4px_var(--brand-glow)] hover:brightness-110"
+                  onClick={handleDownloadClick}
+                >
+                  Télécharger
+                </Button>
+              </Press>
+            )}
             <Press scale={0.9}>
               <Button
                 variant="ghost"
@@ -212,18 +215,20 @@ export function Header() {
                       </Link>
                     </Press>
                   )}
-                  <Press className="flex">
-                    <Button
-                      size="sm"
-                      className="h-10 w-full rounded-[16px] bg-linear-to-r from-primary to-brand-secondary text-primary-foreground"
-                      onClick={() => {
-                        setMobileOpen(false);
-                        handleDownloadClick();
-                      }}
-                    >
-                      Télécharger
-                    </Button>
-                  </Press>
+                  {!isAuthenticated && (
+                    <Press className="flex">
+                      <Button
+                        size="sm"
+                        className="h-10 w-full rounded-[16px] bg-linear-to-r from-primary to-brand-secondary text-primary-foreground"
+                        onClick={() => {
+                          setMobileOpen(false);
+                          handleDownloadClick();
+                        }}
+                      >
+                        Télécharger
+                      </Button>
+                    </Press>
+                  )}
                   <Press className="flex">
                     <Button
                       variant="ghost"
