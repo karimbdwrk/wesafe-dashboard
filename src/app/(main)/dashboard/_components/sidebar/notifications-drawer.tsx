@@ -299,9 +299,9 @@ export function NotificationsDrawer() {
       <SheetPrimitive.Root open={open} onOpenChange={setOpen}>
         <SheetPrimitive.Trigger
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} non lues` : "Notifications"}
-          className="relative inline-flex size-9 items-center justify-center rounded-lg border bg-background text-foreground outline-none transition-[background-color,transform] duration-100 [-webkit-tap-highlight-color:transparent] hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-95 motion-reduce:active:scale-100"
+          className="relative inline-flex size-9 items-center justify-center rounded-full text-foreground/80 outline-none transition-[background-color,color,transform] duration-100 [-webkit-tap-highlight-color:transparent] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-[0.92] active:bg-foreground/10 data-[state=open]:bg-foreground/[0.06] motion-reduce:active:scale-100"
         >
-          <Bell className="size-4" aria-hidden="true" />
+          <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
           <AnimatePresence initial={false}>
             {unreadCount > 0 && (
               <motion.span
@@ -310,7 +310,7 @@ export function NotificationsDrawer() {
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.4, opacity: 0 }}
                 transition={spring.snappy}
-                className="-top-1 -right-1 absolute flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-semibold text-[10px] text-primary-foreground tabular-nums leading-none ring-2 ring-background"
+                className="absolute top-0.5 right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 font-semibold text-[10px] text-primary-foreground tabular-nums leading-none ring-2 ring-background"
               >
                 {unreadCount > 99 ? "99+" : unreadCount}
               </motion.span>

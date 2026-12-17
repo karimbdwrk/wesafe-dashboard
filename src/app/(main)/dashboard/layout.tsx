@@ -1,22 +1,18 @@
 import { type ReactNode, Suspense } from "react";
 
 import { cookies } from "next/headers";
-import Link from "next/link";
 
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
 import { AuthGate } from "@/components/guards/auth-gate";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { WesafeLogo } from "@/components/wesafe-logo";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { SIDEBAR_COLLAPSIBLE_VALUES, SIDEBAR_VARIANT_VALUES } from "@/lib/preferences/layout";
 import { cn } from "@/lib/utils";
 import { getPreference } from "@/server/server-actions";
 
+import { DashboardTopbar } from "./_components/dashboard-topbar";
 import { DemoBanner } from "./_components/demo-banner";
 import { NotificationProvider } from "./_components/notification-context";
 import { ReturnToAppBanner } from "./_components/return-to-app-banner";
-import { NotificationsDrawer } from "./_components/sidebar/notifications-drawer";
-import { ThemeSwitcher } from "./_components/sidebar/theme-switcher";
-// import LogoutButton from "@/app/(main)/dashboard/_components/LogoutButton";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
@@ -39,31 +35,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               "max-[113rem]:peer-data-[variant=inset]:mr-2! min-[101rem]:peer-data-[variant=inset]:peer-data-[state=collapsed]:mr-auto!",
             )}
           >
-            <header
-              className={cn(
-                "relative flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
-                // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
-                "[html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:backdrop-blur-md",
-              )}
-            >
-              <div className="flex w-full items-center justify-between px-4 lg:px-6">
-                <div className="flex items-center gap-1 lg:gap-2">
-                  <SidebarTrigger className="-ml-1" />
-                </div>
-                <div className="absolute left-1/2 -translate-x-1/2">
-                  <Link href="/" className="flex items-center">
-                    <WesafeLogo width={98} height={33} className="h-7 w-auto" priority />
-                  </Link>
-                </div>
-                <div className="flex items-center gap-2">
-                  {/* <LayoutControls /> */}
-                  <NotificationsDrawer />
-                  <ThemeSwitcher />
-                  {/* <AccountSwitcher users={users} /> */}
-                  {/* <LogoutButton /> */}
-                </div>
-              </div>
-            </header>
+            <DashboardTopbar />
             <div className="h-full p-4 md:p-6">
               <Suspense fallback={null}>
                 <ReturnToAppBanner />
