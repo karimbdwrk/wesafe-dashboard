@@ -8,7 +8,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CATEGORY } from "@/constants/categories";
-import { AD_STATUS, adStatus, advertiserTypeLabel, appTarget, parisToday, parseAppRoute } from "@/lib/home-ads";
+import {
+  AD_STATUS,
+  adStatus,
+  advertiserTypeLabel,
+  appTarget,
+  parisToday,
+  parseAppRoute,
+  parseCenterUrl,
+} from "@/lib/home-ads";
 import { getWithAuth, postWithAuth } from "@/lib/supabase/auth-fetch";
 
 import {
@@ -51,7 +59,7 @@ function targetingSummary(ad) {
 }
 
 function linkSummary(ad) {
-  if (ad.link_type === "url") return ad.link_url;
+  if (ad.link_type === "url") return parseCenterUrl(ad.link_url) ? "Page d'un centre de formation" : ad.link_url;
   if (ad.link_type === "app") return `App : ${appTarget(parseAppRoute(ad.app_route).target)?.label ?? ad.app_route}`;
   return "Sans lien";
 }

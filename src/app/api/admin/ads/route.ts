@@ -12,7 +12,7 @@ import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
  *   POST { action: "save", ad }                → création (sans id) ou modification
  *   POST { action: "toggle", id, is_active }   → suspendre / reprendre
  *   POST { action: "delete", id }              → suppression (et du visuel)
- *   POST { action: "lookup", kind, ref }       → titre d'une offre / formation à partir d'un lien ou d'un id
+ *   POST { action: "lookup", kind, ref }       → titre d'une offre / formation / d'un centre (lien ou id)
  */
 
 const BUCKET = "home-ads";
@@ -197,6 +197,20 @@ export async function POST(req: Request) {
           label: [data.title, company].filter(Boolean).join(" · "),
           warning:
             data.status === "published" ? null : "Cette offre n'est pas publiée : le candidat ne pourra pas l'ouvrir.",
+        });
+      }
+      if (body.kind === "center") {
+        const { data } = await supabaseAdmin
+          .from("training_centers")
+          .select("id, name, city, status")
+          .eq("id", ref)
+          .maybeSingle();
+        if (!data) return fail("Centre introuvable.", 404);
+        return NextResponse.json({
+          id: data.id,
+          label: [data.name, data.city].filter(Boolean).join(" - "),
+          warning:
+            data.status === "verified" ? null : "Ce centre n'est pas validé : sa page publique n'est pas accessible.",
         });
       }
       if (body.kind === "training") {

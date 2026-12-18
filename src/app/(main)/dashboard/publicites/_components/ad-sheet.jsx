@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Briefcase, Check, GraduationCap, ImagePlus, Loader2, MapPin, Trash2, X } from "lucide-react";
+import { Briefcase, Check, GraduationCap, ImagePlus, Loader2, MapPin, School, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -25,7 +25,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { CATEGORY } from "@/constants/categories";
 import { departements } from "@/constants/departements";
 import { regions } from "@/constants/regions";
-import { ADVERTISER_TYPES, APP_TARGETS, appTarget, parisToday, parseAppRoute } from "@/lib/home-ads";
+import {
+  ADVERTISER_TYPES,
+  APP_TARGETS,
+  appTarget,
+  centerPageUrl,
+  parisToday,
+  parseAppRoute,
+  parseCenterUrl,
+} from "@/lib/home-ads";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
@@ -62,6 +70,7 @@ const emptyForm = () => {
     link_url: "",
     app_target: "jobs",
     app_value: "",
+    center_id: "",
     starts_on: today,
     ends_on: addDays(today, 29),
     is_active: true,
@@ -79,9 +88,13 @@ const emptyForm = () => {
 
 const formFromAd = (ad) => {
   const { target, value } = parseAppRoute(ad.app_route);
+  const centerId = ad.link_type === "url" ? parseCenterUrl(ad.link_url) : null;
   return {
     ...emptyForm(),
     ...ad,
+    // Lien vers la page d'un centre : présenté comme le choix « Centre de formation »
+    link_type: centerId ? "center" : ad.link_type,
+    center_id: centerId ?? "",
     link_url: ad.link_url ?? "",
     app_target: target,
     app_value: value,
@@ -185,6 +198,20 @@ const PICKERS = {
         .order("created_at", { ascending: false })
         .limit(1000),
   },
+  center: {
+    noun: "centre",
+    masculine: true,
+    icon: School,
+    placeholder: "Nom, ville ou département",
+    label: (c) => [c.name, placeOf(c)].filter(Boolean).join(" - "),
+    load: () =>
+      supabase
+        .from("training_centers")
+        .select("id, name, city, department_code")
+        .eq("status", "verified")
+        .order("name")
+        .limit(1000),
+  },
   training: {
     noun: "formation",
     icon: GraduationCap,
@@ -213,7 +240,9 @@ const normalize = (v) =>
 
 /** Choix d'une offre ou d'une formation publiée, avec recherche (titre, lieu, entreprise ou centre). */
 function RecordPicker({ kind, value, onChange }) {
-  const { noun, icon: Icon, placeholder, label, load } = PICKERS[kind];
+  const { noun, masculine, icon: Icon, placeholder, label, load } = PICKERS[kind];
+  const e = masculine ? "" : "e"; // accord : « aucun centre », « aucune offre »
+  const listed = masculine ? "validés" : "publiées";
   const [rows, setRows] = useState(null);
   const [query, setQuery] = useState("");
   const [picking, setPicking] = useState(!value);
@@ -290,10 +319,12 @@ function RecordPicker({ kind, value, onChange }) {
           </div>
         ) : results.length === 0 ? (
           <p className="p-4 text-center text-muted-foreground text-sm">
-            {rows.length ? `Aucune ${noun} ne correspond.` : `Aucune ${noun} publiée.`}
+            {rows.length
+              ? `Aucun${e} ${noun} ne correspond.`
+              : `Aucun${e} ${noun} ${masculine ? "validé" : "publiée"}.`}
           </p>
         ) : (
-          <ul aria-label={`${capitalize(noun)}s publiées`}>
+          <ul aria-label={`${capitalize(noun)}s ${listed}`}>
             {results.slice(0, 100).map((r) => (
               <li key={r.id} className="border-border/60 border-t first:border-t-0">
                 <button
@@ -320,9 +351,9 @@ function RecordPicker({ kind, value, onChange }) {
       <div className="flex items-center justify-between gap-2">
         <p className="text-muted-foreground text-xs">
           {rows && results.length > 100
-            ? `100 premières ${noun}s sur ${results.length} : affinez la recherche.`
+            ? `100 premi${masculine ? "ers" : "ères"} ${noun}s sur ${results.length} : affinez la recherche.`
             : rows
-              ? `${results.length} ${noun}${results.length > 1 ? "s" : ""} publiée${results.length > 1 ? "s" : ""}`
+              ? `${results.length} ${noun}${results.length > 1 ? "s" : ""} ${masculine ? "validé" : "publiée"}${results.length > 1 ? "s" : ""}`
               : ""}
         </p>
         {value && (
@@ -521,8 +552,13 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
     e.preventDefault();
     setSaving(true);
     try {
+      if (form.link_type === "center" && !form.center_id) {
+        throw new Error("Choisissez le centre de formation à ouvrir.");
+      }
       const payload = {
         ...form,
+        // Centre : lien web vers sa page publique sur le site
+        ...(form.link_type === "center" ? { link_type: "url", link_url: centerPageUrl(form.center_id) } : {}),
         department_codes: form.zone === "departments" ? form.department_codes : [],
         geo_lat: form.zone === "radius" ? form.geo_lat : null,
         geo_lng: form.zone === "radius" ? form.geo_lng : null,
@@ -660,8 +696,22 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
                   { key: "none", label: "Rien" },
                   { key: "url", label: "Lien web" },
                   { key: "app", label: "Page de l'app" },
+                  { key: "center", label: "Centre de formation" },
                 ]}
               />
+              {form.link_type === "center" && (
+                <Field
+                  label="Centre"
+                  hint="Ouvre la page publique du centre sur wesafeapp.fr (formations, coordonnées). Seuls les centres validés y ont une page."
+                >
+                  <RecordPicker
+                    key="center"
+                    kind="center"
+                    value={form.center_id}
+                    onChange={(id) => set({ center_id: id })}
+                  />
+                </Field>
+              )}
               {form.link_type === "url" && (
                 <Field label="Adresse" htmlFor="ad-url">
                   <Input

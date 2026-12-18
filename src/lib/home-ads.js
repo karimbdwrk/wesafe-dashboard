@@ -43,6 +43,17 @@ export function parseAppRoute(route) {
   return { target: simple?.key ?? "jobs", value: "" };
 }
 
+/**
+ * Page publique d'un centre sur le site (l'app n'a pas de fiche centre côté
+ * candidat) : enregistrée comme lien web, retrouvée à l'édition.
+ */
+export const SITE_URL = "https://wesafeapp.fr";
+export const centerPageUrl = (id) => `${SITE_URL}/centres/${id}`;
+export function parseCenterUrl(url) {
+  const m = String(url ?? "").match(/^https:\/\/wesafeapp\.fr\/centres\/([0-9a-f-]{36})\/?$/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
 export const ADVERTISER_TYPES = [
   { key: "company", label: "Entreprise" },
   { key: "center", label: "Centre de formation" },
