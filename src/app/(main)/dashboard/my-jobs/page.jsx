@@ -17,6 +17,7 @@ import {
   SplitView,
   StatusPill,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { ShareJobButton } from "@/components/jobs/share-job-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -114,6 +115,7 @@ function JobDetail({ job, onEdit, onToggleStatus, onDelete, onSponsor }) {
               {sponsorActive ? "Sponsorisée" : "Sponsoriser"}
             </Button>
           )}
+          {job.status === "published" && <ShareJobButton job={job} variant="pill" />}
           <Button
             size="sm"
             variant="ghost"

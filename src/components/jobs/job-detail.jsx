@@ -3,6 +3,7 @@
 import { BadgeCheck, Building2, MapPin, Sparkles, Zap } from "lucide-react";
 
 import { ApplyButton, WishButton } from "@/components/jobs/job-candidate-actions";
+import { ShareJobButton } from "@/components/jobs/share-job-button";
 import { getCategoryLabel } from "@/constants/categories";
 import { formatSalary } from "@/constants/salary";
 import { hasVerifiedBadge } from "@/lib/company-plans";
@@ -161,7 +162,10 @@ export function JobDetail({ job, className }) {
               {jobPlace(job) || "Lieu non précisé"}
             </p>
           </div>
-          <WishButton job={job} className="shrink-0" />
+          <div className="flex shrink-0 items-center gap-2">
+            <ShareJobButton job={job} />
+            <WishButton job={job} />
+          </div>
         </div>
 
         <h1 className="mt-5 text-balance font-(family-name:--font-heading) font-bold text-[1.75rem] text-foreground leading-[1.15] tracking-[-0.02em] md:text-[2rem]">
