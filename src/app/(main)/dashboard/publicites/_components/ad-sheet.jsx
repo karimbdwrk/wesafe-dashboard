@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ImagePlus, Loader2, MapPin, Trash2, X } from "lucide-react";
+import { Briefcase, Check, ImagePlus, Loader2, MapPin, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -160,6 +160,144 @@ export function AdVisual({ src, advertiser, className }) {
           Publicité · {advertiser}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/** « Titre - Lieu - Entreprise » d'une offre. */
+const jobLabel = (j) =>
+  [j.title, j.city ? `${j.city}${j.department_code ? ` (${j.department_code})` : ""}` : null, j.companies?.name]
+    .filter(Boolean)
+    .join(" - ");
+
+const normalize = (v) =>
+  String(v ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/**
+ * Choix de l'offre ouverte par la publicité : offres publiées (RLS : les offres de
+ * démo restent invisibles), recherche sur le titre, la ville et l'entreprise.
+ */
+function JobPicker({ value, onChange }) {
+  const [jobs, setJobs] = useState(null);
+  const [query, setQuery] = useState("");
+  const [picking, setPicking] = useState(!value);
+  const [fallback, setFallback] = useState(null); // offre enregistrée mais plus publiée
+
+  useEffect(() => {
+    supabase
+      .from("jobs")
+      .select("id, title, city, department_code, created_at, companies(name)")
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .limit(1000)
+      .then(({ data, error }) => {
+        if (error) toast.error("Impossible de charger les offres.");
+        setJobs(data ?? []);
+      });
+  }, []);
+
+  const selected = jobs?.find((j) => j.id === value) ?? null;
+
+  // Offre enregistrée absente de la liste (archivée, brouillon…) : titre lu à part
+  useEffect(() => {
+    if (!value || !jobs || selected) return setFallback(null);
+    let active = true;
+    postWithAuth("/api/admin/ads", { action: "lookup", kind: "job", ref: value })
+      .then((res) => res.json().catch(() => ({})))
+      .then((json) => active && setFallback(json));
+    return () => {
+      active = false;
+    };
+  }, [value, jobs, selected]);
+
+  const results = useMemo(() => {
+    if (!jobs) return [];
+    const words = normalize(query).split(/\s+/).filter(Boolean);
+    return jobs.filter((j) => {
+      const hay = normalize(jobLabel(j));
+      return words.every((w) => hay.includes(w));
+    });
+  }, [jobs, query]);
+
+  if (value && !picking) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border border-border/60 px-3 py-2.5">
+        <Briefcase className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div className="min-w-0 flex-1 text-sm">
+          {selected ? (
+            <p className="truncate">{jobLabel(selected)}</p>
+          ) : fallback ? (
+            <>
+              <p className="truncate">{fallback.label ?? "Offre introuvable"}</p>
+              {(fallback.warning || fallback.error) && (
+                <p className="text-amber-700 text-xs dark:text-amber-400">{fallback.warning ?? fallback.error}</p>
+              )}
+            </>
+          ) : (
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />
+          )}
+        </div>
+        <Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => setPicking(true)}>
+          Changer
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <SearchField value={query} onChange={setQuery} placeholder="Titre, ville ou entreprise" />
+      <div className="max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-border/60">
+        {jobs === null ? (
+          <div className="flex justify-center p-4">
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />
+          </div>
+        ) : results.length === 0 ? (
+          <p className="p-4 text-center text-muted-foreground text-sm">
+            {jobs.length ? "Aucune offre ne correspond." : "Aucune offre publiée."}
+          </p>
+        ) : (
+          <ul aria-label="Offres publiées">
+            {results.slice(0, 100).map((j) => (
+              <li key={j.id} className="border-border/60 border-t first:border-t-0">
+                <button
+                  type="button"
+                  aria-pressed={j.id === value}
+                  className={cn(
+                    "flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/60 active:bg-muted",
+                    j.id === value && "bg-primary/5",
+                  )}
+                  onClick={() => {
+                    onChange(j.id);
+                    setPicking(false);
+                    setQuery("");
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{jobLabel(j)}</span>
+                  {j.id === value && <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-muted-foreground text-xs">
+          {jobs && results.length > 100
+            ? `100 premières offres sur ${results.length} : affinez la recherche.`
+            : jobs
+              ? `${results.length} offre${results.length > 1 ? "s" : ""} publiée${results.length > 1 ? "s" : ""}`
+              : ""}
+        </p>
+        {value && (
+          <Button type="button" size="sm" variant="ghost" className="rounded-full" onClick={() => setPicking(false)}>
+            Annuler
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -328,7 +466,6 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const target = appTarget(form.app_target);
-  const needsId = target?.param === "job" || target?.param === "training";
 
   const pickFile = async (file) => {
     if (!file) return;
@@ -530,11 +667,16 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
                       ))}
                     </NativeSelect>
                   </Field>
-                  {needsId && (
+                  {target?.param === "job" && (
+                    <Field label="Offre">
+                      <JobPicker value={form.app_value} onChange={(id) => set({ app_value: id })} />
+                    </Field>
+                  )}
+                  {target?.param === "training" && (
                     <Field
-                      label={target.param === "job" ? "Offre" : "Formation"}
+                      label="Formation"
                       htmlFor="ad-app-value"
-                      hint="Collez le lien de la fiche (ex. wesafeapp.fr/jobs/…) ou son identifiant."
+                      hint="Collez le lien de la fiche (ex. wesafeapp.fr/formations/…) ou son identifiant."
                     >
                       <div className="flex gap-2">
                         <Input
