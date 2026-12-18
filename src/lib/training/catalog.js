@@ -208,6 +208,41 @@ export const BOOKING_STATUS = badges({
   cancelled: { tone: "muted", label: "Annulée" },
 });
 
+/**
+ * Règlement d'une inscription (training_bookings.payment_status), renseigné par le centre :
+ * suivi déclaratif, aucun paiement ne passe par le site (migration 20270112090000 de l'app).
+ */
+export const PAYMENT_STATUS = badges({
+  unpaid: { tone: "muted", label: "À régler" },
+  funding_pending: { tone: "warning", label: "Financement en cours" },
+  funding_refused: { tone: "danger", label: "Financement refusé" },
+  partially_paid: { tone: "info", label: "Partiellement réglé" },
+  paid: { tone: "success", label: "Payé" },
+  funded: { tone: "success", label: "Financé" },
+});
+
+/** Statuts qui concernent un financeur (« Financeur » plutôt que « Réglé par »). */
+export const FUNDING_PAYMENT_STATUSES = ["funding_pending", "funding_refused", "funded"];
+
+/** Moyen de règlement / financeur : `label` côté centre, `candidateLabel` côté candidat. */
+export const PAYMENT_METHODS = [
+  { code: "self", label: "Le candidat (autofinancement)", candidateLabel: "Vous-même" },
+  { code: "cpf", label: "CPF", candidateLabel: "CPF" },
+  { code: "france_travail", label: "France Travail", candidateLabel: "France Travail" },
+  { code: "opco", label: "OPCO", candidateLabel: "OPCO" },
+  { code: "employer", label: "Employeur du candidat", candidateLabel: "Votre employeur" },
+  { code: "region", label: "Région / collectivité", candidateLabel: "Région / collectivité" },
+  { code: "other", label: "Autre financeur", candidateLabel: "Autre financeur" },
+];
+
+export const paymentMethodLabel = (code, { candidate = false } = {}) => {
+  const m = PAYMENT_METHODS.find((x) => x.code === code);
+  if (!m) return null;
+  return candidate ? m.candidateLabel : m.label;
+};
+
+export const paymentMethodCaption = (status) => (FUNDING_PAYMENT_STATUSES.includes(status) ? "Financeur" : "Réglé par");
+
 export const seatsLeft = (s) => Math.max((s?.capacity || 0) - (s?.seats_taken || 0), 0);
 
 // ─── Recrutement de formateurs ─────────────────────────────────────────────

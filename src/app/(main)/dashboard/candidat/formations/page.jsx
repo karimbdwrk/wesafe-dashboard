@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import Link from "next/link";
 
 import { GraduationCap, Search } from "lucide-react";
 
+import { PaymentHistory, PaymentSummary } from "@/components/training/booking-payment";
 import { Button } from "@/components/ui/button";
 import { currentCandidateId, fetchMyBookings } from "@/lib/candidate/candidate";
 import { BOOKING_STATUS, formatSessionDates, locationLabel, todayISO } from "@/lib/training/catalog";
@@ -40,6 +41,32 @@ function BookingRow({ booking }) {
         .join(" · ")}
       trailing={<StatusPill map={BOOKING_STATUS} status={booking.status} />}
     />
+  );
+}
+
+/** Suivi du règlement renseigné par le centre, avec l'historique dépliable. */
+function BookingPayment({ booking, active }) {
+  if (!active && (!booking.payment_status || booking.payment_status === "unpaid")) return null;
+  return (
+    // Rattaché à la ligne de la formation : pas de séparateur entre les deux
+    <li className="-mt-1 flex flex-col gap-2 px-4 pb-4 pl-[3.75rem]" style={{ borderTopWidth: 0 }}>
+      <PaymentSummary booking={booking} candidate />
+      {booking.payment_updated_at ? (
+        <details className="group">
+          <summary className="w-fit cursor-pointer list-none font-medium text-primary text-sm underline-offset-4 hover:underline">
+            <span className="group-open:hidden">Voir le suivi du règlement</span>
+            <span className="hidden group-open:inline">Masquer le suivi</span>
+          </summary>
+          <div className="mt-3">
+            <PaymentHistory bookingId={booking.id} candidate />
+          </div>
+        </details>
+      ) : (
+        <p className="text-muted-foreground text-xs">
+          Le règlement se fait directement auprès du centre, qui indiquera ici son avancement.
+        </p>
+      )}
+    </li>
   );
 }
 
@@ -98,7 +125,10 @@ export default function CandidateTrainingsPage() {
               <SectionTitle>À venir</SectionTitle>
               <ListGroup>
                 {upcoming.map((b) => (
-                  <BookingRow key={b.id} booking={b} />
+                  <Fragment key={b.id}>
+                    <BookingRow booking={b} />
+                    <BookingPayment booking={b} active />
+                  </Fragment>
                 ))}
               </ListGroup>
             </div>
@@ -108,7 +138,10 @@ export default function CandidateTrainingsPage() {
               <SectionTitle>Passées et annulées</SectionTitle>
               <ListGroup>
                 {past.map((b) => (
-                  <BookingRow key={b.id} booking={b} />
+                  <Fragment key={b.id}>
+                    <BookingRow booking={b} />
+                    <BookingPayment booking={b} />
+                  </Fragment>
                 ))}
               </ListGroup>
             </div>

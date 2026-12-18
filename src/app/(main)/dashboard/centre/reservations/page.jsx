@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { Inbox, MessageCircle, Phone } from "lucide-react";
+import { Inbox, MessageCircle, Phone, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,6 +15,7 @@ import {
   Segmented,
   StatusPill,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { BookingPaymentSheet, PaymentSummary } from "@/components/training/booking-payment";
 import { Button } from "@/components/ui/button";
 import { centerHasMessaging } from "@/constants/centerPlans";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -54,6 +55,9 @@ export default function CenterBookingsPage() {
   const [chatBooking, setChatBooking] = useState(null);
   // Ouverture séparée de la réservation : la conversation garde son contenu pendant la fermeture
   const [chatOpen, setChatOpen] = useState(false);
+  // Règlement : même principe (contenu gardé pendant la fermeture)
+  const [paymentBooking, setPaymentBooking] = useState(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
 
   // Centre connecté (offre) et messages non lus par réservation
   const loadMessaging = useCallback(async () => {
@@ -98,7 +102,7 @@ export default function CenterBookingsPage() {
     const { data, error } = await supabase
       .from("training_bookings")
       .select(
-        "id, candidate_id, status, cancelled_by, candidate_message, created_at, profiles(firstname, lastname, phone), training_sessions(id, start_date, end_date, capacity, seats_taken, trainings(id, title))",
+        "id, candidate_id, status, cancelled_by, candidate_message, created_at, payment_status, payment_method, payment_note, profiles(firstname, lastname, phone), training_sessions(id, start_date, end_date, capacity, seats_taken, trainings(id, title))",
       )
       .order("created_at", { ascending: false });
     if (error) toast.error("Impossible de charger les réservations.");
@@ -154,7 +158,7 @@ export default function CenterBookingsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Réservations"
-        description="Confirmez ou refusez les demandes d'inscription. Le règlement se fait directement avec le candidat."
+        description="Confirmez ou refusez les demandes d'inscription, et suivez leur règlement (payé, financé…). Le paiement se fait directement avec le candidat ou son financeur."
       />
 
       <Segmented
@@ -177,6 +181,9 @@ export default function CenterBookingsPage() {
             const name = personName(b.profiles);
             const full = b.status === "pending" && seatsLeft(session) === 0;
             const busy = busyId === b.id;
+            // Règlement modifiable sur une inscription en attente ou confirmée (règle en base)
+            const paymentEditable = ["pending", "confirmed"].includes(b.status);
+            const showPayment = paymentEditable || (b.payment_status && b.payment_status !== "unpaid");
             return (
               <li key={b.id} className="flex gap-3.5 px-4 py-4">
                 <span
@@ -219,6 +226,26 @@ export default function CenterBookingsPage() {
                     <p className="w-fit max-w-prose rounded-2xl rounded-tl-md bg-muted px-3.5 py-2 text-sm">
                       {b.candidate_message}
                     </p>
+                  )}
+
+                  {showPayment && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3.5 py-2.5">
+                      <PaymentSummary booking={b} />
+                      {paymentEditable && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="rounded-full text-primary"
+                          onClick={() => {
+                            setPaymentBooking({ ...b, name });
+                            setPaymentOpen(true);
+                          }}
+                        >
+                          <Wallet aria-hidden="true" />
+                          Modifier le règlement
+                        </Button>
+                      )}
+                    </div>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -308,6 +335,14 @@ export default function CenterBookingsPage() {
         open={chatOpen}
         onOpenChange={setChatOpen}
         onRead={clearUnread}
+      />
+      <BookingPaymentSheet
+        booking={paymentBooking}
+        candidateName={paymentBooking?.name}
+        subtitle={paymentBooking?.training_sessions?.trainings?.title}
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        onSaved={load}
       />
     </div>
   );

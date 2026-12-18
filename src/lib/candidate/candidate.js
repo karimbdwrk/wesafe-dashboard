@@ -83,7 +83,7 @@ export async function fetchMyBookings(candidateId) {
   const { data, error } = await supabase
     .from("training_bookings")
     .select(
-      "id, status, cancelled_by, created_at, training_sessions(id, start_date, end_date, schedule_details, trainings(id, title, location_type, city, training_centers(name, phone)))",
+      "id, status, cancelled_by, created_at, payment_status, payment_method, payment_note, payment_updated_at, training_sessions(id, start_date, end_date, schedule_details, trainings(id, title, location_type, city, training_centers(name, phone)))",
     )
     .eq("candidate_id", candidateId)
     .order("created_at", { ascending: false });
