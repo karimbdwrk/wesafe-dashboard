@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Check, Copy, Download, Mail, RefreshCw } from "lucide-react";
+import { Check, Copy, Download, Mail, RefreshCw, Trash2 } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
@@ -15,6 +16,15 @@ import {
   Stat,
   Surface,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   ChartContainer,
@@ -25,12 +35,15 @@ import {
 } from "@/components/ui/chart";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { NEWSLETTER_ROLE_BY_KEY, NEWSLETTER_ROLES } from "@/lib/newsletter";
+import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
 /**
  * Newsletter (super admin) : abonnés inscrits depuis le site (section
- * newsletter du pied de page), évolution mensuelle et export.
+ * newsletter du pied de page), évolution mensuelle, export et suppression
+ * (une adresse, ou plusieurs en mode sélection ; annulable depuis le toast).
+ * La suppression passe par /api/admin/newsletter (la RLS n'ouvre que la lecture).
  */
 
 const PAGE_SIZE = 100;
@@ -208,6 +221,9 @@ export function NewsletterAdmin() {
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [exportOpen, setExportOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -227,6 +243,68 @@ export function NewsletterAdmin() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Échap : quitte le mode sélection
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e) => e.key === "Escape" && !confirmOpen && stopSelecting();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+  }
+
+  function toggle(id) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function restore(rows) {
+    try {
+      const res = await postWithAuth("/api/admin/newsletter", { action: "restore", rows });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Restauration impossible.");
+      const restored = json.restored ?? [];
+      setSubscribers((list) => [...restored, ...list].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+      const skipped = rows.length - restored.length;
+      if (skipped > 0) {
+        toast.info(
+          skipped === 1
+            ? "Une adresse s'est réinscrite entre-temps."
+            : `${skipped} adresses se sont réinscrites entre-temps.`,
+        );
+      }
+    } catch (e) {
+      toast.error("Les abonnés n'ont pas pu être restaurés.", { description: e.message });
+    }
+  }
+
+  /** Suppression optimiste : la ligne disparaît tout de suite, revient si le serveur refuse. */
+  async function remove(ids) {
+    const removed = subscribers.filter((s) => ids.includes(s.id));
+    setSubscribers((list) => list.filter((s) => !ids.includes(s.id)));
+    setSelected(new Set());
+    try {
+      const res = await postWithAuth("/api/admin/newsletter", { action: "delete", ids });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Suppression impossible.");
+      const deleted = json.deleted ?? [];
+      if (selecting) setSelecting(false);
+      toast(deleted.length === 1 ? `${deleted[0].email} supprimé` : `${deleted.length} abonnés supprimés`, {
+        action: { label: "Annuler", onClick: () => restore(deleted) },
+      });
+    } catch (e) {
+      setSubscribers((list) => [...removed, ...list].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+      toast.error("La suppression a échoué.", { description: e.message });
+    }
+  }
 
   const stats = useMemo(() => {
     const list = subscribers ?? [];
@@ -345,6 +423,17 @@ export function NewsletterAdmin() {
             placeholder="Rechercher une adresse"
             className="sm:ml-auto sm:w-72"
           />
+          {subscribers.length > 0 && (
+            <Button
+              variant={selecting ? "secondary" : "ghost"}
+              size="sm"
+              className="h-9 shrink-0 rounded-full px-4"
+              aria-pressed={selecting}
+              onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            >
+              {selecting ? "Terminé" : "Sélectionner"}
+            </Button>
+          )}
         </div>
 
         {visible.length === 0 ? (
@@ -369,27 +458,80 @@ export function NewsletterAdmin() {
                   <span className="text-muted-foreground tabular-nums">{plural(monthCount[g.key], "inscription")}</span>
                 </h3>
                 <ul className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-xs [&>li+li]:border-border/60 [&>li+li]:border-t">
-                  {g.rows.map((s) => (
-                    <li key={s.id} className="flex items-center gap-3 px-4 py-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground text-sm uppercase">
-                        {s.email?.[0] ?? "?"}
-                      </span>
-                      <a
-                        href={`mailto:${s.email}`}
-                        className="min-w-0 flex-1 truncate font-medium text-[0.9375rem] outline-none hover:text-primary focus-visible:text-primary"
+                  {g.rows.map((s) => {
+                    const checked = selected.has(s.id);
+                    return (
+                      // biome-ignore lint/a11y/useKeyWithClickEvents: raccourci souris ; au clavier, la case ronde de la ligne
+                      <li
+                        key={s.id}
+                        className={cn(
+                          "group/row flex items-center gap-3 px-4 py-3 transition-colors duration-150",
+                          selecting && "cursor-pointer hover:bg-muted/40 active:bg-muted/70 active:duration-0",
+                          checked && "bg-primary/[0.04]",
+                        )}
+                        onClick={selecting ? () => toggle(s.id) : undefined}
                       >
-                        {s.email}
-                      </a>
-                      {ROLES[s.role] ? (
-                        <Pill className={ROLES[s.role].className}>{ROLES[s.role].label}</Pill>
-                      ) : (
-                        s.role && <Pill className="bg-muted text-muted-foreground">{s.role}</Pill>
-                      )}
-                      <span className="hidden w-24 shrink-0 text-right text-muted-foreground text-sm tabular-nums sm:block">
-                        {frDate(s.created_at)}
-                      </span>
-                    </li>
-                  ))}
+                        {selecting ? (
+                          // biome-ignore lint/a11y/useSemanticElements: case ronde, état exposé par aria-checked
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={checked}
+                            aria-label={`Sélectionner ${s.email}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggle(s.id);
+                            }}
+                            className="flex size-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                          >
+                            <span
+                              className={cn(
+                                "flex size-[22px] items-center justify-center rounded-full border-[1.5px] transition-[background-color,border-color,transform] duration-150 active:scale-90",
+                                checked
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-muted-foreground/40",
+                              )}
+                            >
+                              {checked && <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground text-sm uppercase">
+                            {s.email?.[0] ?? "?"}
+                          </span>
+                        )}
+                        {selecting ? (
+                          <span className="min-w-0 flex-1 truncate font-medium text-[0.9375rem]">{s.email}</span>
+                        ) : (
+                          <a
+                            href={`mailto:${s.email}`}
+                            className="min-w-0 flex-1 truncate font-medium text-[0.9375rem] outline-none hover:text-primary focus-visible:text-primary"
+                          >
+                            {s.email}
+                          </a>
+                        )}
+                        {ROLES[s.role] ? (
+                          <Pill className={ROLES[s.role].className}>{ROLES[s.role].label}</Pill>
+                        ) : (
+                          s.role && <Pill className="bg-muted text-muted-foreground">{s.role}</Pill>
+                        )}
+                        <span className="hidden w-24 shrink-0 text-right text-muted-foreground text-sm tabular-nums sm:block">
+                          {frDate(s.created_at)}
+                        </span>
+                        {!selecting && (
+                          <button
+                            type="button"
+                            onClick={() => remove([s.id])}
+                            aria-label={`Supprimer ${s.email}`}
+                            title="Supprimer"
+                            className="-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-[opacity,background-color,color] duration-100 hover:bg-red-500/10 hover:text-red-600 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:bg-red-500/15 group-hover/row:opacity-100 dark:hover:text-red-400 [@media(hover:hover)]:opacity-0"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}
@@ -407,6 +549,95 @@ export function NewsletterAdmin() {
       </section>
 
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} rows={visible} scopeLabel={scopeLabel} />
+
+      <SelectionBar
+        open={selecting}
+        count={selected.size}
+        allSelected={visible.length > 0 && visible.every((s) => selected.has(s.id))}
+        onSelectAll={() =>
+          setSelected((prev) => (visible.every((s) => prev.has(s.id)) ? new Set() : new Set(visible.map((s) => s.id))))
+        }
+        visibleCount={visible.length}
+        onDelete={() => setConfirmOpen(true)}
+        onDone={stopSelecting}
+      />
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {selected.size === 1 ? "Supprimer cet abonné ?" : `Supprimer ${selected.size} abonnés ?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {selected.size === 1 ? "L'adresse ne recevra plus" : "Ces adresses ne recevront plus"} la newsletter et
+              disparaîtront des exports. Vous pourrez annuler juste après depuis la notification.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setConfirmOpen(false);
+                remove([...selected]);
+              }}
+            >
+              Supprimer
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+// ─── Sélection ───────────────────────────────────────────────────────────────
+
+/** Barre flottante du mode sélection : apparaît depuis le bas, repart par le bas. */
+function SelectionBar({ open, count, allSelected, onSelectAll, visibleCount, onDelete, onDone }) {
+  return (
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            transition={{ type: "spring", bounce: 0, visualDuration: 0.3 }}
+            className="-translate-x-1/2 fixed bottom-5 left-1/2 z-40 md:left-[calc(50%+var(--sidebar-width,0px)/2)]"
+            role="toolbar"
+            aria-label="Abonnés sélectionnés"
+          >
+            <div className="flex items-center gap-1 rounded-full border border-border/60 bg-popover/90 p-1.5 pl-4 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.3)] backdrop-blur-xl backdrop-saturate-150 [@media(prefers-reduced-transparency:reduce)]:bg-popover">
+              <span className="mr-2 whitespace-nowrap font-medium text-sm tabular-nums" aria-live="polite">
+                {count === 0 ? "Aucun sélectionné" : count === 1 ? "1 sélectionné" : `${count} sélectionnés`}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="rounded-full"
+                onClick={onSelectAll}
+                disabled={visibleCount === 0}
+              >
+                {allSelected ? "Tout désélectionner" : `Tout (${visibleCount})`}
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                className="rounded-full"
+                onClick={onDelete}
+                disabled={count === 0}
+              >
+                <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
+                Supprimer
+              </Button>
+              <Button variant="ghost" size="sm" className="rounded-full" onClick={onDone}>
+                Terminé
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }
