@@ -36,7 +36,9 @@ export function AccountModeration({
   status,
   deletionDate,
   onChange,
+  onBlockedChange,
   title,
+  hint,
   className,
   as: Wrapper = "section",
 }) {
@@ -60,6 +62,12 @@ export function AccountModeration({
       active = false;
     };
   }, [id]);
+
+  // Le parent peut adapter ses actions (ex. statut d'un centre bloqué)
+  const bannedNow = state && state !== "hidden" ? !!state.banned : false;
+  useEffect(() => {
+    onBlockedChange?.(bannedNow);
+  }, [bannedNow, onBlockedChange]);
 
   if (state === "hidden") return null;
 
@@ -92,7 +100,12 @@ export function AccountModeration({
 
   return (
     <Wrapper className={cn("flex flex-col gap-3", className)}>
-      {title && <h3 className="font-semibold text-sm">{title}</h3>}
+      {(title || hint) && (
+        <div className="flex flex-col gap-0.5">
+          {title && <h3 className="font-semibold text-sm">{title}</h3>}
+          {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+        </div>
+      )}
       {state === null ? (
         <div className="flex h-[4.5rem] items-center justify-center rounded-2xl border border-border/60 bg-card">
           <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />
@@ -178,7 +191,7 @@ export function AccountModeration({
                     disabled={!!busy}
                     onClick={() => setDialog("block")}
                   >
-                    Bloquer
+                    Bloquer l'accès
                   </Button>
                 )}
                 <Button
@@ -208,7 +221,9 @@ export function AccountModeration({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{dialog === "delete" ? "Supprimer ce compte ?" : "Bloquer ce compte ?"}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {dialog === "delete" ? "Supprimer ce compte ?" : "Bloquer l'accès à ce compte ?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {dialog === "delete"
                 ? `Le compte est désactivé tout de suite, comme une suppression demandée depuis l'app : plus aucune connexion possible. Les données sont effacées après 30 jours ; d'ici là, vous pouvez le restaurer.${type === "company" ? " Un abonnement Stripe en cours n'est pas résilié automatiquement." : ""}`
@@ -230,7 +245,7 @@ export function AccountModeration({
             <AlertDialogCancel disabled={!!busy}>Annuler</AlertDialogCancel>
             <Button variant="destructive" disabled={!!busy} onClick={() => run(dialog)}>
               {busy && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-              {dialog === "delete" ? "Supprimer le compte" : "Bloquer"}
+              {dialog === "delete" ? "Supprimer le compte" : "Bloquer l'accès"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

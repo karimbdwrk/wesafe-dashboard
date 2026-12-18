@@ -39,7 +39,7 @@ const ACTIONS = {
 const ACTION_LABELS = {
   verified: "Valider le centre",
   rejected: "Refuser",
-  suspended: "Suspendre",
+  suspended: "Suspendre le centre",
   pending: "Remettre en attente",
 };
 
@@ -50,6 +50,8 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
   const [trainersCount, setTrainersCount] = useState(null);
   const [saving, setSaving] = useState(null);
   const [reasonFor, setReasonFor] = useState(null);
+  // Connexion bloquée (Accès au compte) : le statut ne se change qu'après déblocage
+  const [blocked, setBlocked] = useState(false);
 
   // Identifiant lu une seule fois avec `?.` : le React Compiler suit les dépendances au
   // niveau des propriétés et lirait `center.id` à chaque rendu, même panneau fermé (center = null).
@@ -57,6 +59,7 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
 
   useEffect(() => {
     if (!centerId) return;
+    setBlocked(false);
     setDocuments(null);
     setTrainersCount(null);
     Promise.all([
@@ -178,31 +181,56 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
 
               <Separator />
 
-              {ACTIONS[center.status] && (
-                <section className="flex flex-wrap gap-2">
-                  {ACTIONS[center.status].map((status) => (
-                    <Button
-                      key={status}
-                      variant={status === "verified" ? "default" : NEEDS_REASON.has(status) ? "destructive" : "outline"}
-                      size="sm"
-                      disabled={!!saving}
-                      onClick={() => (NEEDS_REASON.has(status) ? setReasonFor(status) : setStatus(status))}
-                    >
-                      {saving === status && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-                      {ACTION_LABELS[status]}
-                    </Button>
-                  ))}
+              {blocked ? (
+                <section className="flex flex-col gap-1">
+                  <h3 className="font-semibold text-sm">Statut du centre</h3>
+                  <p className="text-muted-foreground text-xs">
+                    Compte bloqué : débloquez d&apos;abord l&apos;accès ci-dessous. Le centre retrouvera alors son
+                    statut d&apos;avant le blocage.
+                  </p>
                 </section>
+              ) : (
+                ACTIONS[center.status] && (
+                  <section className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-0.5">
+                      <h3 className="font-semibold text-sm">Statut du centre</h3>
+                      {ACTIONS[center.status].includes("suspended") && (
+                        <p className="text-muted-foreground text-xs">
+                          Suspendre le centre masque ses formations ; il peut toujours se connecter pour régulariser sa
+                          situation.
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {ACTIONS[center.status].map((status) => (
+                        <Button
+                          key={status}
+                          variant={
+                            status === "verified" ? "default" : NEEDS_REASON.has(status) ? "destructive" : "outline"
+                          }
+                          size="sm"
+                          disabled={!!saving}
+                          onClick={() => (NEEDS_REASON.has(status) ? setReasonFor(status) : setStatus(status))}
+                        >
+                          {saving === status && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
+                          {ACTION_LABELS[status]}
+                        </Button>
+                      ))}
+                    </div>
+                  </section>
+                )
               )}
 
               {/* Super admin uniquement (la route répond 403 aux autres) */}
               <AccountModeration
                 type="center"
                 title="Accès au compte"
+                hint="Bloquer l'accès suspend aussi le centre et empêche toute connexion, dans l'app comme sur le site."
                 id={center.id}
                 status={center.status}
                 deletionDate={center.deletion_date}
                 onChange={() => onStatusChanged()}
+                onBlockedChange={setBlocked}
               />
             </div>
 
