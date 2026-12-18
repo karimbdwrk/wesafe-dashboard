@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Briefcase, Check, ImagePlus, Loader2, MapPin, Trash2, X } from "lucide-react";
+import { Briefcase, Check, GraduationCap, ImagePlus, Loader2, MapPin, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -164,74 +164,107 @@ export function AdVisual({ src, advertiser, className }) {
   );
 }
 
-/** « Titre - Lieu - Entreprise » d'une offre. */
-const jobLabel = (j) =>
-  [j.title, j.city ? `${j.city}${j.department_code ? ` (${j.department_code})` : ""}` : null, j.companies?.name]
-    .filter(Boolean)
-    .join(" - ");
+const placeOf = (r) => (r.city ? `${r.city}${r.department_code ? ` (${r.department_code})` : ""}` : null);
+
+/**
+ * Fiches qu'une publicité peut ouvrir, choisies dans une liste « Titre - Lieu -
+ * Entreprise / Centre » : seulement ce qui est publié (la RLS garde les fiches de
+ * démo invisibles).
+ */
+const PICKERS = {
+  job: {
+    noun: "offre",
+    icon: Briefcase,
+    placeholder: "Titre, ville ou entreprise",
+    label: (j) => [j.title, placeOf(j), j.companies?.name].filter(Boolean).join(" - "),
+    load: () =>
+      supabase
+        .from("jobs")
+        .select("id, title, city, department_code, created_at, companies(name)")
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(1000),
+  },
+  training: {
+    noun: "formation",
+    icon: GraduationCap,
+    placeholder: "Titre, ville ou centre",
+    label: (t) =>
+      [t.title, t.location_type === "remote" ? "À distance" : placeOf(t), t.training_centers?.name]
+        .filter(Boolean)
+        .join(" - "),
+    load: () =>
+      supabase
+        .from("trainings")
+        .select("id, title, city, department_code, location_type, published_at, training_centers(name)")
+        .eq("status", "published")
+        .order("published_at", { ascending: false })
+        .limit(1000),
+  },
+};
+
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const normalize = (v) =>
   String(v ?? "")
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-/**
- * Choix de l'offre ouverte par la publicité : offres publiées (RLS : les offres de
- * démo restent invisibles), recherche sur le titre, la ville et l'entreprise.
- */
-function JobPicker({ value, onChange }) {
-  const [jobs, setJobs] = useState(null);
+/** Choix d'une offre ou d'une formation publiée, avec recherche (titre, lieu, entreprise ou centre). */
+function RecordPicker({ kind, value, onChange }) {
+  const { noun, icon: Icon, placeholder, label, load } = PICKERS[kind];
+  const [rows, setRows] = useState(null);
   const [query, setQuery] = useState("");
   const [picking, setPicking] = useState(!value);
-  const [fallback, setFallback] = useState(null); // offre enregistrée mais plus publiée
+  const [fallback, setFallback] = useState(null); // fiche enregistrée mais plus publiée
 
   useEffect(() => {
-    supabase
-      .from("jobs")
-      .select("id, title, city, department_code, created_at, companies(name)")
-      .eq("status", "published")
-      .order("created_at", { ascending: false })
-      .limit(1000)
-      .then(({ data, error }) => {
-        if (error) toast.error("Impossible de charger les offres.");
-        setJobs(data ?? []);
-      });
-  }, []);
-
-  const selected = jobs?.find((j) => j.id === value) ?? null;
-
-  // Offre enregistrée absente de la liste (archivée, brouillon…) : titre lu à part
-  useEffect(() => {
-    if (!value || !jobs || selected) return setFallback(null);
     let active = true;
-    postWithAuth("/api/admin/ads", { action: "lookup", kind: "job", ref: value })
+    setRows(null);
+    load().then(({ data, error }) => {
+      if (!active) return;
+      if (error) toast.error(`Impossible de charger les ${noun}s.`);
+      setRows(data ?? []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [load, noun]);
+
+  const selected = rows?.find((r) => r.id === value) ?? null;
+
+  // Fiche enregistrée absente de la liste (archivée, brouillon…) : titre lu à part
+  useEffect(() => {
+    if (!value || !rows || selected) return setFallback(null);
+    let active = true;
+    postWithAuth("/api/admin/ads", { action: "lookup", kind, ref: value })
       .then((res) => res.json().catch(() => ({})))
       .then((json) => active && setFallback(json));
     return () => {
       active = false;
     };
-  }, [value, jobs, selected]);
+  }, [value, rows, selected, kind]);
 
   const results = useMemo(() => {
-    if (!jobs) return [];
+    if (!rows) return [];
     const words = normalize(query).split(/\s+/).filter(Boolean);
-    return jobs.filter((j) => {
-      const hay = normalize(jobLabel(j));
+    return rows.filter((r) => {
+      const hay = normalize(label(r));
       return words.every((w) => hay.includes(w));
     });
-  }, [jobs, query]);
+  }, [rows, query, label]);
 
   if (value && !picking) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-border/60 px-3 py-2.5">
-        <Briefcase className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0 flex-1 text-sm">
           {selected ? (
-            <p className="truncate">{jobLabel(selected)}</p>
+            <p className="truncate">{label(selected)}</p>
           ) : fallback ? (
             <>
-              <p className="truncate">{fallback.label ?? "Offre introuvable"}</p>
+              <p className="truncate">{fallback.label ?? `${capitalize(noun)} introuvable`}</p>
               {(fallback.warning || fallback.error) && (
                 <p className="text-amber-700 text-xs dark:text-amber-400">{fallback.warning ?? fallback.error}</p>
               )}
@@ -249,35 +282,35 @@ function JobPicker({ value, onChange }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <SearchField value={query} onChange={setQuery} placeholder="Titre, ville ou entreprise" />
+      <SearchField value={query} onChange={setQuery} placeholder={placeholder} />
       <div className="max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-border/60">
-        {jobs === null ? (
+        {rows === null ? (
           <div className="flex justify-center p-4">
             <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Chargement" />
           </div>
         ) : results.length === 0 ? (
           <p className="p-4 text-center text-muted-foreground text-sm">
-            {jobs.length ? "Aucune offre ne correspond." : "Aucune offre publiée."}
+            {rows.length ? `Aucune ${noun} ne correspond.` : `Aucune ${noun} publiée.`}
           </p>
         ) : (
-          <ul aria-label="Offres publiées">
-            {results.slice(0, 100).map((j) => (
-              <li key={j.id} className="border-border/60 border-t first:border-t-0">
+          <ul aria-label={`${capitalize(noun)}s publiées`}>
+            {results.slice(0, 100).map((r) => (
+              <li key={r.id} className="border-border/60 border-t first:border-t-0">
                 <button
                   type="button"
-                  aria-pressed={j.id === value}
+                  aria-pressed={r.id === value}
                   className={cn(
                     "flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/60 active:bg-muted",
-                    j.id === value && "bg-primary/5",
+                    r.id === value && "bg-primary/5",
                   )}
                   onClick={() => {
-                    onChange(j.id);
+                    onChange(r.id);
                     setPicking(false);
                     setQuery("");
                   }}
                 >
-                  <span className="min-w-0 flex-1 truncate">{jobLabel(j)}</span>
-                  {j.id === value && <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />}
+                  <span className="min-w-0 flex-1 truncate">{label(r)}</span>
+                  {r.id === value && <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />}
                 </button>
               </li>
             ))}
@@ -286,10 +319,10 @@ function JobPicker({ value, onChange }) {
       </div>
       <div className="flex items-center justify-between gap-2">
         <p className="text-muted-foreground text-xs">
-          {jobs && results.length > 100
-            ? `100 premières offres sur ${results.length} : affinez la recherche.`
-            : jobs
-              ? `${results.length} offre${results.length > 1 ? "s" : ""} publiée${results.length > 1 ? "s" : ""}`
+          {rows && results.length > 100
+            ? `100 premières ${noun}s sur ${results.length} : affinez la recherche.`
+            : rows
+              ? `${results.length} ${noun}${results.length > 1 ? "s" : ""} publiée${results.length > 1 ? "s" : ""}`
               : ""}
         </p>
         {value && (
@@ -453,7 +486,6 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [ratioWarning, setRatioWarning] = useState(null);
-  const [lookup, setLookup] = useState(null); // { label, warning } | { error }
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileRef = useRef(null);
 
@@ -461,7 +493,6 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
     if (!open) return;
     setForm(ad ? formFromAd(ad) : emptyForm());
     setRatioWarning(null);
-    setLookup(null);
   }, [open, ad]);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -484,13 +515,6 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
     } finally {
       setUploading(false);
     }
-  };
-
-  const verifyTarget = async () => {
-    setLookup(null);
-    const res = await postWithAuth("/api/admin/ads", { action: "lookup", kind: target.param, ref: form.app_value });
-    const json = await res.json().catch(() => ({}));
-    setLookup(res.ok ? json : { error: json.error || "Introuvable." });
   };
 
   const submit = async (e) => {
@@ -657,7 +681,6 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
                       value={form.app_target}
                       onChange={(e) => {
                         set({ app_target: e.target.value, app_value: "" });
-                        setLookup(null);
                       }}
                     >
                       {APP_TARGETS.map((t) => (
@@ -669,33 +692,22 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
                   </Field>
                   {target?.param === "job" && (
                     <Field label="Offre">
-                      <JobPicker value={form.app_value} onChange={(id) => set({ app_value: id })} />
+                      <RecordPicker
+                        key="job"
+                        kind="job"
+                        value={form.app_value}
+                        onChange={(id) => set({ app_value: id })}
+                      />
                     </Field>
                   )}
                   {target?.param === "training" && (
-                    <Field
-                      label="Formation"
-                      htmlFor="ad-app-value"
-                      hint="Collez le lien de la fiche (ex. wesafeapp.fr/formations/…) ou son identifiant."
-                    >
-                      <div className="flex gap-2">
-                        <Input
-                          id="ad-app-value"
-                          value={form.app_value}
-                          onChange={(e) => {
-                            set({ app_value: e.target.value });
-                            setLookup(null);
-                          }}
-                        />
-                        <Button type="button" variant="outline" onClick={verifyTarget} disabled={!form.app_value}>
-                          Vérifier
-                        </Button>
-                      </div>
-                      {lookup?.label && <p className="text-sm">{lookup.label}</p>}
-                      {lookup?.warning && (
-                        <p className="text-amber-700 text-xs dark:text-amber-400">{lookup.warning}</p>
-                      )}
-                      {lookup?.error && <p className="text-destructive text-xs">{lookup.error}</p>}
+                    <Field label="Formation">
+                      <RecordPicker
+                        key="training"
+                        kind="training"
+                        value={form.app_value}
+                        onChange={(id) => set({ app_value: id })}
+                      />
                     </Field>
                   )}
                   {target?.param === "category" && (
