@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { BadgeCheck, Building2, MapPin, Sparkles, Zap } from "lucide-react";
 
 import { ApplyButton, WishButton } from "@/components/jobs/job-candidate-actions";
@@ -154,7 +156,16 @@ export function JobDetail({ job, className }) {
           <CompanyLogo company={company} size="lg" />
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 font-medium text-[0.9375rem] text-muted-foreground">
-              <span className="truncate">{company?.name ?? "Entreprise"}</span>
+              {job.company_id ? (
+                <Link
+                  href={`/entreprises/${job.company_id}`}
+                  className="truncate underline-offset-2 transition-colors hover:text-foreground hover:underline"
+                >
+                  {company?.name ?? "Entreprise"}
+                </Link>
+              ) : (
+                <span className="truncate">{company?.name ?? "Entreprise"}</span>
+              )}
               {isVerifiedCompany(company) && <VerifiedMark />}
             </p>
             <p className="mt-0.5 flex items-center gap-1 text-[0.875rem] text-muted-foreground">

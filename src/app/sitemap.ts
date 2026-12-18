@@ -34,7 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [{ data: articles }, { data: jobs }, { trainings, centerIds }] = await Promise.all([
     supabase.from("articles").select("slug, published_at").eq("published", true),
-    supabase.from("jobs").select("id, created_at").eq("status", "published"),
+    supabase.from("jobs").select("id, created_at, company_id").eq("status", "published"),
     fetchSitemapTrainings(),
   ]);
 
@@ -66,5 +66,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...staticEntries, ...articleEntries, ...jobEntries, ...trainingEntries, ...centerEntries];
+  // Entreprises qui ont au moins une offre publiée.
+  const companyIds = [...new Set((jobs ?? []).map((job) => job.company_id).filter(Boolean))];
+  const companyEntries: MetadataRoute.Sitemap = companyIds.map((id) => ({
+    url: `${BASE_URL}/entreprises/${id}`,
+    changeFrequency: "weekly",
+    priority: 0.6,
+  }));
+
+  return [...staticEntries, ...articleEntries, ...jobEntries, ...companyEntries, ...trainingEntries, ...centerEntries];
 }
