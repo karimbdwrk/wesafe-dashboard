@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Pencil, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Zap } from "lucide-react";
 
 import { AccountModeration } from "@/app/(main)/dashboard/_components/account-moderation";
 import {
@@ -30,7 +30,8 @@ import { IdVerificationModal, SocialSecurityModal, StatusChip, StatusModal, User
  * ouvertes par événement window).
  */
 
-const PAGE_SIZE = 50;
+/** Comptes par page dans la liste. */
+const PAGE_SIZE = 15;
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 const fullName = (p) => [p.firstname, p.lastname].filter(Boolean).join(" ") || p.email || "Candidat";
@@ -469,7 +470,8 @@ export function UsersBrowser({
 }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState({ profiles: null, companies: null });
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [page, setPage] = useState(0);
+  const listTopRef = useRef(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Fiche demandée par l'URL (?candidat=<id> ou ?entreprise=<id>), par ex. depuis un contrat
@@ -509,13 +511,31 @@ export function UsersBrowser({
   const selectedId = selected[tab];
   const current = visible.find((r) => r.id === selectedId) ?? (selectedId ? null : visible[0]) ?? null;
 
+  // Pagination : la page est ramenée dans les bornes si la liste raccourcit
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const pageIndex = Math.min(page, pageCount - 1);
+  const pageRows = visible.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE);
+  const goToPage = (next) => {
+    setPage(next);
+    listTopRef.current?.scrollIntoView({ block: "nearest" });
+  };
+
+  // Fiche ouverte par l'URL : afficher la page qui la contient (une fois les comptes chargés)
+  const urlPageDone = useRef(false);
+  useEffect(() => {
+    if (urlPageDone.current || !hasRows || !selectedId) return;
+    urlPageDone.current = true;
+    const index = visible.findIndex((r) => r.id === selectedId);
+    if (index >= PAGE_SIZE) setPage(Math.floor(index / PAGE_SIZE));
+  }, [hasRows, selectedId, visible]);
+
   const select = (id) => {
     setSelected((s) => ({ ...s, [tab]: id }));
     setMobileOpen(true);
   };
   const changeTab = (next) => {
     onTabChange(next);
-    setLimit(PAGE_SIZE);
+    setPage(0);
   };
 
   const pendingCount = isCompanies ? pendingCompanies.length : pendingProfiles.length;
@@ -545,7 +565,7 @@ export function UsersBrowser({
           value={pendingOnly ? "pending" : "all"}
           onChange={(v) => {
             onPendingOnlyChange(v === "pending");
-            setLimit(PAGE_SIZE);
+            setPage(0);
           }}
           options={[
             { key: "all", label: "Tous" },
@@ -556,7 +576,7 @@ export function UsersBrowser({
           value={search}
           onChange={(v) => {
             setSearch(v);
-            setLimit(PAGE_SIZE);
+            setPage(0);
           }}
           placeholder={isCompanies ? "Nom, e-mail ou SIRET" : "Nom, e-mail, téléphone ou ville"}
           className="md:ml-auto md:w-72"
@@ -597,8 +617,9 @@ export function UsersBrowser({
               </p>
             ) : (
               <>
+                <div ref={listTopRef} aria-hidden="true" />
                 <ListGroup>
-                  {visible.slice(0, limit).map((r) => {
+                  {pageRows.map((r) => {
                     const pending = isCompanies ? isPendingCompany(r) : isPendingProfile(r, proDocs);
                     const blocked = isCompanies
                       ? COMPANY_STATUS[r.company_status]?.chip
@@ -650,14 +671,40 @@ export function UsersBrowser({
                     );
                   })}
                 </ListGroup>
-                {visible.length > limit && (
-                  <Button
-                    variant="ghost"
-                    className="rounded-full text-muted-foreground"
-                    onClick={() => setLimit((l) => l + PAGE_SIZE)}
+                {pageCount > 1 && (
+                  <nav
+                    aria-label="Pagination"
+                    className="sticky bottom-0 flex items-center justify-between gap-3 rounded-full border border-border/60 bg-background/85 py-1 pr-1 pl-4 shadow-xs backdrop-blur-md supports-[backdrop-filter]:bg-background/70"
                   >
-                    Afficher {Math.min(PAGE_SIZE, visible.length - limit)} de plus ({visible.length - limit} restants)
-                  </Button>
+                    <p className="text-muted-foreground text-sm tabular-nums">
+                      {pageIndex * PAGE_SIZE + 1}–{pageIndex * PAGE_SIZE + pageRows.length} sur {visible.length}
+                    </p>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 rounded-full"
+                        disabled={pageIndex === 0}
+                        onClick={() => goToPage(pageIndex - 1)}
+                        aria-label="Page précédente"
+                      >
+                        <ChevronLeft className="size-4" aria-hidden="true" />
+                      </Button>
+                      <span className="min-w-14 text-center text-sm tabular-nums" aria-live="polite">
+                        {pageIndex + 1} / {pageCount}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 rounded-full"
+                        disabled={pageIndex >= pageCount - 1}
+                        onClick={() => goToPage(pageIndex + 1)}
+                        aria-label="Page suivante"
+                      >
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </nav>
                 )}
               </>
             )
