@@ -1315,6 +1315,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
       </Dialog>
       <Dialog open={companyDialogOpen} onOpenChange={setCompanyDialogOpen}>
         <ReviewContent
+          module="companies"
           icon={Building2}
           title="Statut du compte"
           subtitle={selectedCompany?.name || "Entreprise"}
@@ -1352,6 +1353,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
       </Dialog>
       <Dialog open={kbisDialogOpen} onOpenChange={setKbisDialogOpen}>
         <ReviewContent
+          module="companies"
           icon={Landmark}
           title="K-BIS"
           subtitle={selectedCompany?.name || "Entreprise"}
@@ -1420,6 +1422,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
       </Dialog>
       <Dialog open={companySignatureDialogOpen} onOpenChange={setCompanySignatureDialogOpen}>
         <ReviewContent
+          module="companies"
           icon={Signature}
           title="Signature de l'entreprise"
           subtitle={selectedCompanySignature?.name || "Entreprise"}
@@ -1445,6 +1448,7 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
       </Dialog>
       <Dialog open={companyStampDialogOpen} onOpenChange={setCompanyStampDialogOpen}>
         <ReviewContent
+          module="companies"
           icon={Stamp}
           title="Tampon de l'entreprise"
           subtitle={selectedCompanyStamp?.name || "Entreprise"}

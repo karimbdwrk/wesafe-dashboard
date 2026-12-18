@@ -6,6 +6,8 @@ import { Ban, Check, Clock, ExternalLink, FileText, Maximize2, X } from "lucide-
 import { MotionConfig, motion } from "motion/react";
 
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useAdminAccess } from "@/lib/admin-access";
+import { ACTION_LABELS, can, moduleLabel } from "@/lib/admin-permissions";
 import { cn } from "@/lib/utils";
 
 /*
@@ -111,6 +113,7 @@ export function DecisionPicker({ value, onChange, options, current, label = "Dé
 /**
  * Contenu de la modale (à placer dans un <Dialog>). `onSave` peut être async :
  * le bouton passe en « Enregistrement… » le temps de l'appel.
+ * `module` / `right` : droit admin exigé pour enregistrer (sinon lecture seule).
  */
 export function ReviewContent({
   icon: Icon = FileText,
@@ -121,8 +124,12 @@ export function ReviewContent({
   canSave = true,
   saveLabel = "Enregistrer",
   size = "md",
+  module = "candidates",
+  right = "validate",
 }) {
   const [busy, setBusy] = useState(false);
+  const access = useAdminAccess();
+  const allowed = can(access, module, right);
 
   async function save() {
     setBusy(true);
@@ -164,10 +171,15 @@ export function ReviewContent({
           <DialogClose className="h-9 rounded-full px-4 font-medium text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-60">
             Annuler
           </DialogClose>
+          {!allowed && access !== undefined && (
+            <p className="mr-auto text-muted-foreground text-xs">
+              Lecture seule : droit « {ACTION_LABELS[right]} » sur « {moduleLabel(module)} » requis.
+            </p>
+          )}
           <button
             type="button"
             onClick={save}
-            disabled={busy || !canSave}
+            disabled={busy || !canSave || !allowed}
             className="h-9 min-w-32 rounded-full bg-primary px-5 font-medium text-primary-foreground text-sm shadow-xs outline-none transition-[opacity,transform] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
           >
             {busy ? "Enregistrement…" : saveLabel}

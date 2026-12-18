@@ -16,6 +16,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { useAdminAccess } from "@/lib/admin-access";
+import { canOpenPath } from "@/lib/admin-permissions";
 import { LOGO_EVENT } from "@/lib/supabase/logo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import {
@@ -35,6 +37,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [navUser, setNavUser] = useState({ name: "", email: "", avatar: "" });
   const [isCompanyActive, setIsCompanyActive] = useState(false);
   const [isCenterVerified, setIsCenterVerified] = useState(false);
+  const adminAccess = useAdminAccess();
+  // Admin à droits limités : seules les rubriques qu'il peut voir
+  const adminItems = [...sidebarItems, trainingAdminSidebarGroup]
+    .map((group) => ({ ...group, items: group.items.filter((item) => canOpenPath(adminAccess, item.url)) }))
+    .filter((group) => group.items.length > 0);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -171,11 +178,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <span className="grid min-w-0 leading-tight">
                     <span className="truncate font-semibold text-sm">WeSafe</span>
                     <span className="truncate text-muted-foreground text-xs">
-                      {role === "candidate"
-                        ? "Espace candidat"
-                        : role === "admin"
-                          ? "Administration formation"
-                          : "Back-office"}
+                      {role === "candidate" ? "Espace candidat" : "Back-office"}
                     </span>
                   </span>
                 </Link>
@@ -197,7 +200,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     : role === "super_admin"
                       ? [...sidebarItems, trainingAdminSidebarGroup]
                       : role === "admin"
-                        ? [trainingAdminSidebarGroup]
+                        ? adminItems
                         : []
             }
             isCompanyActive={role === "company" ? isCompanyActive : true}

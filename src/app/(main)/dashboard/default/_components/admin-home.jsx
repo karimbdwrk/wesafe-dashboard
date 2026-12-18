@@ -29,6 +29,8 @@ import {
 import { TodoList } from "@/app/(main)/dashboard/_components/todo-list";
 import { revenueCategory, sumRevenue } from "@/app/(main)/dashboard/finance/_components/revenue";
 import { countPendingProfiles, PENDING_COMPANY_FIELDS, pendingOrFilter, pendingUsersHref } from "@/lib/admin/pending";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { greeting } from "@/lib/greeting";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
@@ -170,18 +172,26 @@ async function loadPlatform(userId) {
 /** Accueil du back-office : ce qui attend une action, puis l'état de la plateforme. */
 export function AdminHome({ user, role }) {
   const isSuper = role === "super_admin";
+  const access = useAdminAccess();
   const [data, setData] = useState(null);
   const now = useNow();
 
+  // Chaque bloc n'apparaît qu'avec le droit « Voir » sur sa rubrique (super admin : tout)
+  const show = (module) => isSuper || can(access, module);
+  const showTraining = show("centers") || show("trainers");
+  const showPlatform = ["candidates", "companies", "jobs", "support", "finance"].some(show);
+
   useEffect(() => {
+    if (access === undefined) return;
     let cancelled = false;
-    Promise.all([loadTrainingQueue(), isSuper ? loadPlatform(user.id) : Promise.resolve(null)]).then(
-      ([training, platform]) => !cancelled && setData({ training, platform }),
-    );
+    Promise.all([
+      showTraining ? loadTrainingQueue() : Promise.resolve(null),
+      showPlatform ? loadPlatform(user.id) : Promise.resolve(null),
+    ]).then(([training, platform]) => !cancelled && setData({ training, platform }));
     return () => {
       cancelled = true;
     };
-  }, [isSuper, user.id]);
+  }, [access, showTraining, showPlatform, user.id]);
 
   if (!data) return <PageSkeleton />;
 
@@ -189,7 +199,7 @@ export function AdminHome({ user, role }) {
   const { training, platform } = data;
 
   const tasks = [
-    ...(isSuper
+    ...(show("companies")
       ? [
           {
             href: pendingUsersHref("entreprises"),
@@ -206,6 +216,10 @@ export function AdminHome({ user, role }) {
                 .filter(Boolean)
                 .join(" · ") || null,
           },
+        ]
+      : []),
+    ...(show("candidates")
+      ? [
           {
             href: pendingUsersHref("candidats"),
             icon: IdCard,
@@ -229,46 +243,48 @@ export function AdminHome({ user, role }) {
           },
         ]
       : []),
-    // Super admin : une ligne résumée ; admin formation : le détail de sa file
-    ...(isSuper
-      ? [
-          {
-            href: "/dashboard/formation/validation",
-            icon: ShieldCheck,
-            title: "Formation",
-            count: training.total,
-            detail: training.total
-              ? [
-                  training.centers && plural(training.centers, "centre"),
-                  training.documents && plural(training.documents, "document"),
-                  training.specialties && plural(training.specialties, "spécialité"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : null,
-          },
-        ]
-      : [
-          {
-            href: "/dashboard/formation/validation",
-            icon: School,
-            title: "Centres à valider",
-            count: training.centers,
-          },
-          {
-            href: "/dashboard/formation/validation",
-            icon: FileText,
-            title: "Documents des centres et formateurs",
-            count: training.documents,
-          },
-          {
-            href: "/dashboard/formation/validation",
-            icon: GraduationCap,
-            title: "Spécialités des formateurs",
-            count: training.specialties,
-          },
-        ]),
-    ...(isSuper
+    // Super admin : une ligne résumée ; admin limité : le détail de sa file
+    ...(!showTraining
+      ? []
+      : isSuper
+        ? [
+            {
+              href: "/dashboard/formation/validation",
+              icon: ShieldCheck,
+              title: "Formation",
+              count: training.total,
+              detail: training.total
+                ? [
+                    training.centers && plural(training.centers, "centre"),
+                    training.documents && plural(training.documents, "document"),
+                    training.specialties && plural(training.specialties, "spécialité"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : null,
+            },
+          ]
+        : [
+            show("centers") && {
+              href: "/dashboard/formation/validation",
+              icon: School,
+              title: "Centres à valider",
+              count: training.centers,
+            },
+            {
+              href: "/dashboard/formation/validation",
+              icon: FileText,
+              title: "Documents des centres et formateurs",
+              count: training.documents,
+            },
+            show("trainers") && {
+              href: "/dashboard/formation/validation",
+              icon: GraduationCap,
+              title: "Spécialités des formateurs",
+              count: training.specialties,
+            },
+          ].filter(Boolean)),
+    ...(show("support")
       ? [
           {
             href: "/dashboard/messages",
@@ -283,12 +299,14 @@ export function AdminHome({ user, role }) {
       : []),
   ];
   const todo = tasks.reduce((n, t) => n + t.count, 0);
+  const SIGNUP_MODULE = { Candidat: "candidates", Entreprise: "companies", "Centre de formation": "centers" };
+  const signups = (platform?.signups ?? []).filter((s) => show(SIGNUP_MODULE[s.kind]));
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 pb-10">
       <PageHeader
         title={`${greeting(now ?? new Date())}${firstName ? `, ${firstName}` : ""}`}
-        meta={<Pill className="bg-primary/10 text-primary">{isSuper ? "Super admin" : "Admin formation"}</Pill>}
+        meta={<Pill className="bg-primary/10 text-primary">{isSuper ? "Super admin" : "Admin"}</Pill>}
         description={
           <>
             <LiveDateTime now={now} />
@@ -298,68 +316,82 @@ export function AdminHome({ user, role }) {
         }
       />
 
-      {isSuper && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat
-            label="Candidats"
-            value={platform.stats.candidates.toLocaleString("fr-FR")}
-            detail={
-              platform.stats.newCandidates ? `+${platform.stats.newCandidates} ce mois-ci` : "Aucun nouveau ce mois-ci"
-            }
-            href="/dashboard/users"
-          />
-          <Stat
-            label="Entreprises"
-            value={platform.stats.companies.toLocaleString("fr-FR")}
-            detail={
-              platform.stats.newCompanies ? `+${platform.stats.newCompanies} ce mois-ci` : "Aucune nouvelle ce mois-ci"
-            }
-            href="/dashboard/users"
-          />
-          <Stat
-            label="Offres en ligne"
-            value={platform.stats.publishedJobs.toLocaleString("fr-FR")}
-            detail={
-              platform.stats.newJobs
-                ? `${plural(platform.stats.newJobs, "publiée", "publiées")} ce mois-ci`
-                : "Aucune ce mois-ci"
-            }
-            href="/dashboard/jobs"
-          />
-          <Stat
-            label="Revenus du mois"
-            value={euros(platform.stats.revenue)}
-            detail={platform.stats.payments ? plural(platform.stats.payments, "paiement") : "Aucun paiement"}
-            href="/dashboard/finance"
-          />
+      {platform && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 empty:hidden">
+          {show("candidates") && (
+            <Stat
+              label="Candidats"
+              value={platform.stats.candidates.toLocaleString("fr-FR")}
+              detail={
+                platform.stats.newCandidates
+                  ? `+${platform.stats.newCandidates} ce mois-ci`
+                  : "Aucun nouveau ce mois-ci"
+              }
+              href="/dashboard/users"
+            />
+          )}
+          {show("companies") && (
+            <Stat
+              label="Entreprises"
+              value={platform.stats.companies.toLocaleString("fr-FR")}
+              detail={
+                platform.stats.newCompanies
+                  ? `+${platform.stats.newCompanies} ce mois-ci`
+                  : "Aucune nouvelle ce mois-ci"
+              }
+              href="/dashboard/users"
+            />
+          )}
+          {show("jobs") && (
+            <Stat
+              label="Offres en ligne"
+              value={platform.stats.publishedJobs.toLocaleString("fr-FR")}
+              detail={
+                platform.stats.newJobs
+                  ? `${plural(platform.stats.newJobs, "publiée", "publiées")} ce mois-ci`
+                  : "Aucune ce mois-ci"
+              }
+              href="/dashboard/jobs"
+            />
+          )}
+          {show("finance") && (
+            <Stat
+              label="Revenus du mois"
+              value={euros(platform.stats.revenue)}
+              detail={platform.stats.payments ? plural(platform.stats.payments, "paiement") : "Aucun paiement"}
+              href="/dashboard/finance"
+            />
+          )}
         </div>
       )}
 
-      {/* Pense-bête du super admin */}
-      {isSuper && <TodoList />}
+      {/* Pense-bête (propre à chaque admin) */}
+      <TodoList />
 
       {/* Les raccourcis sont dans la barre latérale : ici, seulement ce qui demande une action */}
-      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8", isSuper && "lg:grid-cols-2")}>
-        <section className="flex flex-col gap-3">
-          <SectionTitle>À traiter</SectionTitle>
-          <ListGroup>
-            {tasks.map((t) => (
-              <ListRow
-                key={t.title}
-                href={t.href}
-                icon={t.icon}
-                iconTone={
-                  t.count ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-muted text-muted-foreground"
-                }
-                title={t.title}
-                subtitle={t.detail ?? (t.count ? "En attente de votre décision" : "Rien en attente")}
-                trailing={<TaskCount value={t.count} />}
-              />
-            ))}
-          </ListGroup>
-        </section>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8", signups.length > 0 && "lg:grid-cols-2")}>
+        {tasks.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <SectionTitle>À traiter</SectionTitle>
+            <ListGroup>
+              {tasks.map((t) => (
+                <ListRow
+                  key={t.title}
+                  href={t.href}
+                  icon={t.icon}
+                  iconTone={
+                    t.count ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-muted text-muted-foreground"
+                  }
+                  title={t.title}
+                  subtitle={t.detail ?? (t.count ? "En attente de votre décision" : "Rien en attente")}
+                  trailing={<TaskCount value={t.count} />}
+                />
+              ))}
+            </ListGroup>
+          </section>
+        )}
 
-        {isSuper && platform.signups.length > 0 && (
+        {signups.length > 0 && (
           <section className="flex flex-col gap-3">
             <SectionTitle
               action={
@@ -371,7 +403,7 @@ export function AdminHome({ user, role }) {
               Dernières inscriptions
             </SectionTitle>
             <ListGroup>
-              {platform.signups.map((s) => (
+              {signups.map((s) => (
                 <ListRow
                   key={s.id}
                   href={s.href ?? "/dashboard/users"}

@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { DOCUMENT_STATUS, errorMessage, fetchCategoryLabels, formatDate } from "@/lib/training/training";
 
@@ -26,6 +28,14 @@ const EMPTY_TEXT = {
   trainer_document: "Aucun document de formateur en attente.",
   trainer_category: "Aucune spécialité en attente.",
   center: "Aucun centre prêt à être validé (il faut ses 4 documents validés).",
+};
+
+/** Rubrique des droits admin de chaque type d'élément (src/lib/admin-permissions.js). */
+const KIND_MODULE = {
+  center_document: "centers",
+  center: "centers",
+  trainer_document: "trainers",
+  trainer_category: "trainers",
 };
 
 /** Clé unique d'un élément de la file (les spécialités n'ont pas d'id). */
@@ -115,7 +125,7 @@ function SpecialtyDocuments({ trainerId, categoryCode, categoryLabels }) {
   );
 }
 
-function QueueItem({ item, categoryLabels, busy, onApprove, onReject }) {
+function QueueItem({ item, categoryLabels, busy, onApprove, onReject, canDecide }) {
   const [expanded, setExpanded] = useState(false);
   const isSpecialty = item.kind === "trainer_category";
   const pendingDocs = item.documents_pending ?? 0;
@@ -162,23 +172,29 @@ function QueueItem({ item, categoryLabels, busy, onApprove, onReject }) {
               />
             </Button>
           )}
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => onReject(item)}>
-            <X className="mr-1.5 size-3.5" aria-hidden="true" />
-            Refuser
-          </Button>
-          <Button
-            size="sm"
-            disabled={busy || approveBlocked}
-            onClick={() => onApprove(item)}
-            title={approveBlocked ? "Examinez d'abord les pièces en attente" : undefined}
-          >
-            {busy ? (
-              <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Check className="mr-1.5 size-3.5" aria-hidden="true" />
-            )}
-            {item.kind === "center" ? "Valider le centre" : "Valider"}
-          </Button>
+          {canDecide ? (
+            <>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => onReject(item)}>
+                <X className="mr-1.5 size-3.5" aria-hidden="true" />
+                Refuser
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy || approveBlocked}
+                onClick={() => onApprove(item)}
+                title={approveBlocked ? "Examinez d'abord les pièces en attente" : undefined}
+              >
+                {busy ? (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="mr-1.5 size-3.5" aria-hidden="true" />
+                )}
+                {item.kind === "center" ? "Valider le centre" : "Valider"}
+              </Button>
+            </>
+          ) : (
+            <span className="text-muted-foreground text-xs">Lecture seule</span>
+          )}
         </div>
       </div>
 
@@ -198,6 +214,7 @@ function QueueItem({ item, categoryLabels, busy, onApprove, onReject }) {
  * Chaque décision notifie l'intéressé par trigger (notification + email).
  */
 export default function TrainingValidationPage() {
+  const access = useAdminAccess();
   const [queue, setQueue] = useState([]);
   const [categoryLabels, setCategoryLabels] = useState({});
   const [loading, setLoading] = useState(true);
@@ -246,6 +263,8 @@ export default function TrainingValidationPage() {
   }
 
   const byKind = (kind) => queue.filter((item) => item.kind === kind);
+  // Onglets selon le droit « Voir » ; décisions selon « Valider »
+  const tabs = TABS.filter(({ kind }) => can(access, KIND_MODULE[kind]));
 
   return (
     <div className="flex flex-col gap-6">
@@ -263,9 +282,9 @@ export default function TrainingValidationPage() {
         </Button>
       </div>
 
-      <Tabs defaultValue="center_document">
+      <Tabs key={tabs[0]?.kind ?? "none"} defaultValue={tabs[0]?.kind}>
         <TabsList className="h-auto flex-wrap">
-          {TABS.map(({ kind, label, icon: Icon }) => {
+          {tabs.map(({ kind, label, icon: Icon }) => {
             const count = byKind(kind).length;
             return (
               <TabsTrigger key={kind} value={kind} className="gap-1.5">
@@ -281,7 +300,7 @@ export default function TrainingValidationPage() {
           })}
         </TabsList>
 
-        {TABS.map(({ kind }) => {
+        {tabs.map(({ kind }) => {
           const items = byKind(kind);
           return (
             <TabsContent key={kind} value={kind} className="mt-4">
@@ -308,6 +327,7 @@ export default function TrainingValidationPage() {
                       busy={busyKey === itemKey(item)}
                       onApprove={approve}
                       onReject={setRejecting}
+                      canDecide={can(access, KIND_MODULE[kind], "validate")}
                     />
                   ))}
                 </ul>

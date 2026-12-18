@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Shield,
   ShieldCheck,
+  SlidersHorizontal,
   UserMinus,
   UserPlus,
   Wand2,
@@ -44,14 +45,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { normalizePermissions, PRESETS, permissionsSummary } from "@/lib/admin-permissions";
 import { getWithAuth, postWithAuth } from "@/lib/supabase/auth-fetch";
 
 import { EmptyState, ListGroup, PageHeader, PageSkeleton, Pill, Segmented } from "../_components/space-ui";
+import { PermissionsEditor } from "./_components/permissions-editor";
 
 /**
  * Comptes d'administration du site (super admin), via /api/admin/admins :
- * liste, création avec mot de passe provisoire, changement de rôle, retrait de l'accès.
- *   super_admin : tout le dashboard ; admin : groupe « Formation » seulement.
+ * liste, création avec mot de passe provisoire, rôle, droits par rubrique, retrait de l'accès.
+ *   super_admin : tout le dashboard ; admin : les rubriques et actions cochées
+ *   (src/lib/admin-permissions.js, appliquées aussi en base).
  */
 
 const LOGIN_URL = "https://wesafeapp.fr/auth/login";
@@ -64,8 +68,8 @@ const ROLES = {
     className: "bg-primary/10 text-primary",
   },
   admin: {
-    label: "Admin formation",
-    hint: "Accès au groupe « Formation » seulement : validation, centres, formateurs, statistiques.",
+    label: "Admin",
+    hint: "Accès limité aux rubriques et actions cochées ci-dessous.",
     className: "bg-muted text-muted-foreground",
   },
 };
@@ -113,6 +117,8 @@ export default function AdministrateursPage() {
   const [me, setMe] = useState(null);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [permissionsReady, setPermissionsReady] = useState(true);
   const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
@@ -120,6 +126,7 @@ export default function AdministrateursPage() {
       const data = await readJson(await getWithAuth("/api/admin/admins"));
       setAdmins(data.admins ?? []);
       setMe(data.me);
+      setPermissionsReady(data.permissionsReady !== false);
     } catch (e) {
       toast.error(e.message);
       setAdmins([]);
@@ -136,6 +143,8 @@ export default function AdministrateursPage() {
       await readJson(await postWithAuth("/api/admin/admins", { action: "role", id: admin.id, role }));
       setAdmins((list) => list.map((a) => (a.id === admin.id ? { ...a, role } : a)));
       toast.success(`${admin.email} est maintenant ${ROLES[role].label.toLowerCase()}`);
+      // Redevenu admin : choisir tout de suite ses droits
+      if (role === "admin") setEditing({ ...admin, role });
     } catch (e) {
       toast.error(e.message);
     } finally {
@@ -166,7 +175,7 @@ export default function AdministrateursPage() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <PageHeader
         title="Administrateurs"
-        description="Comptes qui ont accès au back-office. Un admin formation ne voit que le groupe « Formation »."
+        description="Comptes qui ont accès au back-office. Un super admin a tous les droits ; un admin, ceux que vous lui donnez rubrique par rubrique."
         actions={
           <Button onClick={() => setCreating(true)}>
             <UserPlus className="size-4" aria-hidden="true" />
@@ -174,6 +183,13 @@ export default function AdministrateursPage() {
           </Button>
         }
       />
+
+      {!permissionsReady && (
+        <p className="rounded-xl bg-amber-500/10 px-4 py-3 text-amber-800 text-sm dark:text-amber-200">
+          Droits par rubrique pas encore actifs : appliquez la migration <code>20270113090000_admin_permissions</code>{" "}
+          de l&apos;app. En attendant, un admin n&apos;a accès qu&apos;à la formation.
+        </p>
+      )}
 
       {admins.length === 0 ? (
         <EmptyState icon={Shield} title="Aucun administrateur" description="Créez le premier compte admin." />
@@ -200,6 +216,9 @@ export default function AdministrateursPage() {
                     </span>
                     {isMe && <span className="shrink-0 rounded-full bg-foreground/5 px-2 py-0.5 text-xs">Vous</span>}
                   </span>
+                  {a.role === "admin" && (
+                    <span className="mt-0.5 block truncate text-sm">{permissionsSummary(a.permissions)}</span>
+                  )}
                   <span className="mt-0.5 block truncate text-muted-foreground text-sm">
                     {[
                       a.created_at && `Créé le ${dateFr(a.created_at)}`,
@@ -233,6 +252,12 @@ export default function AdministrateursPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-60 rounded-xl">
+                      {a.role === "admin" && (
+                        <DropdownMenuItem className="gap-2.5" onSelect={() => setEditing(a)}>
+                          <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden="true" />
+                          Modifier les droits
+                        </DropdownMenuItem>
+                      )}
                       {a.role === "admin" ? (
                         <DropdownMenuItem className="gap-2.5" onSelect={() => changeRole(a, "super_admin")}>
                           <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -241,7 +266,7 @@ export default function AdministrateursPage() {
                       ) : (
                         <DropdownMenuItem className="gap-2.5" onSelect={() => changeRole(a, "admin")}>
                           <Shield className="size-4 text-muted-foreground" aria-hidden="true" />
-                          Passer admin formation
+                          Passer admin (droits limités)
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuSeparator />
@@ -257,6 +282,12 @@ export default function AdministrateursPage() {
           })}
         </ListGroup>
       )}
+
+      <PermissionsDialog
+        admin={editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+        onSaved={(id, permissions) => setAdmins((list) => list.map((a) => (a.id === id ? { ...a, permissions } : a)))}
+      />
 
       <CreateAdminDialog
         open={creating}
@@ -289,6 +320,7 @@ export default function AdministrateursPage() {
 function CreateAdminDialog({ open, onOpenChange, onCreated }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("admin");
+  const [permissions, setPermissions] = useState({});
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -300,13 +332,17 @@ function CreateAdminDialog({ open, onOpenChange, onCreated }) {
     if (open) {
       setEmail("");
       setRole("admin");
+      setPermissions(PRESETS.find((p) => p.key === "readonly").build());
       setPassword(generatePassword());
       setShow(true);
       setDone(null);
     }
   }, [open]);
 
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && password.length >= MIN_PASSWORD;
+  const valid =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
+    password.length >= MIN_PASSWORD &&
+    (role === "super_admin" || Object.keys(normalizePermissions(permissions)).length > 0);
 
   async function submit(event) {
     event.preventDefault();
@@ -314,7 +350,7 @@ function CreateAdminDialog({ open, onOpenChange, onCreated }) {
     setSaving(true);
     try {
       const data = await readJson(
-        await postWithAuth("/api/admin/admins", { action: "create", email: email.trim(), password, role }),
+        await postWithAuth("/api/admin/admins", { action: "create", email: email.trim(), password, role, permissions }),
       );
       onCreated(data.admin);
       setDone({ email: data.admin.email, password, role });
@@ -332,7 +368,7 @@ function CreateAdminDialog({ open, onOpenChange, onCreated }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         {done ? (
           <div className="flex flex-col gap-4">
             <DialogHeader>
@@ -403,6 +439,13 @@ function CreateAdminDialog({ open, onOpenChange, onCreated }) {
               <p className="text-muted-foreground text-xs">{ROLES[role].hint}</p>
             </div>
 
+            {role === "admin" && (
+              <div className="flex flex-col gap-2">
+                <Label>Droits</Label>
+                <PermissionsEditor value={permissions} onChange={setPermissions} />
+              </div>
+            )}
+
             <div className="flex flex-col gap-2">
               <Label htmlFor="admin-password">Mot de passe provisoire</Label>
               <div className="flex gap-2">
@@ -447,6 +490,64 @@ function CreateAdminDialog({ open, onOpenChange, onCreated }) {
             </DialogFooter>
           </form>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PermissionsDialog({ admin, onOpenChange, onSaved }) {
+  const [permissions, setPermissions] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (admin) setPermissions(normalizePermissions(admin.permissions));
+  }, [admin]);
+
+  const empty = Object.keys(normalizePermissions(permissions)).length === 0;
+
+  async function save() {
+    setSaving(true);
+    try {
+      const data = await readJson(
+        await postWithAuth("/api/admin/admins", { action: "permissions", id: admin.id, permissions }),
+      );
+      onSaved(admin.id, data.permissions);
+      toast.success(`Droits de ${admin.email} enregistrés`, {
+        description: "Pris en compte à son prochain chargement de page.",
+      });
+      onOpenChange(false);
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={!!admin} onOpenChange={(o) => !saving && onOpenChange(o)}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Droits de {admin?.email}</DialogTitle>
+          <DialogDescription>
+            « Voir » ouvre la rubrique ; « Valider » change les statuts (valider, refuser, suspendre) ; « Modifier » et
+            « Supprimer » touchent aux données. Les droits sont vérifiés en base.
+          </DialogDescription>
+        </DialogHeader>
+        <PermissionsEditor value={permissions} onChange={setPermissions} disabled={saving} />
+        {empty && (
+          <p className="text-amber-700 text-xs dark:text-amber-300">
+            Sans aucun droit, ce compte ne voit que son accueil et son pense-bête.
+          </p>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            Annuler
+          </Button>
+          <Button type="button" onClick={save} disabled={saving}>
+            {saving && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+            Enregistrer
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

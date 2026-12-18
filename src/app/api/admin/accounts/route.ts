@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { User } from "@supabase/supabase-js";
 
-import { forbidUnlessSuperAdmin, getRequestUser } from "@/lib/supabase/request-auth";
+import { forbidUnlessAdminCan, getRequestUser } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /**
@@ -41,6 +41,9 @@ type Moderation = {
   by?: string;
 };
 
+/** Rubrique des droits admin de chaque type de compte (src/lib/admin-permissions.js). */
+const MODULE_OF: Record<AccountType, string> = { candidate: "candidates", company: "companies", center: "centers" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -49,7 +52,7 @@ const isBanned = (user: User | null) => !!user?.banned_until && new Date(user.ba
 
 /** État de modération d'un compte (connexion bloquée ou non), pour la fiche admin. */
 export async function GET(req: Request) {
-  const denied = await forbidUnlessSuperAdmin(req);
+  const denied = await forbidUnlessAdminCan(req, Object.values(MODULE_OF), "read");
   if (denied) return denied;
   const id = new URL(req.url).searchParams.get("id") ?? "";
   if (!UUID.test(id)) return fail("Requête invalide.");
@@ -69,13 +72,14 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const denied = await forbidUnlessSuperAdmin(req);
-  if (denied) return denied;
-  const admin = await getRequestUser(req);
-
   const body = await req.json().catch(() => null);
   const action = body?.action as Action;
   const type = body?.type as AccountType;
+  // Bloquer, supprimer et leurs annulations : droit « Supprimer » de la rubrique du compte
+  const denied = await forbidUnlessAdminCan(req, MODULE_OF[type] ?? Object.values(MODULE_OF), "delete");
+  if (denied) return denied;
+  const admin = await getRequestUser(req);
+
   const id = typeof body?.id === "string" ? body.id : "";
   const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
   const account = ACCOUNTS[type];

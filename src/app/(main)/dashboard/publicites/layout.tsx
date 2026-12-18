@@ -1,5 +1,5 @@
-import { SuperAdminGuard } from "@/components/guards/superadmin-guard";
+import { AdminGuard } from "@/components/guards/admin-guard";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <SuperAdminGuard>{children}</SuperAdminGuard>;
+  return <AdminGuard>{children}</AdminGuard>;
 }

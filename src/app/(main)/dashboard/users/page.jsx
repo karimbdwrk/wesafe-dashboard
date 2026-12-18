@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { loadAdminAccess } from "@/lib/admin-access";
+import { canOpenPath } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 import { ChartAreaInteractive } from "./_components/chart-area-interactive";
@@ -24,9 +26,9 @@ export default function Page() {
         router.replace("/");
         return;
       }
-      const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
-      if (admin?.role !== "super_admin") {
-        router.replace("/unauthorized");
+      // Droit « Voir » sur la rubrique (super admin : toujours)
+      if (!canOpenPath(await loadAdminAccess(), "/dashboard/users")) {
+        router.replace("/dashboard/default");
         return;
       }
 

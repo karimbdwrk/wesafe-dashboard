@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { DOCUMENT_STATUS, errorMessage, fetchCategoryLabels, formatDate } from "@/lib/training/training";
 
@@ -22,6 +24,7 @@ import { DocumentList, RemoveTrainerDialog, StatusBadge } from "../_components/t
 const fullName = (profile) => [profile?.firstname, profile?.lastname].filter(Boolean).join(" ") || "Sans nom";
 
 function TrainerSheet({ trainer, categoryLabels, onClose, onRemoved }) {
+  const access = useAdminAccess();
   const [documents, setDocuments] = useState(null);
   const [removing, setRemoving] = useState(false);
   const [centers, setCenters] = useState(null);
@@ -140,23 +143,27 @@ function TrainerSheet({ trainer, categoryLabels, onClose, onRemoved }) {
                 )}
               </section>
 
-              <Separator />
+              {can(access, "trainers", "delete") && (
+                <>
+                  <Separator />
 
-              <section className="flex flex-col gap-2">
-                <h3 className="font-semibold text-sm">Compte créé par erreur ?</h3>
-                <p className="text-muted-foreground text-sm">
-                  Retirer le statut de formateur : la personne reste candidate, ses données de formateur sont
-                  supprimées.
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-fit text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => setRemoving(true)}
-                >
-                  Retirer le statut de formateur
-                </Button>
-              </section>
+                  <section className="flex flex-col gap-2">
+                    <h3 className="font-semibold text-sm">Compte créé par erreur ?</h3>
+                    <p className="text-muted-foreground text-sm">
+                      Retirer le statut de formateur : la personne reste candidate, ses données de formateur sont
+                      supprimées.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-fit text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => setRemoving(true)}
+                    >
+                      Retirer le statut de formateur
+                    </Button>
+                  </section>
+                </>
+              )}
             </div>
             <RemoveTrainerDialog
               open={removing}

@@ -17,6 +17,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -193,6 +195,7 @@ function BareTextarea({ className, onEnter, ...props }) {
 }
 
 export function ArticleEditor({ open, article, categories, onOpenChange, onSaved }) {
+  const access = useAdminAccess();
   const isEdit = !!article?.id;
   const initial = useMemo(() => fromArticle(article), [article]);
   const [values, setValues] = useState(initial);
@@ -285,6 +288,9 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Publier / dépublier : droit « Valider » du blog (super admin : toujours)
+  const canPublish = can(access, "blog", "validate");
+  const publishHint = canPublish ? undefined : "Droit « Valider » sur le blog requis";
   const secondary = published ? "Repasser en brouillon" : "Enregistrer le brouillon";
   const primary = published ? "Mettre à jour" : "Publier";
 
@@ -330,7 +336,8 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
               </span>
               <button
                 type="button"
-                disabled={!!saving}
+                disabled={!!saving || (published && !canPublish)}
+                title={published ? publishHint : undefined}
                 onClick={() => save(false)}
                 className="hidden h-9 rounded-full px-4 font-medium text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-60 disabled:opacity-40 sm:block"
               >
@@ -338,7 +345,8 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
               </button>
               <button
                 type="button"
-                disabled={!!saving}
+                disabled={!!saving || (!published && !canPublish)}
+                title={published ? undefined : publishHint}
                 onClick={() => save(true)}
                 className="flex h-9 min-w-28 items-center justify-center gap-2 rounded-full bg-primary px-5 font-medium text-primary-foreground text-sm shadow-xs outline-none transition-[opacity,transform] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97] disabled:opacity-40"
               >
@@ -476,7 +484,8 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
               {/* Petits écrans : l'action secondaire n'a pas de place dans la barre du haut */}
               <button
                 type="button"
-                disabled={!!saving}
+                disabled={!!saving || (published && !canPublish)}
+                title={published ? publishHint : undefined}
                 onClick={() => save(false)}
                 className="h-10 rounded-full border border-border bg-background font-medium text-sm outline-none active:opacity-60 disabled:opacity-40 sm:hidden"
               >

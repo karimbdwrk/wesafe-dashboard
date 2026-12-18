@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { appTarget, extractUuid } from "@/lib/home-ads";
-import { forbidUnlessSuperAdmin } from "@/lib/supabase/request-auth";
+import { forbidUnlessAdminCan } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /**
@@ -42,7 +42,7 @@ async function list() {
 }
 
 export async function GET(req: Request) {
-  const denied = await forbidUnlessSuperAdmin(req);
+  const denied = await forbidUnlessAdminCan(req, "ads", "read");
   if (denied) return denied;
   return list();
 }
@@ -139,11 +139,19 @@ async function removeImage(path: unknown) {
   if (typeof path === "string" && path) await supabaseAdmin.storage.from(BUCKET).remove([path]);
 }
 
+/** Droit exigé par action : créer / modifier, activer / mettre en pause, supprimer, rechercher. */
+const ADS_ACTION_RIGHT: Record<string, string> = {
+  save: "update",
+  toggle: "validate",
+  delete: "delete",
+  lookup: "read",
+};
+
 export async function POST(req: Request) {
-  const denied = await forbidUnlessSuperAdmin(req);
+  const body = (await req.json().catch(() => ({}))) as Row;
+  const denied = await forbidUnlessAdminCan(req, "ads", ADS_ACTION_RIGHT[String(body.action)] ?? "update");
   if (denied) return denied;
 
-  const body = (await req.json().catch(() => ({}))) as Row;
   const id = extractUuid(body.id);
 
   switch (body.action) {

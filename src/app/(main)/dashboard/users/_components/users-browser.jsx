@@ -18,6 +18,8 @@ import {
 import { RemoveTrainerDialog } from "@/app/(main)/dashboard/formation/_components/training-ui";
 import { Button } from "@/components/ui/button";
 import { isPendingCompany, isPendingProfile } from "@/lib/admin/pending";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -163,10 +165,12 @@ function DetailHeader({ avatar, title, badges, lines, onEdit }) {
           </p>
         ))}
       </div>
-      <Button variant="outline" size="sm" className="shrink-0 rounded-full max-sm:ml-20" onClick={onEdit}>
-        <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
-        Modifier
-      </Button>
+      {onEdit && (
+        <Button variant="outline" size="sm" className="shrink-0 rounded-full max-sm:ml-20" onClick={onEdit}>
+          <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
+          Modifier
+        </Button>
+      )}
     </header>
   );
 }
@@ -184,6 +188,8 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
   // Compte formateur éventuel (table trainers, même id que le profil)
   const [isTrainer, setIsTrainer] = useState(false);
   const [removingTrainer, setRemovingTrainer] = useState(false);
+  // Droits de l'admin connecté (super admin : tout)
+  const access = useAdminAccess();
   useEffect(() => {
     supabase
       .from("trainers")
@@ -214,7 +220,7 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
             .filter(Boolean)
             .join(" · "),
         ]}
-        onEdit={() => emit("openProfileDrawer", profile)}
+        onEdit={can(access, "candidates", "update") ? () => emit("openProfileDrawer", profile) : undefined}
       />
 
       {profile.profile_status === "rejected" && profile.reject_message && (
@@ -287,7 +293,7 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
         </ListGroup>
       </DetailSection>
 
-      {isTrainer && (
+      {isTrainer && can(access, "trainers", "delete") && (
         <DetailSection title="Formateur">
           <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 sm:flex-row sm:items-center">
             <p className="flex-1 text-muted-foreground text-sm">
@@ -325,20 +331,22 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
         />
       </DetailSection>
 
-      <DetailSection title="Accès au compte">
-        <AccountModeration
-          as="div"
-          type="candidate"
-          id={profile.id}
-          status={profile.profile_status}
-          deletionDate={profile.deletion_date}
-          onChange={({ status, deletion_date }) =>
-            onProfilesChange((prev) =>
-              prev.map((p) => (p.id === profile.id ? { ...p, profile_status: status, deletion_date } : p)),
-            )
-          }
-        />
-      </DetailSection>
+      {can(access, "candidates", "delete") && (
+        <DetailSection title="Accès au compte">
+          <AccountModeration
+            as="div"
+            type="candidate"
+            id={profile.id}
+            status={profile.profile_status}
+            deletionDate={profile.deletion_date}
+            onChange={({ status, deletion_date }) =>
+              onProfilesChange((prev) =>
+                prev.map((p) => (p.id === profile.id ? { ...p, profile_status: status, deletion_date } : p)),
+              )
+            }
+          />
+        </DetailSection>
+      )}
     </div>
   );
 }
@@ -349,6 +357,7 @@ function CompanyDetail({ company, onCompaniesChange }) {
   const signature = DOC_STATUS[company.signature_status];
   const stamp = DOC_STATUS[company.stamp_status];
   const credits = company.last_minute_credits ?? 0;
+  const access = useAdminAccess();
 
   return (
     <div>
@@ -364,7 +373,7 @@ function CompanyDetail({ company, onCompaniesChange }) {
             .filter(Boolean)
             .join(" · "),
         ]}
-        onEdit={() => emit("openCompanySheet", company)}
+        onEdit={can(access, "companies", "update") ? () => emit("openCompanySheet", company) : undefined}
       />
 
       <DetailSection title="Vérifications">
@@ -436,20 +445,22 @@ function CompanyDetail({ company, onCompaniesChange }) {
         </DetailSection>
       )}
 
-      <DetailSection title="Accès au compte">
-        <AccountModeration
-          as="div"
-          type="company"
-          id={company.id}
-          status={company.company_status}
-          deletionDate={company.deletion_date}
-          onChange={({ status, deletion_date }) =>
-            onCompaniesChange((prev) =>
-              prev.map((c) => (c.id === company.id ? { ...c, company_status: status, deletion_date } : c)),
-            )
-          }
-        />
-      </DetailSection>
+      {can(access, "companies", "delete") && (
+        <DetailSection title="Accès au compte">
+          <AccountModeration
+            as="div"
+            type="company"
+            id={company.id}
+            status={company.company_status}
+            deletionDate={company.deletion_date}
+            onChange={({ status, deletion_date }) =>
+              onCompaniesChange((prev) =>
+                prev.map((c) => (c.id === company.id ? { ...c, company_status: status, deletion_date } : c)),
+              )
+            }
+          />
+        </DetailSection>
+      )}
     </div>
   );
 }
@@ -473,6 +484,16 @@ export function UsersBrowser({
   const [page, setPage] = useState(0);
   const listTopRef = useRef(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const access = useAdminAccess();
+  const tabs = [
+    can(access, "candidates") && { key: "profiles", label: "Candidats", count: profiles.length },
+    can(access, "companies") && { key: "companies", label: "Entreprises", count: companies.length },
+  ].filter(Boolean);
+  // Onglet sans droit « Voir » : on bascule sur l'autre
+  const tabAllowed = tabs.some((t) => t.key === tab);
+  useEffect(() => {
+    if (access !== undefined && !tabAllowed && tabs.length > 0) onTabChange(tabs[0].key);
+  }, [access, tabAllowed, tabs, onTabChange]);
 
   // Fiche demandée par l'URL (?candidat=<id> ou ?entreprise=<id>), par ex. depuis un contrat
   useEffect(() => {
@@ -539,27 +560,23 @@ export function UsersBrowser({
   };
 
   const pendingCount = isCompanies ? pendingCompanies.length : pendingProfiles.length;
-  const totalPending = pendingProfiles.length + pendingCompanies.length;
+  // Seulement les types de comptes que l'admin peut voir
+  const visiblePending =
+    (can(access, "candidates") ? pendingProfiles.length : 0) + (can(access, "companies") ? pendingCompanies.length : 0);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Utilisateurs"
-        description={`${plural(profiles.length, "candidat")} et ${plural(companies.length, "entreprise")}${
-          totalPending ? ` · ${plural(totalPending, "compte attend", "comptes attendent")} une vérification` : ""
+        description={`${tabs
+          .map((t) => plural(t.count, t.key === "profiles" ? "candidat" : "entreprise"))
+          .join(" et ")}${
+          visiblePending ? ` · ${plural(visiblePending, "compte attend", "comptes attendent")} une vérification` : ""
         }.`}
       />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <Segmented
-          label="Type de compte"
-          value={tab}
-          onChange={changeTab}
-          options={[
-            { key: "profiles", label: "Candidats", count: profiles.length },
-            { key: "companies", label: "Entreprises", count: companies.length },
-          ]}
-        />
+        {tabs.length > 1 && <Segmented label="Type de compte" value={tab} onChange={changeTab} options={tabs} />}
         <Segmented
           label="Filtrer les comptes"
           value={pendingOnly ? "pending" : "all"}

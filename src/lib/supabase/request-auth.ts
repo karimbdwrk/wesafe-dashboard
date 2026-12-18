@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import type { User } from "@supabase/supabase-js";
 
+import { ACTION_LABELS, can, moduleLabel, normalizePermissions, PRESETS } from "@/lib/admin-permissions";
 import { isDemoId } from "@/lib/demo";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -64,6 +65,50 @@ export async function forbidUnlessSuperAdmin(req: Request): Promise<NextResponse
   const { data } = await supabaseAdmin.from("admins").select("role").eq("id", user.id).maybeSingle();
   if (data?.role !== "super_admin") {
     return NextResponse.json({ error: "Action non autorisée." }, { status: 403 });
+  }
+  return null;
+}
+
+const TRAINING_DEFAULT = PRESETS.find((p) => p.key === "training")?.build() ?? {};
+
+export type AdminAccess = { role: "admin" | "super_admin"; permissions: Record<string, string[]> };
+
+/** Droits d'un compte admin (null si ce n'est pas un admin). */
+export async function getAdminAccess(userId: string): Promise<AdminAccess | null> {
+  let { data, error } = await supabaseAdmin.from("admins").select("role, permissions").eq("id", userId).maybeSingle();
+  if (error) {
+    // Colonne permissions absente (migration pas encore appliquée) : ancien fonctionnement
+    ({ data } = await supabaseAdmin.from("admins").select("role").eq("id", userId).maybeSingle());
+    if (data?.role === "admin") data = { ...data, permissions: TRAINING_DEFAULT };
+  }
+  if (!data) return null;
+  return data.role === "super_admin"
+    ? { role: "super_admin", permissions: {} }
+    : { role: "admin", permissions: normalizePermissions(data.permissions) as Record<string, string[]> };
+}
+
+/**
+ * Vérifie que l'appelant est un admin qui a le droit `action` sur la rubrique
+ * `module` (ou l'une des rubriques d'une liste ; super admin : toujours). Renvoie la réponse d'erreur, sinon null.
+ */
+export async function forbidUnlessAdminCan(
+  req: Request,
+  module: string | string[],
+  action = "read",
+): Promise<NextResponse | null> {
+  const modules = Array.isArray(module) ? module : [module];
+  const user = await getRequestUser(req);
+  if (!user) {
+    return NextResponse.json({ error: "Session expirée, reconnectez-vous." }, { status: 401 });
+  }
+  const access = await getAdminAccess(user.id);
+  if (!modules.some((m) => can(access, m, action))) {
+    return NextResponse.json(
+      {
+        error: `Droits insuffisants : « ${ACTION_LABELS[action] ?? action} » sur « ${modules.map(moduleLabel).join(" » ou « ")} ».`,
+      },
+      { status: 403 },
+    );
   }
   return null;
 }

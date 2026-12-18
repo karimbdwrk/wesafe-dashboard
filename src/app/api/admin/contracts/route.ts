@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isDemoId } from "@/lib/demo";
-import { forbidUnlessSuperAdmin } from "@/lib/supabase/request-auth";
+import { forbidUnlessAdminCan } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 // Colonnes exposées à l'admin : jamais les instantanés complets (candidate_snapshot
@@ -13,7 +13,7 @@ type Named = { id: string; name: string };
 
 /** Contrats générés par les entreprises, avec le nom de l'entreprise et du candidat. */
 export async function GET(req: Request) {
-  const denied = await forbidUnlessSuperAdmin(req);
+  const denied = await forbidUnlessAdminCan(req, "contracts", "read");
   if (denied) return denied;
 
   const { data: contracts, error } = await supabaseAdmin

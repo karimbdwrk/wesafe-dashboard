@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { loadAdminAccess } from "@/lib/admin-access";
+import { canOpenPath } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 import { BlogAdmin } from "./_components/blog-admin";
@@ -21,9 +23,9 @@ export default function BlogAdminPage() {
         router.replace("/");
         return;
       }
-      const { data: admin } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
-      if (admin?.role !== "super_admin") {
-        router.replace("/unauthorized");
+      // Droit « Voir » sur la rubrique (super admin : toujours)
+      if (!canOpenPath(await loadAdminAccess(), "/dashboard/blog")) {
+        router.replace("/dashboard/default");
         return;
       }
       setIsAuthorized(true);

@@ -36,6 +36,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { CATEGORY } from "@/constants/categories";
 import { departements } from "@/constants/departements";
 import { regions } from "@/constants/regions";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import {
   ADVERTISER_TYPES,
   APP_TARGETS,
@@ -575,6 +577,7 @@ function DepartmentPicker({ value, onChange }) {
  * `onSaved(json)` reçoit la liste à jour renvoyée par l'API.
  */
 export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved }) {
+  const access = useAdminAccess();
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -1023,7 +1026,7 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
           </form>
 
           <div className="flex shrink-0 items-center gap-2 border-border/60 border-t px-6 py-4">
-            {form.id && (
+            {form.id && can(access, "ads", "delete") && (
               <Button
                 type="button"
                 variant="ghost"
@@ -1038,7 +1041,12 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Annuler
               </Button>
-              <Button type="submit" form="ad-form" disabled={saving || uploading}>
+              <Button
+                type="submit"
+                form="ad-form"
+                disabled={saving || uploading || !can(access, "ads", "update")}
+                title={can(access, "ads", "update") ? undefined : "Droit « Modifier » sur les publicités requis"}
+              >
                 {saving && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                 {form.id ? "Enregistrer" : "Créer la publicité"}
               </Button>

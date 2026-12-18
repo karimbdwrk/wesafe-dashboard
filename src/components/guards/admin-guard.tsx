@@ -1,45 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
-import { supabase } from "@/lib/supabase/supabaseClient";
+import { useAdminAccess } from "@/lib/admin-access";
+import { canAny, canOpenPath } from "@/lib/admin-permissions";
 
 /**
- * Réserve une page aux administrateurs du dashboard (table admins, rôles
- * admin et super_admin). Les RPC et RLS vérifient aussi l'appelant en base
- * (is_wesafe_admin) : ce garde n'évite que d'afficher une page vide.
+ * Réserve une page aux administrateurs du dashboard qui ont le droit « Voir »
+ * sur sa rubrique (`modules`, sinon déduite de l'adresse : voir
+ * MODULES.paths dans src/lib/admin-permissions.js). Super admin : toujours.
+ * Les RLS, triggers et routes API vérifient aussi en base : ce garde n'évite
+ * que d'afficher une page inutilisable.
  */
-export function AdminGuard({ children }: { children: React.ReactNode }) {
+export function AdminGuard({ children, modules }: { children: React.ReactNode; modules?: string[] }) {
   const router = useRouter();
-  const [allowed, setAllowed] = useState(false);
+  const pathname = usePathname();
+  const access = useAdminAccess();
+
+  const allowed =
+    !!access && (modules ? access.role === "super_admin" || canAny(access, modules) : canOpenPath(access, pathname));
 
   useEffect(() => {
-    async function check() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        router.replace("/");
-        return;
-      }
-
-      const { data } = await supabase.from("admins").select("role").eq("id", user.id).maybeSingle();
-
-      if (!data) {
-        router.replace("/dashboard/default");
-        return;
-      }
-
-      setAllowed(true);
-    }
-
-    check();
-  }, [router]);
+    if (access === undefined) return;
+    if (access === null) router.replace("/");
+    else if (!allowed) router.replace("/dashboard/default");
+  }, [access, allowed, router]);
 
   if (!allowed) return null;
-
   return <>{children}</>;
 }

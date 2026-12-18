@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CATEGORY } from "@/constants/categories";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import {
   AD_STATUS,
   adStatus,
@@ -65,6 +67,7 @@ function linkSummary(ad) {
 }
 
 export default function AdsPage() {
+  const access = useAdminAccess();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState("all");
@@ -123,16 +126,21 @@ export default function AdsPage() {
   }
   if (!data) return <PageSkeleton />;
 
+  const canCreate = can(access, "ads", "update");
+  const canToggle = can(access, "ads", "validate");
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-10">
       <PageHeader
         title="Publicités"
         description="Encarts au format 4:3 affichés aux candidats sous « Bonjour », sur l'accueil de l'app (en carrousel s'il y en a plusieurs). Le paiement se règle directement avec l'annonceur."
         actions={
-          <Button onClick={() => setSheet({ open: true, ad: null })}>
-            <Plus className="size-4" aria-hidden="true" />
-            Nouvelle publicité
-          </Button>
+          canCreate && (
+            <Button onClick={() => setSheet({ open: true, ad: null })}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nouvelle publicité
+            </Button>
+          )
         }
       />
 
@@ -153,10 +161,12 @@ export default function AdsPage() {
           title="Aucune publicité"
           description="Créez un encart pour une entreprise ou un centre de formation, avec sa période et son ciblage."
           action={
-            <Button onClick={() => setSheet({ open: true, ad: null })}>
-              <Plus className="size-4" aria-hidden="true" />
-              Nouvelle publicité
-            </Button>
+            canCreate && (
+              <Button onClick={() => setSheet({ open: true, ad: null })}>
+                <Plus className="size-4" aria-hidden="true" />
+                Nouvelle publicité
+              </Button>
+            )
           }
         />
       ) : (
@@ -206,7 +216,8 @@ export default function AdsPage() {
                   </button>
                   <Switch
                     checked={ad.is_active}
-                    disabled={busyId === ad.id}
+                    disabled={busyId === ad.id || !canToggle}
+                    title={canToggle ? undefined : "Droit « Valider » sur les publicités requis"}
                     onCheckedChange={(on) => toggle(ad, on)}
                     aria-label={ad.is_active ? `Suspendre ${ad.title}` : `Réactiver ${ad.title}`}
                   />

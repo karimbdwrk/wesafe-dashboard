@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { forbidUnlessSuperAdmin } from "@/lib/supabase/request-auth";
+import { forbidUnlessAdminCan } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /**
@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 export async function POST(req: Request) {
-  const denied = await forbidUnlessSuperAdmin(req);
+  const denied = await forbidUnlessAdminCan(req, "newsletter", "delete");
   if (denied) return denied;
 
   const body = await req.json().catch(() => null);

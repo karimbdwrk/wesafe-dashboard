@@ -31,6 +31,8 @@ import {
 import { ReviewContent, ReviewField, reviewInputClass } from "@/app/(main)/dashboard/users/_components/review-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -167,6 +169,7 @@ function jobPlace(job) {
 
 function JobDetail({ job, applications, onStatusChange, onRename, onOpenApplication }) {
   const [renaming, setRenaming] = useState(false);
+  const access = useAdminAccess();
   const [title, setTitle] = useState(job.title ?? "");
   const company = job.companies;
   const place = jobPlace(job);
@@ -195,28 +198,36 @@ function JobDetail({ job, applications, onStatusChange, onRename, onOpenApplicat
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Segmented
-            label="Statut de l'offre"
-            value={job.status}
-            onChange={(s) => s !== job.status && onStatusChange(job, s)}
-            options={[
-              { key: "draft", label: "Brouillon" },
-              { key: "published", label: "Publiée" },
-              { key: "archived", label: "Archivée" },
-            ]}
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            className="rounded-full"
-            onClick={() => {
-              setTitle(job.title ?? "");
-              setRenaming(true);
-            }}
-          >
-            <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
-            Renommer
-          </Button>
+          {can(access, "jobs", "validate") ? (
+            <Segmented
+              label="Statut de l'offre"
+              value={job.status}
+              onChange={(s) => s !== job.status && onStatusChange(job, s)}
+              options={[
+                { key: "draft", label: "Brouillon" },
+                { key: "published", label: "Publiée" },
+                { key: "archived", label: "Archivée" },
+              ]}
+            />
+          ) : (
+            <Pill className="bg-muted text-muted-foreground">
+              {{ draft: "Brouillon", published: "Publiée", archived: "Archivée" }[job.status] ?? job.status}
+            </Pill>
+          )}
+          {can(access, "jobs", "update") && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => {
+                setTitle(job.title ?? "");
+                setRenaming(true);
+              }}
+            >
+              <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
+              Renommer
+            </Button>
+          )}
           {job.status === "published" && (
             <Button size="sm" variant="ghost" className="rounded-full" asChild>
               <a href={`/jobs/${job.id}`} target="_blank" rel="noopener noreferrer">
@@ -251,6 +262,8 @@ function JobDetail({ job, applications, onStatusChange, onRename, onOpenApplicat
 
       <Dialog open={renaming} onOpenChange={setRenaming}>
         <ReviewContent
+          module="jobs"
+          right="update"
           icon={Pencil}
           title="Renommer l'offre"
           subtitle={company?.name}

@@ -13,6 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { CENTER_PLAN_LABELS, CENTER_STATUS, DOCUMENT_STATUS, errorMessage, formatDate } from "@/lib/training/training";
 
@@ -46,6 +48,7 @@ const ACTION_LABELS = {
 const NEEDS_REASON = new Set(["rejected", "suspended"]);
 
 function CenterSheet({ center, onClose, onStatusChanged }) {
+  const access = useAdminAccess();
   const [documents, setDocuments] = useState(null);
   const [trainersCount, setTrainersCount] = useState(null);
   const [saving, setSaving] = useState(null);
@@ -190,7 +193,8 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
                   </p>
                 </section>
               ) : (
-                ACTIONS[center.status] && (
+                ACTIONS[center.status] &&
+                can(access, "centers", "validate") && (
                   <section className="flex flex-col gap-3">
                     <div className="flex flex-col gap-0.5">
                       <h3 className="font-semibold text-sm">Statut du centre</h3>
@@ -221,17 +225,19 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
                 )
               )}
 
-              {/* Super admin uniquement (la route répond 403 aux autres) */}
-              <AccountModeration
-                type="center"
-                title="Accès au compte"
-                hint="Bloquer l'accès suspend aussi le centre et empêche toute connexion, dans l'app comme sur le site."
-                id={center.id}
-                status={center.status}
-                deletionDate={center.deletion_date}
-                onChange={() => onStatusChanged()}
-                onBlockedChange={setBlocked}
-              />
+              {/* Droit « Supprimer » des centres (la route le vérifie aussi) */}
+              {can(access, "centers", "delete") && (
+                <AccountModeration
+                  type="center"
+                  title="Accès au compte"
+                  hint="Bloquer l'accès suspend aussi le centre et empêche toute connexion, dans l'app comme sur le site."
+                  id={center.id}
+                  status={center.status}
+                  deletionDate={center.deletion_date}
+                  onChange={() => onStatusChanged()}
+                  onBlockedChange={setBlocked}
+                />
+              )}
             </div>
 
             <ReasonDialog

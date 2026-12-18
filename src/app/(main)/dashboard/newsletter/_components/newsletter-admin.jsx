@@ -34,6 +34,8 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { NEWSLETTER_ROLE_BY_KEY, NEWSLETTER_ROLES } from "@/lib/newsletter";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -222,6 +224,8 @@ export function NewsletterAdmin() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [exportOpen, setExportOpen] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  // Désinscrire : droit « Supprimer » de la newsletter (super admin : toujours)
+  const canDelete = can(useAdminAccess(), "newsletter", "delete");
   const [selected, setSelected] = useState(() => new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -423,7 +427,7 @@ export function NewsletterAdmin() {
             placeholder="Rechercher une adresse"
             className="sm:ml-auto sm:w-72"
           />
-          {subscribers.length > 0 && (
+          {subscribers.length > 0 && canDelete && (
             <Button
               variant={selecting ? "secondary" : "ghost"}
               size="sm"
@@ -518,7 +522,7 @@ export function NewsletterAdmin() {
                         <span className="hidden w-24 shrink-0 text-right text-muted-foreground text-sm tabular-nums sm:block">
                           {frDate(s.created_at)}
                         </span>
-                        {!selecting && (
+                        {!selecting && canDelete && (
                           <button
                             type="button"
                             onClick={() => remove([s.id])}

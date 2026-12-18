@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { isDemoId } from "@/lib/demo";
-import { forbidUnlessSuperAdmin } from "@/lib/supabase/request-auth";
+import { forbidUnlessAdminCan } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /** Texte du contrat (HTML généré par l'app) pour l'aperçu admin. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const denied = await forbidUnlessSuperAdmin(req);
+  const denied = await forbidUnlessAdminCan(req, "contracts", "read");
   if (denied) return denied;
 
   const { id } = await params;

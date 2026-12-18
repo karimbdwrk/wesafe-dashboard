@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { forbidUnlessSuperAdmin } from "@/lib/supabase/request-auth";
+import { forbidUnlessAdminCan } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /**
@@ -14,7 +14,7 @@ const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png",
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function POST(req: Request) {
-  const denied = await forbidUnlessSuperAdmin(req);
+  const denied = await forbidUnlessAdminCan(req, "ads", "update");
   if (denied) return denied;
 
   const form = await req.formData().catch(() => null);

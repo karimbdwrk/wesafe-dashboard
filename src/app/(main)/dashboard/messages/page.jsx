@@ -10,6 +10,8 @@ import { toast } from "sonner";
 
 import { useNotifications } from "@/app/(main)/dashboard/_components/notification-context";
 import { SearchField, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { hasPrioritySupport } from "@/lib/company-plans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
@@ -266,6 +268,8 @@ function MessageThread({ messages, isTyping, freshIds }) {
 
 export default function Page() {
   const { fetchCount, setActiveConversationId } = useNotifications();
+  // Répondre : droit « Modifier » de la messagerie support (super admin : toujours)
+  const canReply = can(useAdminAccess(), "support", "update");
 
   const [loaded, setLoaded] = useState(false);
   const [conversations, setConversations] = useState([]);
@@ -848,31 +852,37 @@ export default function Page() {
                 )}
               </div>
 
-              <form
-                onSubmit={sendMessage}
-                className="flex shrink-0 items-end gap-2 border-border/50 border-t bg-card px-3 py-3 md:px-5"
-              >
-                <label className="flex min-w-0 flex-1 items-end rounded-[1.25rem] border border-border/70 bg-background px-4 py-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
-                  <span className="sr-only">Votre réponse</span>
-                  <textarea
-                    ref={inputRef}
-                    value={input}
-                    onChange={handleInputChange}
-                    onKeyDown={handleKeyDown}
-                    rows={1}
-                    placeholder="Message"
-                    className="field-sizing-content max-h-40 min-h-6 w-full resize-none bg-transparent text-[0.9375rem] leading-6 outline-none placeholder:text-muted-foreground"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={!input.trim() || sending}
-                  aria-label="Envoyer"
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none transition-[transform,opacity] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-90 disabled:opacity-30"
+              {!canReply ? (
+                <p className="shrink-0 border-border/50 border-t bg-card px-5 py-3.5 text-center text-muted-foreground text-sm">
+                  Lecture seule : le droit « Modifier » sur la messagerie support permet de répondre.
+                </p>
+              ) : (
+                <form
+                  onSubmit={sendMessage}
+                  className="flex shrink-0 items-end gap-2 border-border/50 border-t bg-card px-3 py-3 md:px-5"
                 >
-                  <ArrowUp className="size-5" strokeWidth={2.5} />
-                </button>
-              </form>
+                  <label className="flex min-w-0 flex-1 items-end rounded-[1.25rem] border border-border/70 bg-background px-4 py-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+                    <span className="sr-only">Votre réponse</span>
+                    <textarea
+                      ref={inputRef}
+                      value={input}
+                      onChange={handleInputChange}
+                      onKeyDown={handleKeyDown}
+                      rows={1}
+                      placeholder="Message"
+                      className="field-sizing-content max-h-40 min-h-6 w-full resize-none bg-transparent text-[0.9375rem] leading-6 outline-none placeholder:text-muted-foreground"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={!input.trim() || sending}
+                    aria-label="Envoyer"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none transition-[transform,opacity] focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-90 disabled:opacity-30"
+                  >
+                    <ArrowUp className="size-5" strokeWidth={2.5} />
+                  </button>
+                </form>
+              )}
             </>
           )}
         </section>

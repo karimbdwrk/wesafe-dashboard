@@ -24,6 +24,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAdminAccess } from "@/lib/admin-access";
+import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +44,7 @@ const FILTERS = [
 
 const frDate = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
-function ArticleCard({ article, onOpen, onTogglePublish, onDelete }) {
+function ArticleCard({ article, onOpen, onTogglePublish, onDelete, rights }) {
   const [failed, setFailed] = useState(false);
   return (
     <li className="group relative flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-xs transition-[box-shadow,transform] duration-200 hover:shadow-md has-[button[data-open]:active]:scale-[0.99]">
@@ -78,7 +80,11 @@ function ArticleCard({ article, onOpen, onTogglePublish, onDelete }) {
           <button
             type="button"
             data-open
-            onClick={() => onOpen(article)}
+            onClick={() =>
+              rights.update
+                ? onOpen(article)
+                : article.published && window.open(`/blog/${article.slug}`, "_blank", "noopener,noreferrer")
+            }
             className="text-left outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
           >
             {article.title || "Sans titre"}
@@ -105,9 +111,11 @@ function ArticleCard({ article, onOpen, onTogglePublish, onDelete }) {
               <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52 rounded-xl">
-              <DropdownMenuItem onSelect={() => onOpen(article)}>
-                <Pencil /> Modifier
-              </DropdownMenuItem>
+              {rights.update && (
+                <DropdownMenuItem onSelect={() => onOpen(article)}>
+                  <Pencil /> Modifier
+                </DropdownMenuItem>
+              )}
               {article.published && (
                 <DropdownMenuItem asChild>
                   <a href={`/blog/${article.slug}`} target="_blank" rel="noreferrer">
@@ -115,14 +123,20 @@ function ArticleCard({ article, onOpen, onTogglePublish, onDelete }) {
                   </a>
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onSelect={() => onTogglePublish(article)}>
-                {article.published ? <EyeOff /> : <Eye />}
-                {article.published ? "Repasser en brouillon" : "Publier"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => onDelete(article)}>
-                <Trash2 /> Supprimer
-              </DropdownMenuItem>
+              {rights.validate && (
+                <DropdownMenuItem onSelect={() => onTogglePublish(article)}>
+                  {article.published ? <EyeOff /> : <Eye />}
+                  {article.published ? "Repasser en brouillon" : "Publier"}
+                </DropdownMenuItem>
+              )}
+              {rights.delete && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onSelect={() => onDelete(article)}>
+                    <Trash2 /> Supprimer
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -137,6 +151,12 @@ export function BlogAdmin() {
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState({ open: false, article: null });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const access = useAdminAccess();
+  const rights = {
+    update: can(access, "blog", "update"),
+    validate: can(access, "blog", "validate"),
+    delete: can(access, "blog", "delete"),
+  };
 
   async function load() {
     const { data, error } = await supabase.from("articles").select(COLUMNS).order("created_at", { ascending: false });
@@ -212,7 +232,7 @@ export function BlogAdmin() {
         title="Blog"
         description="Articles publiés sur wesafeapp.fr/blog. Les brouillons ne sont visibles qu'ici."
         actions={
-          <Button onClick={openNew} className="h-9 gap-1.5 rounded-full px-4">
+          <Button onClick={openNew} disabled={!rights.update} className="h-9 gap-1.5 rounded-full px-4">
             <Plus className="size-4" aria-hidden="true" />
             Nouvel article
           </Button>
@@ -256,7 +276,7 @@ export function BlogAdmin() {
           <p className="max-w-sm text-muted-foreground text-sm">
             Rédigez votre premier article : il reste en brouillon tant que vous ne le publiez pas.
           </p>
-          <Button onClick={openNew} className="mt-2 h-9 gap-1.5 rounded-full px-4">
+          <Button onClick={openNew} disabled={!rights.update} className="mt-2 h-9 gap-1.5 rounded-full px-4">
             <Plus className="size-4" aria-hidden="true" />
             Nouvel article
           </Button>
@@ -269,6 +289,7 @@ export function BlogAdmin() {
         <ul className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-3")}>
           {visible.map((article) => (
             <ArticleCard
+              rights={rights}
               key={article.id}
               article={article}
               onOpen={(a) => setEditor({ open: true, article: a })}
