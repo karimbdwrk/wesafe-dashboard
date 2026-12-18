@@ -15,6 +15,7 @@ import {
   Inbox,
   type LucideIcon,
   Mail,
+  Megaphone,
   MessageSquare,
   Newspaper,
   ReceiptText,
@@ -248,6 +249,11 @@ export const sidebarItems: NavGroup[] = [
         title: "Newsletter",
         url: "/dashboard/newsletter",
         icon: Mail,
+      },
+      {
+        title: "Publicités",
+        url: "/dashboard/publicites",
+        icon: Megaphone,
       },
       {
         title: "Démo",
