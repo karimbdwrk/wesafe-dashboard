@@ -1,8 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { Briefcase, Check, GraduationCap, ImagePlus, Loader2, MapPin, School, Trash2, X } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  Check,
+  GraduationCap,
+  ImagePlus,
+  Loader2,
+  MapPin,
+  School,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -63,6 +74,7 @@ const emptyForm = () => {
     id: null,
     advertiser_name: "",
     advertiser_type: "company",
+    advertiser_ref: "", // fiche choisie dans la liste (non enregistrée : seul le nom l'est)
     title: "",
     image_url: "",
     image_path: null,
@@ -187,6 +199,7 @@ const placeOf = (r) => (r.city ? `${r.city}${r.department_code ? ` (${r.departme
 const PICKERS = {
   job: {
     noun: "offre",
+    state: "publiée",
     icon: Briefcase,
     placeholder: "Titre, ville ou entreprise",
     label: (j) => [j.title, placeOf(j), j.companies?.name].filter(Boolean).join(" - "),
@@ -201,6 +214,7 @@ const PICKERS = {
   center: {
     noun: "centre",
     masculine: true,
+    state: "validé",
     icon: School,
     placeholder: "Nom, ville ou département",
     label: (c) => [c.name, placeOf(c)].filter(Boolean).join(" - "),
@@ -214,6 +228,7 @@ const PICKERS = {
   },
   training: {
     noun: "formation",
+    state: "publiée",
     icon: GraduationCap,
     placeholder: "Titre, ville ou centre",
     label: (t) =>
@@ -228,6 +243,38 @@ const PICKERS = {
         .order("published_at", { ascending: false })
         .limit(1000),
   },
+  // Annonceurs : comptes inscrits (hors supprimés) ; seul le nom est enregistré
+  company: {
+    noun: "entreprise",
+    state: "inscrite",
+    noLookup: true,
+    icon: Building2,
+    placeholder: "Nom ou ville",
+    label: (c) => [c.name, c.city].filter(Boolean).join(" - "),
+    load: () =>
+      supabase
+        .from("companies")
+        .select("id, name, city")
+        .or("company_status.is.null,company_status.neq.deleted")
+        .order("name")
+        .limit(2000),
+  },
+  advertiser_center: {
+    noun: "centre",
+    masculine: true,
+    state: "inscrit",
+    noLookup: true,
+    icon: School,
+    placeholder: "Nom, ville ou département",
+    label: (c) => [c.name, placeOf(c)].filter(Boolean).join(" - "),
+    load: () =>
+      supabase
+        .from("training_centers")
+        .select("id, name, city, department_code")
+        .neq("status", "deleted")
+        .order("name")
+        .limit(2000),
+  },
 };
 
 const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -239,13 +286,16 @@ const normalize = (v) =>
     .toLowerCase();
 
 /** Choix d'une offre ou d'une formation publiée, avec recherche (titre, lieu, entreprise ou centre). */
-function RecordPicker({ kind, value, onChange }) {
-  const { noun, masculine, icon: Icon, placeholder, label, load } = PICKERS[kind];
+/**
+ * `initialMatch(row)` : retrouve la fiche d'une valeur enregistrée sans identifiant
+ * (nom d'annonceur) ; `currentText` s'affiche si rien ne correspond.
+ */
+function RecordPicker({ kind, value, onChange, initialMatch, currentText }) {
+  const { noun, masculine, state, noLookup, icon: Icon, placeholder, label, load } = PICKERS[kind];
   const e = masculine ? "" : "e"; // accord : « aucun centre », « aucune offre »
-  const listed = masculine ? "validés" : "publiées";
   const [rows, setRows] = useState(null);
   const [query, setQuery] = useState("");
-  const [picking, setPicking] = useState(!value);
+  const [picking, setPicking] = useState(!value && !currentText);
   const [fallback, setFallback] = useState(null); // fiche enregistrée mais plus publiée
 
   useEffect(() => {
@@ -263,9 +313,18 @@ function RecordPicker({ kind, value, onChange }) {
 
   const selected = rows?.find((r) => r.id === value) ?? null;
 
+  // Valeur enregistrée par son nom : sélection retrouvée une fois la liste chargée
+  const matched = useRef(false);
+  useEffect(() => {
+    if (matched.current || !rows || value || !initialMatch) return;
+    matched.current = true;
+    const row = rows.find(initialMatch);
+    if (row) onChange(row.id, row);
+  }, [rows, value, initialMatch, onChange]);
+
   // Fiche enregistrée absente de la liste (archivée, brouillon…) : titre lu à part
   useEffect(() => {
-    if (!value || !rows || selected) return setFallback(null);
+    if (noLookup || !value || !rows || selected) return setFallback(null);
     let active = true;
     postWithAuth("/api/admin/ads", { action: "lookup", kind, ref: value })
       .then((res) => res.json().catch(() => ({})))
@@ -273,7 +332,7 @@ function RecordPicker({ kind, value, onChange }) {
     return () => {
       active = false;
     };
-  }, [value, rows, selected, kind]);
+  }, [value, rows, selected, kind, noLookup]);
 
   const results = useMemo(() => {
     if (!rows) return [];
@@ -284,13 +343,18 @@ function RecordPicker({ kind, value, onChange }) {
     });
   }, [rows, query, label]);
 
-  if (value && !picking) {
+  if ((value || currentText) && !picking) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-border/60 px-3 py-2.5">
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0 flex-1 text-sm">
           {selected ? (
             <p className="truncate">{label(selected)}</p>
+          ) : noLookup && rows ? (
+            <>
+              <p className="truncate">{currentText || `${capitalize(noun)} introuvable`}</p>
+              <p className="text-muted-foreground text-xs">Absent de la liste : choisissez-le de nouveau.</p>
+            </>
           ) : fallback ? (
             <>
               <p className="truncate">{fallback.label ?? `${capitalize(noun)} introuvable`}</p>
@@ -319,12 +383,10 @@ function RecordPicker({ kind, value, onChange }) {
           </div>
         ) : results.length === 0 ? (
           <p className="p-4 text-center text-muted-foreground text-sm">
-            {rows.length
-              ? `Aucun${e} ${noun} ne correspond.`
-              : `Aucun${e} ${noun} ${masculine ? "validé" : "publiée"}.`}
+            {rows.length ? `Aucun${e} ${noun} ne correspond.` : `Aucun${e} ${noun} ${state}.`}
           </p>
         ) : (
-          <ul aria-label={`${capitalize(noun)}s ${listed}`}>
+          <ul aria-label={`${capitalize(noun)}s ${state}s`}>
             {results.slice(0, 100).map((r) => (
               <li key={r.id} className="border-border/60 border-t first:border-t-0">
                 <button
@@ -335,7 +397,7 @@ function RecordPicker({ kind, value, onChange }) {
                     r.id === value && "bg-primary/5",
                   )}
                   onClick={() => {
-                    onChange(r.id);
+                    onChange(r.id, r);
                     setPicking(false);
                     setQuery("");
                   }}
@@ -353,10 +415,10 @@ function RecordPicker({ kind, value, onChange }) {
           {rows && results.length > 100
             ? `100 premi${masculine ? "ers" : "ères"} ${noun}s sur ${results.length} : affinez la recherche.`
             : rows
-              ? `${results.length} ${noun}${results.length > 1 ? "s" : ""} ${masculine ? "validé" : "publiée"}${results.length > 1 ? "s" : ""}`
+              ? `${results.length} ${noun}${results.length > 1 ? "s" : ""} ${state}${results.length > 1 ? "s" : ""}`
               : ""}
         </p>
-        {value && (
+        {(value || currentText) && (
           <Button type="button" size="sm" variant="ghost" className="rounded-full" onClick={() => setPicking(false)}>
             Annuler
           </Button>
@@ -527,6 +589,13 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
   }, [open, ad]);
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  // Annonceur choisi dans la liste : seul son nom est enregistré
+  const pickAdvertiser = useCallback(
+    (id, row) => setForm((f) => ({ ...f, advertiser_ref: id, advertiser_name: row?.name ?? "" })),
+    [],
+  );
+  const advertiserName = normalize(form.advertiser_name);
+  const advertiserMatch = useCallback((row) => normalize(row.name) === advertiserName, [advertiserName]);
   const target = appTarget(form.app_target);
 
   const pickFile = async (file) => {
@@ -639,30 +708,41 @@ export function AdSheet({ open, onOpenChange, ad, trainingCategories, onSaved })
             </Section>
 
             <Section title="Annonceur">
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+              <Field label="Type" htmlFor="ad-advertiser-type">
+                <NativeSelect
+                  id="ad-advertiser-type"
+                  value={form.advertiser_type}
+                  onChange={(e) => set({ advertiser_type: e.target.value, advertiser_ref: "", advertiser_name: "" })}
+                >
+                  {ADVERTISER_TYPES.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              {form.advertiser_type === "other" ? (
                 <Field label="Nom" htmlFor="ad-advertiser">
                   <Input
                     id="ad-advertiser"
                     value={form.advertiser_name}
                     onChange={(e) => set({ advertiser_name: e.target.value })}
                     maxLength={120}
-                    placeholder="Vigilis Sécurité"
+                    placeholder="Nom de l'annonceur"
                   />
                 </Field>
-                <Field label="Type" htmlFor="ad-advertiser-type">
-                  <NativeSelect
-                    id="ad-advertiser-type"
-                    value={form.advertiser_type}
-                    onChange={(e) => set({ advertiser_type: e.target.value })}
-                  >
-                    {ADVERTISER_TYPES.map((t) => (
-                      <option key={t.key} value={t.key}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+              ) : (
+                <Field label={form.advertiser_type === "center" ? "Centre de formation" : "Entreprise"}>
+                  <RecordPicker
+                    key={`advertiser-${form.advertiser_type}-${form.id ?? "new"}`}
+                    kind={form.advertiser_type === "center" ? "advertiser_center" : "company"}
+                    value={form.advertiser_ref}
+                    currentText={form.advertiser_name}
+                    initialMatch={form.advertiser_name ? advertiserMatch : undefined}
+                    onChange={pickAdvertiser}
+                  />
                 </Field>
-              </div>
+              )}
               <Field
                 label="Titre"
                 htmlFor="ad-title"
