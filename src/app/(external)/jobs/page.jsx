@@ -22,6 +22,7 @@ import {
 import { spring } from "@/components/landing/motion/springs";
 import { CATEGORY } from "@/constants/categories";
 import { regions } from "@/constants/regions";
+import { compareJobs } from "@/lib/company-plans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -54,9 +55,9 @@ export default function JobsPage() {
       .select("*, companies(name, logo_url, subscription_status)")
       .eq("status", "published")
       .neq("isLastMinute", true)
-      .order("sponsorship_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
-      .then(({ data }) => setJobs(data ?? []));
+      // Sponsorisées puis annonces prioritaires (Premium, Standard+), comme dans l'app
+      .then(({ data }) => setJobs((data ?? []).sort(compareJobs)));
   }, []);
 
   const filtered = useMemo(() => {

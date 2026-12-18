@@ -5,6 +5,7 @@ import { BadgeCheck, Building2, MapPin, Sparkles, Zap } from "lucide-react";
 import { ApplyButton, WishButton } from "@/components/jobs/job-candidate-actions";
 import { getCategoryLabel } from "@/constants/categories";
 import { formatSalary } from "@/constants/salary";
+import { hasVerifiedBadge } from "@/lib/company-plans";
 import { cn } from "@/lib/utils";
 
 /*
@@ -32,8 +33,7 @@ export function parseList(value) {
   return [];
 }
 
-export const isVerifiedCompany = (company) =>
-  company?.subscription_status === "standard_plus" || company?.subscription_status === "premium";
+export const isVerifiedCompany = (company) => hasVerifiedBadge(company?.subscription_status);
 
 export const isSponsored = (job) =>
   Boolean(job.sponsorship_date) && job.sponsorship_date >= new Date().toISOString().slice(0, 10);

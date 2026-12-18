@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Link from "next/link";
 
-import { MessageCircle } from "lucide-react";
+import { Lock, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { MessagingSheet } from "@/app/(main)/dashboard/_components/chat/application-chat";
@@ -17,13 +17,14 @@ import {
   Segmented,
 } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
+import { canMessageCandidates } from "@/lib/company-plans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
 /*
  * Messagerie de l'entreprise : toutes ses conversations avec les candidats
  * (une par candidature, table messages). La conversation s'ouvre dans le même
- * panneau que depuis Candidatures (MessagingSheet).
+ * panneau que depuis Candidatures (MessagingSheet). Incluse dès Standard+ (lib/company-plans).
  */
 
 const nameOf = (p) => [p?.firstname, p?.lastname].filter(Boolean).join(" ") || "Candidat";
@@ -41,6 +42,7 @@ function when(iso) {
 
 export default function CompanyMessagesPage() {
   const [companyId, setCompanyId] = useState(null);
+  const [plan, setPlan] = useState(null);
   const [applications, setApplications] = useState(null);
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState("");
@@ -54,6 +56,12 @@ export default function CompanyMessagesPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
     setCompanyId(user.id);
+    const { data: company } = await supabase
+      .from("companies")
+      .select("subscription_status")
+      .eq("id", user.id)
+      .maybeSingle();
+    setPlan(company?.subscription_status ?? "standard");
     const { data: apps, error } = await supabase
       .from("applications")
       .select("id, candidate_id, current_status, profiles(id, firstname, lastname, avatar_url), jobs(id, title)")
@@ -127,6 +135,24 @@ export default function CompanyMessagesPage() {
   }
 
   if (!applications) return <PageSkeleton />;
+
+  if (!canMessageCandidates(plan)) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Messagerie" />
+        <EmptyState
+          icon={Lock}
+          title="Réservée aux abonnements Standard+ et Premium"
+          description="Échangez avec les candidats que vous avez sélectionnés, dans l'app ou sur le site, et retrouvez toutes vos conversations ici."
+          action={
+            <Button asChild className="rounded-full">
+              <Link href="/dashboard/billing">Voir les abonnements</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">

@@ -2,11 +2,39 @@ import { Megaphone, Zap } from "lucide-react";
 
 /*
  * Formules entreprises (companies.subscription_status : standard, standard_plus, premium).
- * Alignées sur wesafe-app/app/subscription.jsx et la page /dashboard/billing : garder les trois identiques.
+ * Règles appliquées : src/lib/company-plans.js (et wesafe-app/utils/companyPlan.js).
+ * Chaque formule ne liste que ce qu'elle ajoute à la précédente (aucune répétition) ;
+ * mêmes libellés dans wesafe-app/app/subscription.jsx, /dashboard/billing et les CGV.
  */
+
+export const COMPANY_PLAN_FEATURES = {
+  standard: ["3 offres publiées par mois", "Suivi des candidatures", "Support par email"],
+  standard_plus: [
+    "10 offres publiées par mois",
+    "Annonces prioritaires",
+    "Messagerie avec les candidats",
+    "Répertoire des candidats scannés",
+    "Badge entreprise vérifiée",
+    "Support prioritaire",
+  ],
+  premium: ["Offres illimitées", "Génération et signature de contrats", "Annonces en tête des résultats"],
+} as const;
+
+/** Ligne d'introduction des formules payantes (« tout ce qui précède, plus : »). */
+export const COMPANY_PLAN_INTRO = {
+  standard: null,
+  standard_plus: "Tout Standard, plus :",
+  premium: "Tout Standard+, plus :",
+} as const;
+
+const planFeatures = (key: keyof typeof COMPANY_PLAN_FEATURES) => [
+  ...(COMPANY_PLAN_INTRO[key] ? [{ label: COMPANY_PLAN_INTRO[key] as string, ok: true, intro: true }] : []),
+  ...COMPANY_PLAN_FEATURES[key].map((label) => ({ label, ok: true, intro: false })),
+];
 
 export const PLANS = [
   {
+    key: "standard",
     name: "Standard",
     price: "0 €",
     period: "/mois",
@@ -15,21 +43,13 @@ export const PLANS = [
     sub: "Sans engagement · Gratuit pour toujours",
     highlight: false,
     badge: null,
-    features: [
-      { label: "3 offres publiées par mois", ok: true },
-      { label: "Suivi des candidatures", ok: true },
-      { label: "Support par email", ok: true },
-      { label: "Annonces prioritaires", ok: false },
-      { label: "Messagerie interne candidatures", ok: false },
-      { label: "Badge entreprise vérifiée", ok: false },
-      { label: "Génération de contrats", ok: false },
-      { label: "Répertoire candidats", ok: false },
-    ],
+    features: planFeatures("standard"),
     cta: "Commencer gratuitement",
     ctaHref: "/auth/register?role=pro",
     ctaVariant: "outline",
   },
   {
+    key: "standard_plus",
     name: "Standard+",
     price: "19 €",
     period: "/mois TTC",
@@ -38,21 +58,13 @@ export const PLANS = [
     sub: "ou 199 € TTC/an — économisez 13 %",
     highlight: true,
     badge: "Populaire",
-    features: [
-      { label: "Tout ce qui est inclus dans Standard", ok: true },
-      { label: "10 offres publiées par mois", ok: true },
-      { label: "Annonces prioritaires", ok: true },
-      { label: "Messagerie interne candidatures", ok: true },
-      { label: "Messagerie de support prioritaire", ok: true },
-      { label: "Badge entreprise vérifiée", ok: true },
-      { label: "Génération de contrats", ok: false },
-      { label: "Répertoire candidats", ok: false },
-    ],
+    features: planFeatures("standard_plus"),
     cta: "Choisir Standard+",
     ctaHref: "/auth/login?next=%2Fdashboard%2Fbilling",
     ctaVariant: "default",
   },
   {
+    key: "premium",
     name: "Premium",
     price: "25 €",
     period: "/mois TTC",
@@ -61,16 +73,7 @@ export const PLANS = [
     sub: "ou 249 € TTC/an — économisez 17 %",
     highlight: false,
     badge: null,
-    features: [
-      { label: "Tout ce qui est inclus dans Standard+", ok: true },
-      { label: "Annonces illimitées", ok: true },
-      { label: "Génération de contrats", ok: true },
-      { label: "Répertoire candidats", ok: true },
-      { label: "Annonces prioritaires", ok: true },
-      { label: "Messagerie interne candidatures", ok: true },
-      { label: "Messagerie de support prioritaire", ok: true },
-      { label: "Badge entreprise vérifiée", ok: true },
-    ],
+    features: planFeatures("premium"),
     cta: "Choisir Premium",
     ctaHref: "/auth/login?next=%2Fdashboard%2Fbilling",
     ctaVariant: "outline",
@@ -81,11 +84,12 @@ export const PLANS = [
 export const COMPANY_COMPARE = [
   { label: "Offres publiées", values: ["3 par mois", "10 par mois", "Illimitées"] },
   { label: "Suivi des candidatures", values: [true, true, true] },
-  { label: "Annonces prioritaires", values: [false, true, true] },
-  { label: "Messagerie interne candidatures", values: [false, true, true] },
+  { label: "Scanner le QR code des candidats", values: [true, true, true] },
+  { label: "Annonces prioritaires", values: [false, true, "En tête"] },
+  { label: "Messagerie avec les candidats", values: [false, true, true] },
+  { label: "Répertoire des candidats scannés", values: [false, true, true] },
   { label: "Badge entreprise vérifiée", values: [false, true, true] },
-  { label: "Génération de contrats", values: [false, false, true] },
-  { label: "Répertoire candidats", values: [false, false, true] },
+  { label: "Génération et signature de contrats", values: [false, false, true] },
   { label: "Support", values: ["Email", "Prioritaire", "Prioritaire"] },
   { label: "Crédits Last Minute", values: ["En option", "En option", "En option"] },
 ] as const;
@@ -123,7 +127,7 @@ export const FAQ_GROUPS = [
       },
       {
         q: "Que m'apportent Standard+ et Premium ?",
-        a: "Standard+ met vos offres en avant dans les résultats (annonces prioritaires), ouvre la messagerie interne avec les candidats, le support prioritaire et le badge entreprise vérifiée. Premium ajoute les offres illimitées, la génération de contrats (signature et tampon de l'entreprise inclus, signature électronique par le candidat) et le répertoire des candidats que vous avez scannés par QR code.",
+        a: "Standard+ met vos offres en avant dans les résultats (annonces prioritaires), ouvre la messagerie avec les candidats, le répertoire des candidats que vous avez scannés par QR code, le badge entreprise vérifiée et le support prioritaire. Premium ajoute les offres illimitées, la génération de contrats (signature et tampon de l'entreprise inclus, signature électronique par le candidat) et place vos annonces en tête des résultats. Sans contrat généré, vous confirmez simplement la mission au candidat retenu.",
       },
       {
         q: "Comment souscrire ou changer de formule ?",

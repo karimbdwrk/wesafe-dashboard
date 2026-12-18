@@ -38,10 +38,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { docDisplayLabel, getJobDocumentChecklist, requiredDocCodes } from "@/lib/candidate/job-documents";
+import { canUseDirectory } from "@/lib/company-plans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { toneClass } from "@/lib/training/catalog";
-
-const PAID_PLANS = ["standard_plus", "premium"];
 
 const pills = (map) =>
   Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { ...v, className: toneClass(v.tone) }]));
@@ -250,7 +249,7 @@ export default function ContactsPage() {
         .maybeSingle();
       const status = company?.subscription_status ?? "standard";
       setPlan(status);
-      if (!PAID_PLANS.includes(status)) {
+      if (!canUseDirectory(status)) {
         setLoading(false);
         return;
       }
@@ -325,7 +324,7 @@ export default function ContactsPage() {
 
   if (loading) return <PageSkeleton />;
 
-  if (!PAID_PLANS.includes(plan)) {
+  if (!canUseDirectory(plan)) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Mes contacts" />

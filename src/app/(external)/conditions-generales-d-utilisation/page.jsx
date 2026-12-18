@@ -116,7 +116,7 @@ export default function CGUPage() {
           </h1>
           <p className="text-primary-foreground/70 text-sm">
             Applicables à compter du <strong className="text-primary-foreground">15 janvier 2027</strong> — Dernière
-            mise à jour : <strong className="text-primary-foreground">15 décembre 2026</strong>
+            mise à jour : <strong className="text-primary-foreground">17 décembre 2026</strong>
           </p>
         </div>
       </section>
@@ -402,12 +402,12 @@ export default function CGUPage() {
                     ["Suivi des candidatures", "✓", "✓", "✓"],
                     ["Annonces Last Minute (crédits, en option)", "✓", "✓", "✓"],
                     ["Scan du QR code des candidats", "✓", "✓", "✓"],
-                    ["Annonces prioritaires", "—", "✓", "✓"],
-                    ["Messagerie interne avec les candidats", "—", "✓", "✓"],
-                    ["Support prioritaire par messagerie", "—", "✓", "✓"],
+                    ["Annonces prioritaires", "—", "✓", "✓ En tête"],
+                    ["Messagerie avec les candidats", "—", "✓", "✓"],
+                    ["Répertoire des candidats scannés", "—", "✓", "✓"],
                     ["Badge entreprise vérifiée", "—", "✓", "✓"],
-                    ["Génération & signature de contrats", "—", "—", "✓"],
-                    ["Répertoire des candidats", "—", "—", "✓"],
+                    ["Support prioritaire", "—", "✓", "✓"],
+                    ["Génération et signature de contrats", "—", "—", "✓"],
                   ].map(([feat, std, stdp, prem]) => (
                     <tr key={feat} className="border-border border-b last:border-0">
                       <td className="px-3 py-2.5 text-muted-foreground">{feat}</td>
@@ -579,7 +579,9 @@ export default function CGUPage() {
             <p className="mb-4 text-muted-foreground leading-7">
               Les Entreprises abonnées à la formule Premium peuvent générer des contrats de travail directement depuis
               la Plateforme. Les contrats générés sont des <strong>modèles pré-remplis</strong> à partir des données du
-              profil du Candidat et des informations saisies par l&apos;Entreprise.
+              profil du Candidat et des informations saisies par l&apos;Entreprise. Avec les formules Standard et
+              Standard+, l&apos;Entreprise confirme la mission au Candidat retenu, sans contrat généré par la
+              Plateforme.
             </p>
             <SubTitle>7.2 Signature électronique</SubTitle>
             <p className="mb-4 text-muted-foreground leading-7">

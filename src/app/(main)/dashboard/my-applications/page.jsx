@@ -17,6 +17,7 @@ import {
   Globe,
   GraduationCap,
   IdCard,
+  Lock,
   Mail,
   MapPin,
   MessagesSquare,
@@ -54,6 +55,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Skeleton } from "@/components/ui/skeleton";
 import { CATEGORY } from "@/constants/categories";
 import { formatSalary } from "@/constants/salary";
+import { canGenerateContracts, canMessageCandidates } from "@/lib/company-plans";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -98,6 +100,13 @@ const STATUS_CONFIG = {
     dotClass: "bg-emerald-600",
     isFinal: true,
   },
+  confirmed: {
+    title: "Mission confirmée",
+    description: "Vous avez confirmé la mission au candidat.",
+    badgeClass: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    dotClass: "bg-emerald-600",
+    isFinal: true,
+  },
   rejected: {
     title: "Candidature refusée",
     description: "Vous avez refusé cette candidature.",
@@ -107,7 +116,15 @@ const STATUS_CONFIG = {
   },
 };
 
-const STATUS_ORDER = ["applied", "selected", "contract_sent", "contract_signed_candidate", "contract_signed_pro"];
+/** Étapes : avec contrat (Premium) ou mission confirmée sans contrat (Standard, Standard+). */
+const STATUS_ORDER_CONTRACT = [
+  "applied",
+  "selected",
+  "contract_sent",
+  "contract_signed_candidate",
+  "contract_signed_pro",
+];
+const STATUS_ORDER_CONFIRM = ["applied", "selected", "confirmed"];
 
 /** Filtres : regroupent les étapes du contrat pour rester lisibles. */
 const FILTERS = [
@@ -116,8 +133,8 @@ const FILTERS = [
   { key: "selected", label: "Sélectionnés", statuses: ["selected"] },
   {
     key: "contract",
-    label: "Contrats",
-    statuses: ["contract_sent", "contract_signed_candidate", "contract_signed_pro"],
+    label: "Missions",
+    statuses: ["confirmed", "contract_sent", "contract_signed_candidate", "contract_signed_pro"],
   },
   { key: "rejected", label: "Refusées", statuses: ["rejected"] },
 ];
@@ -129,6 +146,7 @@ const SHORT_STATUS = {
   contract_sent: "Contrat envoyé",
   contract_signed_candidate: "Signé par le candidat",
   contract_signed_pro: "Contrat finalisé",
+  confirmed: "Mission confirmée",
   rejected: "Refusée",
 };
 const STATUS_PILLS = Object.fromEntries(
@@ -175,20 +193,23 @@ function getInitials(firstname, lastname) {
 
 // ─── Timeline ────────────────────────────────────────────────────────────────
 
-function buildTimelineSteps(events) {
+function buildTimelineSteps(events, withContract) {
   if (!events?.length) return [];
   const steps = [...events];
   const lastStatus = events[events.length - 1].status;
   const cfg = STATUS_CONFIG[lastStatus];
   if (cfg?.isFinal) return steps;
-  const idx = STATUS_ORDER.indexOf(lastStatus);
-  const next = STATUS_ORDER[idx + 1];
+  // Un contrat déjà engagé garde son parcours, même si l'offre a changé depuis
+  const order =
+    withContract || STATUS_ORDER_CONTRACT.slice(2).includes(lastStatus) ? STATUS_ORDER_CONTRACT : STATUS_ORDER_CONFIRM;
+  const idx = order.indexOf(lastStatus);
+  const next = order[idx + 1];
   if (next) steps.push({ status: next, isPending: true });
   return steps;
 }
 
-function Timeline({ events }) {
-  const steps = buildTimelineSteps(events);
+function Timeline({ events, withContract }) {
+  const steps = buildTimelineSteps(events, withContract);
   if (!steps.length) return <p className="text-muted-foreground text-sm">Aucun événement pour l'instant.</p>;
 
   return (
@@ -617,8 +638,10 @@ function ApplicationDetail({
   application,
   statusEvents,
   companyId,
+  plan,
   onSelect,
   onReject,
+  onConfirmMission,
   onGenerateContract,
   draftRefreshKey,
 }) {
@@ -632,12 +655,13 @@ function ApplicationDetail({
   const profile = application.profiles;
   const salary = job ? formatSalary(job) : null;
   const hasContract = ["contract_sent", "contract_signed_candidate", "contract_signed_pro"].includes(status);
+  const withContract = canGenerateContracts(plan);
 
   const candidateName = `${profile?.firstname ?? ""} ${profile?.lastname ?? ""}`.trim();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: draftRefreshKey is an intentional refresh trigger
   useEffect(() => {
-    if (status !== "selected") {
+    if (status !== "selected" || !withContract) {
       setHasDraft(false);
       return;
     }
@@ -649,7 +673,7 @@ function ApplicationDetail({
       .limit(1)
       .maybeSingle()
       .then(({ data }) => setHasDraft(!!data));
-  }, [application.id, status, draftRefreshKey]);
+  }, [application.id, status, withContract, draftRefreshKey]);
 
   useEffect(() => {
     if (!hasContract) {
@@ -676,6 +700,7 @@ function ApplicationDetail({
       ].filter(Boolean)
     : [];
   const canMessage = status !== "applied" && status !== "rejected";
+  const messagingUnlocked = canMessageCandidates(plan);
 
   return (
     <article className="flex flex-col">
@@ -704,7 +729,13 @@ function ApplicationDetail({
               Sélectionner
             </Button>
           )}
-          {status === "selected" && (
+          {status === "selected" && !withContract && (
+            <Button className="rounded-full" onClick={() => onConfirmMission(application)}>
+              <CheckCircle className="mr-1.5 size-4" aria-hidden="true" />
+              Confirmer la mission
+            </Button>
+          )}
+          {status === "selected" && withContract && (
             <Button className="rounded-full" onClick={() => onGenerateContract(application)}>
               {hasDraft ? (
                 <FileText className="mr-1.5 size-4" aria-hidden="true" />
@@ -714,10 +745,18 @@ function ApplicationDetail({
               {hasDraft ? "Modifier le brouillon de contrat" : "Générer le contrat"}
             </Button>
           )}
-          {canMessage && (
+          {canMessage && messagingUnlocked && (
             <Button variant="outline" className="rounded-full" onClick={() => setMessagingOpen(true)}>
               <MessagesSquare className="mr-1.5 size-4" aria-hidden="true" />
               Messagerie
+            </Button>
+          )}
+          {canMessage && !messagingUnlocked && (
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href="/dashboard/billing" title="La messagerie avec les candidats est incluse dès Standard+">
+                <Lock className="mr-1.5 size-4" aria-hidden="true" />
+                Messagerie avec Standard+
+              </Link>
             </Button>
           )}
           <Button variant="outline" className="rounded-full" onClick={() => setProfileOpen(true)}>
@@ -735,8 +774,17 @@ function ApplicationDetail({
           )}
         </div>
         {status === "rejected" && <p className="text-muted-foreground text-sm">Cette candidature a été refusée.</p>}
-        {status === "contract_signed_pro" && (
+        {(status === "contract_signed_pro" || status === "confirmed") && (
           <p className="text-muted-foreground text-sm">La mission est confirmée. Aucune action requise.</p>
+        )}
+        {status === "selected" && !withContract && (
+          <p className="text-muted-foreground text-sm">
+            Mettez-vous d'accord avec le candidat, puis confirmez la mission. La génération de contrats est incluse dans{" "}
+            <Link href="/dashboard/billing" className="text-primary hover:underline">
+              Premium
+            </Link>
+            .
+          </p>
         )}
       </header>
 
@@ -772,7 +820,7 @@ function ApplicationDetail({
       )}
 
       <DetailSection title="Suivi de la candidature">
-        <Timeline events={statusEvents} />
+        <Timeline events={statusEvents} withContract={withContract} />
       </DetailSection>
 
       <MessagingSheet
@@ -790,6 +838,7 @@ function ApplicationDetail({
 
 export default function MyApplicationsPage() {
   const [companyId, setCompanyId] = useState(null);
+  const [company, setCompany] = useState(null);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedApp, setSelectedApp] = useState(null);
@@ -801,6 +850,7 @@ export default function MyApplicationsPage() {
   // Confirmation dialogs
   const [selectTarget, setSelectTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
+  const [confirmTarget, setConfirmTarget] = useState(null);
   const [contractSheetApp, setContractSheetApp] = useState(null);
   const [draftRefreshKey, setDraftRefreshKey] = useState(0);
 
@@ -813,6 +863,12 @@ export default function MyApplicationsPage() {
       } = await supabase.auth.getUser();
       if (!user) return;
       setCompanyId(user.id);
+      supabase
+        .from("companies")
+        .select("name, subscription_status")
+        .eq("id", user.id)
+        .maybeSingle()
+        .then(({ data }) => setCompany(data ?? null));
       await fetchApplications(user.id);
     }
     init();
@@ -913,6 +969,44 @@ export default function MyApplicationsPage() {
     setRejectTarget(null);
   }
 
+  /** Sans contrat (Standard, Standard+) : la mission est confirmée directement, comme dans l'app. */
+  async function confirmMission() {
+    const target = confirmTarget;
+    if (!target) return;
+    setConfirmTarget(null);
+    await updateStatus(target.id, "confirmed");
+    const candidate = target.profiles;
+    if (candidate?.id && companyId) {
+      await supabase.from("notifications").insert({
+        actor_id: companyId,
+        recipient_id: candidate.id,
+        type: "mission_confirmed",
+        title: target.jobs?.title ?? "Mission",
+        entity_type: "application",
+        entity_id: target.id,
+        body: "Le recruteur a confirmé votre mission.",
+        is_read: false,
+      });
+    }
+    if (candidate?.email) {
+      supabase.functions
+        .invoke("send-recruitment-status-email", {
+          body: {
+            recipientEmail: candidate.email,
+            recipientName: `${candidate.firstname ?? ""} ${candidate.lastname ?? ""}`.trim(),
+            actorName: company?.name ?? "",
+            status: "confirmed",
+            jobTitle: target.jobs?.title ?? "",
+            recipientType: "candidate",
+          },
+        })
+        .catch(() => {
+          // L'email est un complément : la notification suffit si l'envoi échoue
+        });
+    }
+    logActivity(companyId, "application_confirm", { applicationId: target.id });
+  }
+
   function handleContractSaved(newStatus, appId) {
     setDraftRefreshKey((k) => k + 1);
     if (!appId) return;
@@ -998,8 +1092,10 @@ export default function MyApplicationsPage() {
                   application={selectedApp}
                   statusEvents={statusEvents}
                   companyId={companyId}
+                  plan={company?.subscription_status}
                   onSelect={(app) => setSelectTarget(app)}
                   onReject={(app) => setRejectTarget(app)}
+                  onConfirmMission={(app) => setConfirmTarget(app)}
                   onGenerateContract={(app) => setContractSheetApp(app)}
                   draftRefreshKey={draftRefreshKey}
                 />
@@ -1055,6 +1151,23 @@ export default function MyApplicationsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction onClick={confirmSelect}>Confirmer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Dialog — confirmer la mission (sans contrat) */}
+      <AlertDialog open={!!confirmTarget} onOpenChange={(v) => !v && setConfirmTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmer la mission</AlertDialogTitle>
+            <AlertDialogDescription>
+              Le candidat sera prévenu que vous confirmez sa mission. Vérifiez que vous êtes d'accord sur les conditions
+              avant de confirmer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmMission}>Confirmer la mission</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { ArrowLeft } from "lucide-react";
 
+import { COMPANY_PLAN_FEATURES, COMPANY_PLAN_INTRO } from "@/lib/pricing-data";
+
 const TITLE = "Conditions générales de vente";
 const DESCRIPTION = "Conditions générales de vente applicables aux offres et abonnements WeSafe.";
 
@@ -87,7 +89,7 @@ export default function CGVPage() {
           </h1>
           <p className="text-primary-foreground/70 text-sm">
             Applicables à compter du <strong className="text-primary-foreground">15 janvier 2027</strong> — Dernière
-            mise à jour : <strong className="text-primary-foreground">15 décembre 2026</strong>
+            mise à jour : <strong className="text-primary-foreground">17 décembre 2026</strong>
           </p>
         </div>
       </section>
@@ -160,7 +162,7 @@ export default function CGVPage() {
                 </div>
                 <p className="text-muted-foreground text-xs">Accès de base, sans engagement</p>
                 <ul className="space-y-1 text-muted-foreground text-sm">
-                  {["3 offres publiées par mois", "Suivi des candidatures", "Support par email"].map((f) => (
+                  {COMPANY_PLAN_FEATURES.standard.map((f) => (
                     <li key={f} className="flex items-center gap-1.5">
                       <span className="font-bold text-primary text-xs">✓</span>
                       {f}
@@ -182,14 +184,7 @@ export default function CGVPage() {
                   ou <strong>199 € TTC/an</strong> (−13 %)
                 </p>
                 <ul className="space-y-1 text-muted-foreground text-sm">
-                  {[
-                    "Tout le Standard",
-                    "10 offres publiées par mois",
-                    "Annonces prioritaires",
-                    "Messagerie interne avec les candidats",
-                    "Support prioritaire par messagerie",
-                    "Badge entreprise vérifiée",
-                  ].map((f) => (
+                  {[COMPANY_PLAN_INTRO.standard_plus, ...COMPANY_PLAN_FEATURES.standard_plus].map((f) => (
                     <li key={f} className="flex items-center gap-1.5">
                       <span className="font-bold text-primary text-xs">✓</span>
                       {f}
@@ -211,12 +206,7 @@ export default function CGVPage() {
                   ou <strong>249 € TTC/an</strong> (−17 %)
                 </p>
                 <ul className="space-y-1 text-muted-foreground text-sm">
-                  {[
-                    "Tout le Standard+",
-                    "Offres illimitées",
-                    "Génération et signature de contrats",
-                    "Répertoire des candidats scannés",
-                  ].map((f) => (
+                  {[COMPANY_PLAN_INTRO.premium, ...COMPANY_PLAN_FEATURES.premium].map((f) => (
                     <li key={f} className="flex items-center gap-1.5">
                       <span className="font-bold text-primary text-xs">✓</span>
                       {f}

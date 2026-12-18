@@ -5,6 +5,7 @@ import { Banknote, Building2, Clock, MapPin, ShieldCheck, Sparkles, Zap } from "
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CATEGORY } from "@/constants/categories";
+import { hasVerifiedBadge } from "@/lib/company-plans";
 
 // ─── Constantes partagées ──────────────────────────────────────────────────────
 
@@ -129,7 +130,7 @@ function JobCardContent({ job, salary, location, relativeDate }) {
         <div className={`min-w-0 flex-1 ${hasBadge ? "pr-16" : ""}`}>
           <p className="flex items-center gap-1 truncate font-medium text-muted-foreground text-xs">
             {company?.name ?? "Entreprise"}
-            {(company?.subscription_status === "standard_plus" || company?.subscription_status === "premium") && (
+            {hasVerifiedBadge(company?.subscription_status) && (
               <Popover>
                 <PopoverTrigger asChild>
                   <button

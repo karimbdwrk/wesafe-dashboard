@@ -27,6 +27,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { compareJobs } from "@/lib/company-plans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 const APPSTORE_URL = "https://apps.apple.com/fr/app/wesafe-recruitment/id6737527469";
@@ -131,14 +132,14 @@ export function OffersSection() {
   useEffect(() => {
     supabase
       .from("jobs")
-      .select("*, companies(name, logo_url)")
+      .select("*, companies(name, logo_url, subscription_status)")
       .eq("status", "published")
       .neq("isLastMinute", true)
-      .order("sponsorship_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
-      .limit(6)
+      .limit(40)
       .then(({ data }) => {
-        setJobs(data ?? []);
+        // Sponsorisées puis annonces prioritaires (Premium, Standard+) parmi les plus récentes
+        setJobs((data ?? []).sort(compareJobs).slice(0, 6));
         setLoading(false);
       });
   }, []);

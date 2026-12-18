@@ -13,7 +13,14 @@ import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { spring } from "@/components/landing/motion/springs";
 import { CENTER_PLANS, yearlyDiscount } from "@/constants/centerPlans";
-import { ADD_ONS, COMPANY_COMPARE, FAQ_GROUPS, PLANS } from "@/lib/pricing-data";
+import {
+  ADD_ONS,
+  COMPANY_COMPARE,
+  COMPANY_PLAN_FEATURES,
+  COMPANY_PLAN_INTRO,
+  FAQ_GROUPS,
+  PLANS,
+} from "@/lib/pricing-data";
 import { cn } from "@/lib/utils";
 
 const AUDIENCES = [
@@ -31,29 +38,20 @@ const euros = (n) =>
 
 /* ─── Entreprises : chaque formule n'affiche que ce qu'elle ajoute à la précédente ─── */
 
-const INHERITS = /^Tout ce qui est inclus/;
-
-const COMPANY_PLANS = PLANS.reduce((acc, plan) => {
-  const own = plan.features.filter((f) => f.ok && !INHERITS.test(f.label)).map((f) => f.label);
-  const previous = acc.at(-1);
-  const included = new Set([...(previous?.included ?? []), ...own]);
-  acc.push({
-    key: plan.name,
-    name: plan.name,
-    monthly: plan.monthly,
-    yearly: plan.yearly,
-    discount: plan.monthly ? Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100) : 0,
-    highlight: plan.highlight,
-    badge: plan.badge,
-    tagline: previous ? `Tout ${previous.name}, plus :` : "Pour commencer à recruter :",
-    features: own.filter((label) => !previous?.included.has(label)),
-    included,
-    cta: plan.cta,
-    href: plan.ctaHref,
-    tax: " TTC",
-  });
-  return acc;
-}, []);
+const COMPANY_PLANS = PLANS.map((plan) => ({
+  key: plan.key,
+  name: plan.name,
+  monthly: plan.monthly,
+  yearly: plan.yearly,
+  discount: plan.monthly ? Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100) : 0,
+  highlight: plan.highlight,
+  badge: plan.badge,
+  tagline: COMPANY_PLAN_INTRO[plan.key] ?? "Pour commencer à recruter :",
+  features: COMPANY_PLAN_FEATURES[plan.key],
+  cta: plan.cta,
+  href: plan.ctaHref,
+  tax: " TTC",
+}));
 
 /* ─── Centres : même présentation, d'après CENTER_PLANS (limites appliquées en base) ─── */
 

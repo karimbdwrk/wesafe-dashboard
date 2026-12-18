@@ -7,7 +7,7 @@ import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { Button } from "@/components/ui/button";
 
-/* Formule requise indiquée quand la fonction n'est pas dans l'offre gratuite (voir lib/pricing-data). */
+/* Formule requise indiquée quand la fonction n'est pas dans l'offre gratuite (règles : lib/company-plans). */
 const features = [
   {
     icon: Zap,
@@ -24,7 +24,8 @@ const features = [
   {
     icon: MessageCircle,
     title: "Candidatures et messagerie",
-    description: "Sélectionnez, refusez et échangez avec les candidats, dans l'app ou depuis votre espace sur le site.",
+    description:
+      "Sélectionnez ou refusez les candidats, dans l'app ou sur le site ; échangez avec eux par messagerie dès Standard+.",
     plan: "Standard+",
   },
   {
@@ -39,7 +40,7 @@ const features = [
     title: "Scanner et répertoire",
     description:
       "Scannez le QR code d'un agent pour voir son profil vérifié, puis retrouvez-le dans votre répertoire de contacts.",
-    plan: "Premium",
+    plan: "Standard+",
   },
   {
     icon: BarChart3,

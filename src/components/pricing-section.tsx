@@ -36,7 +36,8 @@ const COMPANY_CARDS: Card[] = PLANS.map((p) => ({
   sub: p.sub,
   highlight: p.highlight,
   badge: p.badge,
-  features: p.features.slice(0, 6).map((f) => ({ label: f.label, ok: f.ok })),
+  // Chaque formule ne liste que ce qu'elle ajoute à la précédente (lib/pricing-data)
+  features: p.features.map((f) => ({ label: f.label, ok: f.ok })),
   cta: p.cta,
   href: p.ctaHref,
 }));

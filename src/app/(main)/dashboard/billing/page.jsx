@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { PageHeader, PageSkeleton, Pill, SectionTitle, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
+import { COMPANY_PLAN_FEATURES, COMPANY_PLAN_INTRO } from "@/lib/pricing-data";
 import { logActivity } from "@/lib/supabase/activity";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -19,21 +20,15 @@ const PLANS = {
     label: "Standard",
     subtitle: "Pour démarrer",
     free: true,
-    features: ["3 offres publiées par mois", "Suivi des candidatures", "Support par email"],
+    features: COMPANY_PLAN_FEATURES.standard,
   },
   standard_plus: {
     label: "Standard+",
     subtitle: "Pour recruter régulièrement",
     monthly: 19,
     yearly: 199,
-    features: [
-      "10 offres publiées par mois",
-      "Annonces prioritaires",
-      "Suivi des candidatures",
-      "Messagerie interne candidatures",
-      "Messagerie de support prioritaire",
-      "Badge entreprise vérifiée",
-    ],
+    intro: COMPANY_PLAN_INTRO.standard_plus,
+    features: COMPANY_PLAN_FEATURES.standard_plus,
     highlight: true,
   },
   premium: {
@@ -41,16 +36,8 @@ const PLANS = {
     subtitle: "Pour recruter sans limite",
     monthly: 25,
     yearly: 249,
-    features: [
-      "Annonces illimitées",
-      "Annonces prioritaires",
-      "Suivi des candidatures",
-      "Messagerie interne candidatures",
-      "Génération de contrats",
-      "Répertoire candidats",
-      "Messagerie de support prioritaire",
-      "Badge entreprise vérifiée",
-    ],
+    intro: COMPANY_PLAN_INTRO.premium,
+    features: COMPANY_PLAN_FEATURES.premium,
   },
 };
 
@@ -286,6 +273,7 @@ export default function BillingPage() {
                 </div>
 
                 <ul className="flex flex-col gap-2 border-border/60 border-t pt-5">
+                  {plan.intro && <li className="font-medium text-[0.8125rem] text-foreground">{plan.intro}</li>}
                   {plan.features.map((f) => (
                     <li key={f} className="flex items-start gap-2.5 text-sm">
                       <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />

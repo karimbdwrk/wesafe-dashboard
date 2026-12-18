@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { jobLimit as jobLimitOf } from "@/lib/company-plans";
 import { logActivity } from "@/lib/supabase/activity";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -331,8 +332,7 @@ export default function CompanyJobsPage() {
     setSheetOpen(false);
   }
 
-  const JOB_LIMITS = { standard: 3, standard_plus: 10, premium: Infinity };
-  const jobLimit = JOB_LIMITS[subscriptionStatus] ?? 3;
+  const jobLimit = jobLimitOf(subscriptionStatus);
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const recentJobs = jobs.filter((j) => j.created_at >= thirtyDaysAgo);
   const recentJobsCount = recentJobs.length;

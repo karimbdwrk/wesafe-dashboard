@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { useNotifications } from "@/app/(main)/dashboard/_components/notification-context";
 import { SearchField, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
+import { hasPrioritySupport } from "@/lib/company-plans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 import { sendSupportNotification } from "@/server/server-actions";
@@ -18,6 +19,8 @@ import { sendSupportNotification } from "@/server/server-actions";
  * Messagerie support (super admin) : liste des conversations à gauche,
  * fil de discussion à droite (plein écran sur mobile). Présence, saisie en
  * cours et accusés de lecture passent par des canaux broadcast Supabase.
+ * Support prioritaire (Standard+ et Premium, lib/company-plans) : les conversations
+ * non lues de ces entreprises passent en tête, avec la pastille « Prioritaire ».
  */
 
 const SUPERADMIN_ID = "c5f72d6f-7ab4-4e19-8b3b-12714740efad";
@@ -35,6 +38,7 @@ const KIND_LABEL = {
 const FILTERS = [
   { key: "all", label: "Toutes" },
   { key: "unread", label: "Non lues" },
+  { key: "priority", label: "Prioritaires" },
 ];
 
 const byLastMessage = (a, b) => (b.lastMessage?.created_at ?? "").localeCompare(a.lastMessage?.created_at ?? "");
@@ -150,6 +154,14 @@ function ConversationRow({ conv, info, active, online, onSelect }) {
             <span className={cn("truncate text-[0.9375rem]", unread ? "font-semibold" : "font-medium")}>
               {conv.participantId ? (info?.name ?? "…") : "Conversation"}
             </span>
+            {info?.priority && (
+              <span
+                className="shrink-0 rounded-full bg-amber-500/12 px-1.5 font-semibold text-[0.625rem] text-amber-700 uppercase leading-4 tracking-[0.04em] dark:text-amber-300"
+                title="Entreprise Standard+ ou Premium : support prioritaire"
+              >
+                Prioritaire
+              </span>
+            )}
             {last && (
               <span
                 className={cn(
@@ -405,7 +417,7 @@ export default function Page() {
     const unique = [...new Set(ids)];
     const [{ data: profiles }, { data: companies }, { data: centers }] = await Promise.all([
       supabase.from("profiles").select("id, firstname, lastname, avatar_url").in("id", unique),
-      supabase.from("companies").select("id, name, logo_url").in("id", unique),
+      supabase.from("companies").select("id, name, logo_url, subscription_status").in("id", unique),
       supabase.from("training_centers").select("id, name, logo_url").in("id", unique),
     ]);
     // Compte introuvable (supprimé, ou rôle sans fiche lisible) : libellé neutre plutôt que « … »
@@ -418,7 +430,12 @@ export default function Page() {
       };
     });
     companies?.forEach((c) => {
-      map[c.id] = { name: c.name || "Entreprise", kind: "company", avatar: c.logo_url };
+      map[c.id] = {
+        name: c.name || "Entreprise",
+        kind: "company",
+        avatar: c.logo_url,
+        priority: hasPrioritySupport(c.subscription_status),
+      };
     });
     centers?.forEach((c) => {
       map[c.id] = { name: c.name || "Centre de formation", kind: "center", avatar: c.logo_url };
@@ -665,13 +682,23 @@ export default function Page() {
   }
 
   const unreadTotal = conversations.filter((c) => c.unread > 0).length;
+  const isPriority = (c) => !!actorInfo[c.participantId]?.priority;
+  const priorityUnread = conversations.filter((c) => isPriority(c) && c.unread > 0).length;
+  // Non lues des comptes prioritaires d'abord, puis l'ordre habituel (dernier message)
+  const pending = (c) => (isPriority(c) && c.unread > 0 ? 0 : 1);
   const query = search.trim().toLowerCase();
-  const visible = conversations.filter(
-    (c) =>
-      (filter === "all" || c.unread > 0 || c.id === selected?.id) &&
-      (!query ||
-        [actorInfo[c.participantId]?.name, c.lastMessage?.content].some((v) => v?.toLowerCase().includes(query))),
-  );
+  const visible = conversations
+    .filter(
+      (c) =>
+        (filter === "all" ||
+          c.id === selected?.id ||
+          (filter === "unread" && c.unread > 0) ||
+          (filter === "priority" && isPriority(c))) &&
+        (!query ||
+          [actorInfo[c.participantId]?.name, c.lastMessage?.content].some((v) => v?.toLowerCase().includes(query))),
+    )
+    .sort((a, b) => pending(a) - pending(b) || byLastMessage(a, b));
+  const filterCount = { unread: unreadTotal, priority: priorityUnread };
 
   const selectedInfo = selected?.participantId ? actorInfo[selected.participantId] : null;
   const selectedOnline = !!(selected?.participantId && onlineUsers[selected.participantId]);
@@ -701,7 +728,7 @@ export default function Page() {
               label="Filtre"
               value={filter}
               onChange={setFilter}
-              options={FILTERS.map((f) => ({ ...f, count: f.key === "unread" && unreadTotal ? unreadTotal : null }))}
+              options={FILTERS.map((f) => ({ ...f, count: filterCount[f.key] || null }))}
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
@@ -723,7 +750,9 @@ export default function Page() {
                   ? "Aucune conversation ne correspond."
                   : filter === "unread"
                     ? "Tout est lu."
-                    : "Aucune conversation pour l'instant."}
+                    : filter === "priority"
+                      ? "Aucune conversation d'une entreprise Standard+ ou Premium."
+                      : "Aucune conversation pour l'instant."}
               </p>
             ) : (
               <ul className="flex flex-col gap-0.5">
