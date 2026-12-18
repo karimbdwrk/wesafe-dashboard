@@ -249,6 +249,12 @@ export default function TrainingCentersPage() {
     load();
   }, [load]);
 
+  // Fiche demandée par l'URL (?centre=<id>), par ex. depuis l'accueil
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("centre");
+    if (id) setSelectedId(id);
+  }, []);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return centers.filter(

@@ -117,6 +117,7 @@ async function loadPlatform(userId) {
       name: [p.firstname, p.lastname].filter(Boolean).join(" ") || "Candidat",
       icon: UserRound,
       kind: "Candidat",
+      href: `/dashboard/users?candidat=${p.id}`,
       created_at: p.created_at,
     })),
     ...(lastCompanies ?? []).map((c) => ({
@@ -124,6 +125,7 @@ async function loadPlatform(userId) {
       name: c.name || "Entreprise",
       icon: Building2,
       kind: "Entreprise",
+      href: `/dashboard/users?entreprise=${c.id}`,
       created_at: c.created_at,
     })),
     ...(lastCenters ?? []).map((c) => ({
@@ -131,7 +133,7 @@ async function loadPlatform(userId) {
       name: c.name || "Centre de formation",
       icon: School,
       kind: "Centre de formation",
-      href: "/dashboard/formation/centres",
+      href: `/dashboard/formation/centres?centre=${c.id}`,
       created_at: c.created_at,
     })),
   ]
