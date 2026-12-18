@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Newspaper,
   ReceiptText,
+  ShieldCheck,
   TestTubeDiagonal,
   UserCheck,
   UserCircle,
@@ -259,6 +260,11 @@ export const sidebarItems: NavGroup[] = [
         title: "Démo",
         url: "/dashboard/demo",
         icon: TestTubeDiagonal,
+      },
+      {
+        title: "Administrateurs",
+        url: "/dashboard/administrateurs",
+        icon: ShieldCheck,
       },
       // {
       //   title: "Analytics",
