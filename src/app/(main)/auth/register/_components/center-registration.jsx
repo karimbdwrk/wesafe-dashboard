@@ -95,7 +95,7 @@ export function CenterRegistration({ onBack }) {
   }
 
   return (
-    <div className="w-full max-w-md space-y-6">
+    <div className="space-y-6">
       {/* Une fois le compte créé, on ne revient plus aux étapes email/code */}
       {!userId && <BackButton onClick={step === 1 ? onBack : () => setStep((s) => s - 1)} />}
 

@@ -2,12 +2,10 @@
 
 import { Suspense, useState } from "react";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
-  ArrowLeft,
   Briefcase,
   ChevronRight,
   GraduationCap,
@@ -18,14 +16,16 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 
+import { spring } from "@/components/landing/motion/springs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { WesafeLogo } from "@/components/wesafe-logo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
+import { AuthHeading, AuthShell } from "../_components/auth-shell";
 import { CenterRegistration } from "./_components/center-registration";
 import {
   BackButton,
@@ -51,28 +51,29 @@ const ROLES = [
 
 function RoleSelection({ onSelect }) {
   return (
-    <div className="w-full max-w-md space-y-8">
-      <div className="space-y-2 text-center">
-        <h1 className="font-bold text-3xl tracking-tight">Créer un compte</h1>
-        <p className="text-muted-foreground">Vous êtes...</p>
-      </div>
+    <div className="space-y-8">
+      <AuthHeading title="Créer un compte">Choisissez votre profil pour commencer.</AuthHeading>
 
-      <div className="space-y-3">
+      {/* Une seule liste groupée : trois choix d'une même question */}
+      <div className="overflow-hidden rounded-2xl border bg-card">
         {ROLES.map(({ key, icon: Icon, title, description }) => (
           <button
             key={key}
             type="button"
             onClick={() => onSelect(key)}
-            className="group flex w-full items-center gap-4 rounded-2xl border bg-card p-4 text-left transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex w-full items-center gap-4 px-4 py-3.5 text-left outline-none transition-colors not-last:border-b hover:bg-muted/60 focus-visible:bg-muted/60 active:bg-muted"
           >
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-              <Icon className="size-6" />
-            </div>
-            <div className="flex-1">
-              <p className="font-semibold">{title}</p>
-              <p className="mt-0.5 text-muted-foreground text-xs">{description}</p>
-            </div>
-            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Icon className="size-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-[0.9375rem]">{title}</span>
+              <span className="block truncate text-muted-foreground text-sm">{description}</span>
+            </span>
+            <ChevronRight
+              className="size-4 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </button>
         ))}
       </div>
@@ -135,7 +136,7 @@ function ProRegistration({ onBack }) {
   }
 
   return (
-    <div className="w-full max-w-md space-y-6">
+    <div className="space-y-6">
       <BackButton onClick={step === 1 ? onBack : () => setStep((s) => s - 1)} />
 
       {/* Étape 1 — Email */}
@@ -191,28 +192,19 @@ function ProRegistration({ onBack }) {
 
 function CandidateMessage({ onBack }) {
   return (
-    <div className="w-full max-w-md space-y-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Retour
-      </button>
+    <div className="space-y-6">
+      <BackButton onClick={onBack} />
 
-      <div className="space-y-2 text-center">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-          <Smartphone className="size-8 text-primary" />
+      <div className="space-y-4">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/10">
+          <Smartphone className="size-6 text-primary" aria-hidden="true" />
         </div>
-        <h1 className="font-bold text-2xl tracking-tight">WeSafe, votre carrière dans la sécurité</h1>
-        <p className="text-muted-foreground text-sm leading-relaxed">
-          L'application pensée pour les agents de sécurité. Trouvez des missions, gérez vos contrats et boostez votre
-          carrière — tout depuis votre smartphone.
-        </p>
+        <AuthHeading title="Votre compte candidat se crée dans l'app">
+          Trouvez des missions, postulez et signez vos contrats depuis votre téléphone. Gratuit pour les candidats.
+        </AuthHeading>
       </div>
 
-      <div className="space-y-3">
+      <div className="overflow-hidden rounded-2xl border bg-card">
         {[
           {
             icon: TrendingUp,
@@ -230,7 +222,7 @@ function CandidateMessage({ onBack }) {
             desc: "Signez vos contrats en ligne, consultez vos plannings et suivez vos paiements en temps réel.",
           },
         ].map(({ icon: Icon, title, desc }) => (
-          <div key={title} className="flex gap-3 rounded-xl border bg-card p-4">
+          <div key={title} className="flex gap-3 p-4 not-last:border-b">
             <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
               <Icon className="size-4 text-primary" />
             </div>
@@ -266,7 +258,7 @@ function CandidateMessage({ onBack }) {
 
       <p className="text-center text-muted-foreground text-sm">
         Déjà un compte ?{" "}
-        <Link prefetch={false} href="login" className="font-medium text-primary hover:underline">
+        <Link href="/auth/login" className="font-medium text-primary hover:underline">
           Se connecter
         </Link>
       </p>
@@ -284,61 +276,33 @@ function RegisterFlow() {
   const [role, setRole] = useState(ROLE_PARAMS.has(param) ? param : null);
 
   return (
-    <>
-      {role === null && <RoleSelection onSelect={setRole} />}
-      {role === "pro" && <ProRegistration onBack={() => setRole(null)} />}
-      {role === "center" && <CenterRegistration onBack={() => setRole(null)} />}
-      {role === "candidate" && <CandidateMessage onBack={() => setRole(null)} />}
-    </>
+    // Fondu enchaîné court entre le choix du profil et le parcours (pas de glissement : aucun geste ne le lance)
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={role ?? "choice"}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0 }}
+        transition={spring.snappy}
+        // Champs et bouton principal à la même hauteur que sur la connexion
+        className="[&_button[type=submit]]:h-11 [&_button[type=submit]]:rounded-xl [&_input:not([type=checkbox])]:h-11 [&_input]:rounded-xl"
+      >
+        {role === null && <RoleSelection onSelect={setRole} />}
+        {role === "pro" && <ProRegistration onBack={() => setRole(null)} />}
+        {role === "center" && <CenterRegistration onBack={() => setRole(null)} />}
+        {role === "candidate" && <CandidateMessage onBack={() => setRole(null)} />}
+      </motion.div>
+    </AnimatePresence>
   );
 }
 
 export default function RegisterPage() {
   return (
-    <div className="flex h-dvh">
-      {/* Bouton retour */}
-      <Link
-        href="/"
-        className="absolute top-4 left-4 z-10 flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Accueil
-      </Link>
-
-      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
-        <div className="w-full max-w-md py-12 lg:py-20">
-          <Link href="/" className="mb-8 flex justify-center">
-            <WesafeLogo width={116} height={39} className="h-8 w-auto" priority />
-          </Link>
-          {/* useSearchParams exige une frontière Suspense pour le rendu statique */}
-          <Suspense fallback={null}>
-            <RegisterFlow />
-          </Suspense>
-        </div>
-      </div>
-
-      <div className="hidden bg-primary lg:flex lg:w-1/3 lg:flex-col lg:justify-between lg:p-12">
-        <Image src="/W-fff.svg" alt="" aria-hidden="true" width={40} height={46} className="h-9 w-auto" />
-
-        <div className="space-y-3 text-center">
-          <h1 className="font-light text-4xl text-primary-foreground leading-tight">
-            Rejoignez la nouvelle génération
-            <br />
-            du recrutement en sécurité
-          </h1>
-          <p className="text-primary-foreground/80 text-lg">
-            Candidats, entreprises ou centres de formation : créez votre compte en quelques minutes.
-          </p>
-        </div>
-
-        <blockquote className="space-y-2">
-          <p className="text-primary-foreground/90 text-lg italic leading-relaxed">
-            « On a construit WeSafe parce que le secteur de la sécurité méritait mieux qu&apos;un CV en PDF égaré dans
-            une boîte mail. »
-          </p>
-          <footer className="text-primary-foreground/60 text-sm not-italic">— L&apos;équipe WeSafe</footer>
-        </blockquote>
-      </div>
-    </div>
+    <AuthShell variant="register">
+      {/* useSearchParams exige une frontière Suspense pour le rendu statique */}
+      <Suspense fallback={null}>
+        <RegisterFlow />
+      </Suspense>
+    </AuthShell>
   );
 }

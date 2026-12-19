@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
+import { AuthHeading } from "../../_components/auth-shell";
+
 /**
  * Vérification de l'email par code à 6 chiffres (Edge Functions send/verify-signup-otp),
  * commune aux inscriptions entreprise et centre de formation.
@@ -76,21 +78,16 @@ export function BackButton({ onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
+      className="-ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-muted-foreground text-sm transition-colors hover:text-foreground active:bg-muted"
     >
-      <ArrowLeft className="size-4" />
+      <ArrowLeft className="size-4" aria-hidden="true" />
       Retour
     </button>
   );
 }
 
 export function StepHeader({ title, children }) {
-  return (
-    <div className="space-y-1">
-      <h1 className="font-bold text-2xl tracking-tight">{title}</h1>
-      <p className="text-muted-foreground text-sm">{children}</p>
-    </div>
-  );
+  return <AuthHeading title={title}>{children}</AuthHeading>;
 }
 
 export function LoginHint() {

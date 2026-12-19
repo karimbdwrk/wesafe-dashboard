@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -24,6 +24,9 @@ const FormSchema = z.object({
   password: z.string().min(6, { message: "Le mot de passe doit contenir au moins 6 caractères." }),
   remember: z.boolean().optional(),
 });
+
+/** Champs un peu plus hauts que ceux du dashboard : formulaire seul à l'écran, saisie au doigt. */
+const FIELD = "h-11 rounded-xl px-3.5 text-[0.9375rem]";
 
 export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
@@ -143,15 +146,22 @@ export function LoginForm() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         <FormField
           control={form.control}
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Adresse email</FormLabel>
+              <FormLabel>Adresse e-mail</FormLabel>
               <FormControl>
-                <Input id="email" type="email" placeholder="you@example.com" autoComplete="email" {...field} />
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="vous@exemple.fr"
+                  autoComplete="email"
+                  className={FIELD}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -170,14 +180,14 @@ export function LoginForm() {
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     autoComplete="current-password"
-                    className="pr-10"
+                    className={`${FIELD} pr-11`}
                     {...field}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="-translate-y-1/2 absolute top-1/2 right-3 text-muted-foreground hover:text-foreground"
-                    tabIndex={-1}
+                    aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                    className="-translate-y-1/2 absolute top-1/2 right-1.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground active:bg-muted"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -206,8 +216,13 @@ export function LoginForm() {
             </FormItem>
           )}
         />
-        <Button className="w-full" type="submit">
-          Se connecter
+        <Button
+          className="h-11 w-full rounded-xl text-[0.9375rem] transition-transform active:scale-[0.98]"
+          type="submit"
+          disabled={form.formState.isSubmitting}
+        >
+          {form.formState.isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+          {form.formState.isSubmitting ? "Connexion…" : "Se connecter"}
         </Button>
       </form>
     </Form>

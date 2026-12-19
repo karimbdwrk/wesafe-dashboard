@@ -13,7 +13,7 @@ Langue de l'UI, des commentaires et des commits : **français**. Déployé sur V
 
 ## Stack
 
-- **Next.js 16** (App Router, Turbopack, React Compiler) / React 19 — base : template « studio-admin » (shadcn admin dashboard), d'où des restes (`auth/v1`, `auth/v2`, `leads`, `coming-soon`, `data/users.ts`)
+- **Next.js 16** (App Router, Turbopack, React Compiler) / React 19 — base : template « studio-admin » (shadcn admin dashboard), d'où des restes (`leads`, `coming-soon`, `data/users.ts`)
 - **Supabase** via `@supabase/supabase-js` (pas `@supabase/ssr`) : client navigateur `src/lib/supabase/supabaseClient.ts` (clé anon, session en localStorage), client serveur `supabaseAdmin.ts` (service role, **uniquement** dans `src/server/` et `src/app/api/`)
 - UI : shadcn/ui (`src/components/ui/`, base-ui + Radix), Tailwind 4, `lucide-react`, `sonner`, framer-motion (landing), TanStack Table / Query, Recharts
 - Stripe : `src/lib/stripe/stripe.ts`, routes `src/app/api/stripe/*`, URL de retour via `getAppUrl()` (`NEXT_PUBLIC_APP_URL` sinon l'hôte de la requête)
@@ -36,7 +36,7 @@ Variables (`.env`, modèle dans `.env.example`) : `NEXT_PUBLIC_SUPABASE_URL`, `N
 src/app/page.jsx                 Landing (refonte « apple-design » en cours)
 src/app/(external)/              Pages publiques : jobs, jobs/[id], profile/[id], contracts/[uuid],
                                  tarifs, blog, contact, a-propos, légal, reset-password, supprimer-mon-compte
-src/app/(main)/auth/login|register   Connexion / inscription (v1, v2 = restes du template)
+src/app/(main)/auth/login|register   Connexion / inscription (`?role=pro|center|candidate`)
 src/app/(main)/dashboard/        Dashboard, 1 dossier = 1 page (+ _components/ locaux)
 src/app/api/stripe/              Checkout abonnement, crédits, Last Minute, sponsoring, portail, webhook
 src/app/api/jobs/use-credit/     Consommation d'un crédit Last Minute
@@ -51,6 +51,7 @@ Alias : `@/` → `src/`.
 
 ## Auth & rôles
 
+- Pages `/auth/login` et `/auth/register` dans une mise en page commune `AuthShell` (`auth/_components/auth-shell.jsx` : panneau de marque à gauche avec capture du produit, titres `AuthHeading`).
 - Connexion email/mot de passe avec `supabase.auth` (`login-form.tsx`, accepte `?next=`). Rôle déterminé dans cet ordre : `profiles` → `candidate` ; `admins.role = super_admin` ; `companies` → `company` ; `training_centers` → `center` ; `admins.role = admin`. Sinon déconnexion (« aucun rôle »). Même logique factorisée dans `src/lib/supabase/user-role.ts` (`detectUserRole`). Le rôle est posé dans le cookie **`user_role`** (lu par `middleware.ts`) ; la sidebar (`app-sidebar.tsx`) le recalcule depuis les tables.
 - Les comptes avec `profile_status` / `company_status = deleted` sont refusés.
 - **Admins du site = table `admins` (`id`, `role` `admin|super_admin`, `permissions` jsonb)**. `is_wesafe_admin()` (RPC/RLS de la formation) lit `admins` et `wesafe_admins` (migration `20261211090000_training_admins_from_dashboard.sql` de l'app). super_admin = tout ; admin = **droits par rubrique** cochés par un super admin (voir « Droits des admins » ci-dessous).
@@ -103,7 +104,7 @@ Feature **centres de formation** (implémentée dans l'app, phases 0 à 7) : mig
 
 ## Fichiers legacy / pièges
 
-- `auth/v1`, `auth/v2`, `dashboard/leads`, `dashboard/coming-soon`, `data/users.ts`, `jobs/_components/data.json` : restes du template.
+- `dashboard/leads`, `dashboard/coming-soon`, `data/users.ts`, `jobs/_components/data.json` : restes du template.
 - `finance/` et `jobs/` réutilisent des copies de la data-table de `users/` (fichiers de ~2 000 lignes quasi identiques).
 - Espace candidat `/dashboard/candidat` (accueil, candidatures, formations, profil ; `src/lib/candidate/candidate.js`, layout `CandidateGuard`) : consultation seulement, postuler / messagerie / signature / documents restent dans l'app. `/dashboard/default` y redirige les candidats.
 - `src/proxy.disabled.ts` : middleware désactivé.
