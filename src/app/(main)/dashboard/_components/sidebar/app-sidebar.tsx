@@ -213,6 +213,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={navUser} />
+        <p className="px-2 text-[0.6875rem] text-muted-foreground/70 tabular-nums group-data-[collapsible=icon]:hidden">
+          Version {process.env.NEXT_PUBLIC_APP_VERSION}
+        </p>
       </SidebarFooter>
     </Sidebar>
   );

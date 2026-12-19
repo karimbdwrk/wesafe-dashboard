@@ -71,7 +71,10 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col gap-2 border-border/60 border-t pt-6 text-[0.75rem] text-muted-foreground md:mt-14 md:flex-row md:items-center md:justify-between">
           <p>© {new Date().getFullYear()} WeSafe Recruitment. Tous droits réservés.</p>
-          <p>Recrutement dans la sécurité privée, en France.</p>
+          <p>
+            Recrutement dans la sécurité privée, en France.
+            <span className="ml-2 tabular-nums opacity-70">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+          </p>
         </div>
       </div>
     </footer>

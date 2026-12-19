@@ -1,5 +1,13 @@
+import { readFileSync } from "node:fs";
+
+// Version du site (package.json), seule valeur exposée au navigateur
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: {
+    NEXT_PUBLIC_APP_VERSION: version,
+  },
   images: {
     remotePatterns: [
       {
