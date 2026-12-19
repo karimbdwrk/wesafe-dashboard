@@ -19,6 +19,7 @@ const STATIC_ROUTES: {
   { path: "/formations", changeFrequency: "daily", priority: 0.9 },
   { path: "/blog", changeFrequency: "daily", priority: 0.7 },
   { path: "/contact", changeFrequency: "yearly", priority: 0.5 },
+  { path: "/a-propos", changeFrequency: "yearly", priority: 0.4 },
   { path: "/mentions-legales", changeFrequency: "yearly", priority: 0.2 },
   { path: "/politique-de-confidentialite", changeFrequency: "yearly", priority: 0.2 },
   { path: "/conditions-generales-d-utilisation", changeFrequency: "yearly", priority: 0.2 },

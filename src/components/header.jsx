@@ -35,6 +35,7 @@ const navLinks = [
   { label: "Formations", href: "/formations" },
   { label: "Tarifs", href: "/tarifs" },
   { label: "Blog", href: "/blog" },
+  { label: "À propos", href: "/a-propos" },
   { label: "Contact", href: "/contact" },
 ];
 
