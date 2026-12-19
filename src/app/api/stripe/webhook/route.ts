@@ -6,10 +6,13 @@ export const dynamic = "force-dynamic";
 import type Stripe from "stripe";
 
 import { recordCenterCheckout, recordCenterInvoice, syncCenterSubscription } from "@/lib/stripe/center-billing";
+import { recordCompanyInvoice, syncCompanyPlan } from "@/lib/stripe/company-billing";
+import { handleChargeRefunded } from "@/lib/stripe/refunds";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
-// Map Stripe subscription status → our subscription_status field
+// Formule à la souscription (session Checkout). Les changements suivants passent
+// par syncCompanyPlan, qui lit le prix de l'abonnement.
 function resolveSubscriptionStatus(stripeStatus: Stripe.Subscription["status"], planKey: string | null): string {
   if (stripeStatus !== "active" && stripeStatus !== "trialing") return "standard";
   if (planKey === "premium") return "premium";
@@ -153,14 +156,9 @@ export async function POST(req: Request) {
         await syncCenterSubscription(sub, sub.metadata.center_id);
         break;
       }
+      // Formule d'après le prix (un changement d'offre via le portail ne met pas à jour plan_key)
       const companyId = sub.metadata?.company_id;
-      const planKey = sub.metadata?.plan_key ?? null;
-      if (companyId) {
-        await supabaseAdmin
-          .from("companies")
-          .update({ subscription_status: resolveSubscriptionStatus(sub.status, planKey) })
-          .eq("id", companyId);
-      }
+      if (companyId) await syncCompanyPlan(sub, companyId);
       break;
     }
 
@@ -170,18 +168,24 @@ export async function POST(req: Request) {
         await syncCenterSubscription(sub, sub.metadata.center_id);
         break;
       }
+      // Retour en « standard », sauf si l'entreprise a un autre abonnement en cours
       const companyId = sub.metadata?.company_id;
-      if (companyId) {
-        await supabaseAdmin.from("companies").update({ subscription_status: "standard" }).eq("id", companyId);
-      }
+      if (companyId) await syncCompanyPlan(sub, companyId);
       break;
     }
 
     case "invoice.paid": {
-      // Renouvellements et changements d'offre des centres (journal finance).
+      // Renouvellements et changements d'offre (journal finance), centres et entreprises.
       const invoice = event.data.object as Stripe.Invoice;
-      const centerId = invoice.parent?.subscription_details?.metadata?.center_id;
-      if (centerId) await recordCenterInvoice(invoice, centerId);
+      const metadata = invoice.parent?.subscription_details?.metadata;
+      if (metadata?.center_id) await recordCenterInvoice(invoice, metadata.center_id);
+      else if (metadata?.company_id) await recordCompanyInvoice(invoice, metadata.company_id);
+      break;
+    }
+
+    case "charge.refunded": {
+      // Remboursement fait depuis Stripe : ligne négative dans Finance, achat ponctuel retiré
+      await handleChargeRefunded(event.data.object as Stripe.Charge);
       break;
     }
 

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Zap } from "lucide-react";
 
 import { AccountModeration } from "@/app/(main)/dashboard/_components/account-moderation";
+import { GiftButton } from "@/app/(main)/dashboard/_components/gift-dialog";
 import {
   DetailSection,
   ListGroup,
@@ -436,6 +437,25 @@ function CompanyDetail({ company, onCompaniesChange }) {
               </span>,
             ],
           ]}
+        />
+        <GiftButton
+          type="company"
+          id={company.id}
+          name={company.name}
+          className="mt-3 w-fit"
+          onApplied={(r) =>
+            onCompaniesChange((prev) =>
+              prev.map((c) =>
+                c.id === company.id
+                  ? {
+                      ...c,
+                      ...(r.subscription_status && { subscription_status: r.subscription_status }),
+                      ...(r.last_minute_credits != null && { last_minute_credits: r.last_minute_credits }),
+                    }
+                  : c,
+              ),
+            )
+          }
         />
       </DetailSection>
 

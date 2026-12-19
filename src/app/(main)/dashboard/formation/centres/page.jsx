@@ -19,6 +19,7 @@ import { supabase } from "@/lib/supabase/supabaseClient";
 import { CENTER_PLAN_LABELS, CENTER_STATUS, DOCUMENT_STATUS, errorMessage, formatDate } from "@/lib/training/training";
 
 import { AccountModeration } from "../../_components/account-moderation";
+import { GiftButton } from "../../_components/gift-dialog";
 import { DocumentList, ReasonDialog, StatusBadge } from "../_components/training-ui";
 
 const STATUS_FILTERS = [
@@ -116,6 +117,13 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
                 Offre {CENTER_PLAN_LABELS[center.subscription_status] ?? center.subscription_status} · inscrit le{" "}
                 {formatDate(center.created_at)}
               </SheetDescription>
+              <GiftButton
+                type="center"
+                id={center.id}
+                name={center.name}
+                className="mt-2 w-fit"
+                onApplied={() => onStatusChanged()}
+              />
             </SheetHeader>
 
             <div className="flex flex-col gap-6 px-4 pb-6">

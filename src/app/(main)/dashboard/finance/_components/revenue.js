@@ -18,6 +18,7 @@ export const REVENUE_CATEGORIES = {
 
 /** Catégorie de revenu d'une transaction, null si ce n'est pas un encaissement. */
 export function revenueCategory(t) {
+  if (isGift(t)) return null;
   if (t._source === "center") return "centers";
   const type = t.transaction_type ?? "";
   if (type === "subscription" || type.startsWith("subscription_")) return "subscriptions";
@@ -114,8 +115,19 @@ const PAYMENT_EVENT_LABELS = {
 const CENTER_PLAN_LABELS = { center_plus: "Plus", center_premium: "Premium", center_standard: "Standard" };
 const CYCLE_LABELS = { monthly: "mensuel", annual: "annuel", yearly: "annuel" };
 
-/** Libellé lisible d'une transaction (entreprise ou centre). */
+/** Geste commercial (/api/admin/gifts) : journalisé à 0 €, hors revenus. */
+export const isGift = (t) =>
+  t.transaction_type === "gift" || (t._source === "center" && (t.description ?? "").startsWith("Offert : "));
+
+/** Libellé lisible d'une transaction (entreprise ou centre) ; montant négatif = remboursement. */
 export function transactionLabel(t) {
+  // « Offert : 3 mois Premium par x@y.fr » → « Offert · 3 mois Premium »
+  if (isGift(t)) return `Offert · ${(t.description ?? "").replace(/^Offert : /, "").replace(/ par \S+@\S+$/, "")}`;
+  if (Number(t.amount) < 0) return `Remboursement · ${baseLabel(t).toLowerCase()}`;
+  return baseLabel(t);
+}
+
+function baseLabel(t) {
   if (t._source === "center") {
     const plan = CENTER_PLAN_LABELS[t.plan];
     return ["Abonnement centre", plan, CYCLE_LABELS[t.billing_cycle]].filter(Boolean).join(" ");

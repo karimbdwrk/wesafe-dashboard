@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
-import { loadFinanceTransactions, REVENUE_CATEGORIES, revenueCategory, sumRevenue, transactionLabel } from "./revenue";
+import {
+  isGift,
+  loadFinanceTransactions,
+  REVENUE_CATEGORIES,
+  revenueCategory,
+  sumRevenue,
+  transactionLabel,
+} from "./revenue";
 import { CATEGORY_COLORS, eur, RevenueChart } from "./revenue-chart";
 
 /**
@@ -92,11 +99,16 @@ function TransactionRow({ t }) {
       </span>
       <span className="flex shrink-0 flex-col items-end">
         {category ? (
-          <span className="font-semibold tabular-nums">
+          <span className={cn("font-semibold tabular-nums", amount < 0 && "text-red-600 dark:text-red-400")}>
             {t.currency && t.currency !== "EUR" ? `${amount.toFixed(2)} ${t.currency}` : eur(amount, 2)}
           </span>
         ) : (
-          <span className="text-muted-foreground text-sm">—</span>
+          <span className="text-muted-foreground text-sm">{isGift(t) ? "0 €" : "—"}</span>
+        )}
+        {t.credits_added < 0 && (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t.credits_added} crédit{t.credits_added < -1 ? "s" : ""}
+          </span>
         )}
         {t.credits_added > 0 && (
           <span className="text-primary text-xs tabular-nums">
@@ -143,7 +155,8 @@ export function FinanceAdmin() {
     const current = inRange(thisMonth, new Date(8.64e15));
     const previous = inRange(lastMonth, lastMonthSameDay < thisMonth ? lastMonthSameDay : thisMonth);
     const year = inRange(yearAgo, new Date(8.64e15));
-    const paidNow = current.filter((t) => revenueCategory(t));
+    // Paiements encaissés (les remboursements, négatifs, réduisent le total mais ne comptent pas comme paiements)
+    const paidNow = current.filter((t) => revenueCategory(t) && Number(t.amount) > 0);
     const yearTotal = sumRevenue(year);
 
     return {
@@ -157,6 +170,7 @@ export function FinanceAdmin() {
         : 0,
       payments: paidNow.length,
       basket: paidNow.length ? sumRevenue(paidNow) / paidNow.length : 0,
+      refunds: current.filter((t) => revenueCategory(t) && Number(t.amount) < 0).length,
     };
   }, [transactions]);
 
@@ -215,7 +229,12 @@ export function FinanceAdmin() {
         <Stat
           label={`Paiements en ${stats.monthName}`}
           value={stats.payments.toLocaleString("fr-FR")}
-          detail={stats.payments ? `Panier moyen ${eur(stats.basket, 2)}` : "Aucun paiement ce mois-ci"}
+          detail={[
+            stats.payments ? `Panier moyen ${eur(stats.basket, 2)}` : "Aucun paiement ce mois-ci",
+            stats.refunds ? `${stats.refunds} remboursement${stats.refunds > 1 ? "s" : ""}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         />
       </section>
 

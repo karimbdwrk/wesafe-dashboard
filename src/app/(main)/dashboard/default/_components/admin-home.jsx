@@ -161,7 +161,7 @@ async function loadPlatform(userId) {
       publishedJobs,
       newJobs,
       revenue: sumRevenue(revenueRows),
-      payments: revenueRows.length,
+      payments: revenueRows.filter((t) => Number(t.amount) > 0).length,
     },
     signups,
   };

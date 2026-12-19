@@ -109,6 +109,16 @@ export const MODULES = [
     paths: ["/dashboard/contracts"],
   },
   {
+    // Pas de page dédiée : bouton « Offrir » dans les fiches entreprise et centre.
+    // Vérifié par /api/admin/gifts (service role), pas par la migration des droits.
+    key: "gifts",
+    label: "Gestes commerciaux",
+    group: "Suivi",
+    actions: ["update"],
+    hints: { update: "Offrir des mois d'abonnement, des crédits, du sponsoring ou un Last Minute" },
+    paths: [],
+  },
+  {
     key: "centers",
     label: "Centres de formation",
     group: "Formation",
@@ -150,7 +160,7 @@ export const SUPER_ADMIN_PATHS = ["/dashboard/demo", "/dashboard/administrateurs
 
 /**
  * Nettoie un objet de droits : rubriques et actions connues seulement, et
- * toute action autre que « Voir » implique « Voir ».
+ * toute action autre que « Voir » implique « Voir » (pour les rubriques qui en ont un).
  */
 export function normalizePermissions(input) {
   const out = {};
@@ -158,7 +168,7 @@ export function normalizePermissions(input) {
   for (const m of MODULES) {
     const raw = Array.isArray(input[m.key]) ? input[m.key] : [];
     const actions = m.actions.filter((a) => raw.includes(a));
-    if (actions.length && !actions.includes("read")) actions.unshift("read");
+    if (actions.length && m.actions.includes("read") && !actions.includes("read")) actions.unshift("read");
     if (actions.length) out[m.key] = actions;
   }
   return out;
