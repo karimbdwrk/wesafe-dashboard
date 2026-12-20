@@ -2,14 +2,16 @@ import Link from "next/link";
 
 import { ArrowLeft } from "lucide-react";
 
+import { pageMetadata } from "@/lib/seo";
+
 const TITLE = "Conditions générales d'utilisation";
 const DESCRIPTION = "Conditions générales d'utilisation du site et de l'application WeSafe.";
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/conditions-generales-d-utilisation" },
-};
+  path: "/conditions-generales-d-utilisation",
+});
 
 const SECTIONS = [
   { id: "art1", label: "1. Objet" },

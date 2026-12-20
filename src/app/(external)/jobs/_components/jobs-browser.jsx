@@ -219,7 +219,7 @@ export function JobsBrowser({ jobs, initialFilters }) {
                 transition={spring.ui}
                 className="mx-auto max-w-3xl px-10 pt-10"
               >
-                <JobDetail job={selected} />
+                <JobDetail job={selected} titleAs="h2" />
               </motion.div>
             ) : (
               <p className="flex h-full items-center justify-center text-[0.9375rem] text-muted-foreground">

@@ -9,7 +9,7 @@ import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
 import { hasVerifiedBadge } from "@/lib/company-plans";
 import { isJobExpired } from "@/lib/job-validity";
-import { OG_IMAGE } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { excerpt, hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { PUBLIC_SITE_URL } from "@/lib/training/public";
@@ -70,23 +70,15 @@ export async function generateMetadata({ params }) {
     `Offres d'emploi en sécurité privée ${/^[aeiouyàâäéèêëîïôöûü]/i.test(company.name) ? "d'" : "de "}${company.name}${company.city ? ` à ${company.city}` : ""}, publiées sur WeSafe. Postulez dans l'app.`,
   );
 
-  return {
+  return pageMetadata({
     title,
     description,
-    alternates: { canonical: `/entreprises/${id}` },
+    path: `/entreprises/${id}`,
+    image: company.logo_url,
+    squareImage: true,
     // Fiche sans vraie présentation (vide, lorem ipsum…) : pas d'indexation tant qu'elle n'est pas complétée
-    ...(hasRealDescription(company.description) ? {} : { robots: { index: false, follow: true } }),
-    openGraph: {
-      title,
-      description,
-      url: `/entreprises/${id}`,
-      siteName: "WeSafe",
-      locale: "fr_FR",
-      type: "website",
-      images: company.logo_url ? [{ url: company.logo_url }] : [OG_IMAGE],
-    },
-    twitter: { card: "summary", title, description },
-  };
+    noindex: !hasRealDescription(company.description),
+  });
 }
 
 export default async function EntreprisePage({ params }) {

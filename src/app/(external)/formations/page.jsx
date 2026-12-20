@@ -5,7 +5,7 @@ import { ChevronRight, GraduationCap, Sprout } from "lucide-react";
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
 import { departements } from "@/constants/departements";
-import { OG_IMAGE } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { BEGINNER_TRAINING_CATEGORIES, TRAINING_FAMILIES } from "@/lib/training/catalog";
 import { fetchPublicCategories, fetchPublicTrainings } from "@/lib/training/public";
 
@@ -13,28 +13,17 @@ import { CatalogFilters } from "./_components/catalog-filters";
 
 const TITLE = "Formations sécurité privée : SSIAP, APS, SST…";
 const DESCRIPTION =
-  "Trouvez une formation en sécurité privée près de chez vous : TFP APS, MAC, SSIAP, SST, cynophile… Sessions proposées par des centres de formation vérifiés, réservation gratuite dans l'app WeSafe.";
+  "Trouvez une formation en sécurité privée près de chez vous : TFP APS, MAC, SSIAP, SST, cynophile… Centres vérifiés, réservation gratuite dans l'app WeSafe.";
 
 export async function generateMetadata({ searchParams }) {
   const { categorie, departement } = await searchParams;
-  const filtered = Boolean(categorie || departement);
-  return {
+  // Les combinaisons de filtres ne sont pas des pages à indexer.
+  return pageMetadata({
     title: TITLE,
     description: DESCRIPTION,
-    alternates: { canonical: "/formations" },
-    // Les combinaisons de filtres ne sont pas des pages à indexer.
-    robots: filtered ? { index: false, follow: true } : undefined,
-    openGraph: {
-      images: [OG_IMAGE],
-      title: TITLE,
-      description: DESCRIPTION,
-      url: "/formations",
-      siteName: "WeSafe",
-      locale: "fr_FR",
-      type: "website",
-    },
-    twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
-  };
+    path: "/formations",
+    noindex: Boolean(categorie || departement),
+  });
 }
 
 export default async function FormationsPage({ searchParams }) {

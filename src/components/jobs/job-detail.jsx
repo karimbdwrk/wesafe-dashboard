@@ -23,7 +23,7 @@ import { CERTIFICATIONS } from "@/constants/certifications";
 import { DIPLOMAS } from "@/constants/diplomas";
 import { DRIVING_LICENSES } from "@/constants/drivinglicences";
 import { languages as LANGUAGES } from "@/constants/languages";
-import { formatSalary } from "@/constants/salary";
+import { formatSalaryFr } from "@/constants/salary";
 import { hasVerifiedBadge } from "@/lib/company-plans";
 import { jobFiltersToQuery } from "@/lib/job-filters";
 import { cn } from "@/lib/utils";
@@ -58,18 +58,8 @@ export const isVerifiedCompany = (company) => hasVerifiedBadge(company?.subscrip
 export const isSponsored = (job) =>
   Boolean(job.sponsorship_date) && job.sponsorship_date >= new Date().toISOString().slice(0, 10);
 
-export function jobSalary(job) {
-  const s = formatSalary(job);
-  if (s === "Non spécifié") return null;
-  // Notation française : 12,50 €/h, 1 850 € – 2 100 €/mois
-  return s
-    .replace(/\d+(?:\.\d+)?/g, (n) =>
-      Number(n).toLocaleString("fr-FR", { minimumFractionDigits: n.includes(".") ? 2 : 0, maximumFractionDigits: 2 }),
-    )
-    .replace(/€/g, " €")
-    .replace(/\s+/g, " ")
-    .replace(" - ", " – ");
-}
+/** Salaire en notation française (12,50 €/h, 1 850 € – 2 100 €/mois), null si non précisé. */
+export const jobSalary = formatSalaryFr;
 
 export function jobPlace(job) {
   return [job.city, job.department !== job.city ? job.department : null].filter(Boolean).join(", ") || job.region || "";
@@ -128,8 +118,11 @@ export function VerifiedMark({ className }) {
 
 /* ─── Détail ─── */
 
-/** `expired` : offre lue par lien direct après expiration (bandeau, plus de candidature). */
-export function JobDetail({ job, expired = false, className }) {
+/**
+ * `expired` : offre lue par lien direct après expiration (bandeau, plus de candidature).
+ * `titleAs` : « h2 » dans le panneau de la liste /jobs (la page a déjà son H1).
+ */
+export function JobDetail({ job, expired = false, titleAs: Title = "h1", className }) {
   const company = job.companies;
   const salary = jobSalary(job);
 
@@ -224,9 +217,9 @@ export function JobDetail({ job, expired = false, className }) {
           </div>
         </div>
 
-        <h1 className="mt-5 text-balance font-(family-name:--font-heading) font-bold text-[1.75rem] text-foreground leading-[1.15] tracking-[-0.02em] md:text-[2rem]">
+        <Title className="mt-5 text-balance font-(family-name:--font-heading) font-bold text-[1.75rem] text-foreground leading-[1.15] tracking-[-0.02em] md:text-[2rem]">
           {job.title}
-        </h1>
+        </Title>
 
         {(isSponsored(job) || job.category) && (
           <div className="mt-3 flex flex-wrap gap-1.5">

@@ -37,3 +37,19 @@ export function formatSalary(data) {
       return "Non spécifié";
   }
 }
+
+/**
+ * Salaire en notation française (12,50 €/h, 1 850 € – 2 100 €/mois), null si
+ * non précisé. Utilisable côté serveur (métadonnées) comme dans les composants.
+ */
+export function formatSalaryFr(job) {
+  const s = formatSalary(job);
+  if (s === "Non spécifié") return null;
+  return s
+    .replace(/\d+(?:\.\d+)?/g, (n) =>
+      Number(n).toLocaleString("fr-FR", { minimumFractionDigits: n.includes(".") ? 2 : 0, maximumFractionDigits: 2 }),
+    )
+    .replace(/€/g, " €")
+    .replace(/\s+/g, " ")
+    .replace(" - ", " – ");
+}

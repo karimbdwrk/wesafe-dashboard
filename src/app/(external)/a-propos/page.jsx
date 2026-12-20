@@ -7,7 +7,7 @@ import { IphoneFrame } from "@/components/iphone-frame";
 import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { ThemedShot } from "@/components/landing/themed-shot";
-import { OG_IMAGE } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 
 import accueil from "../../../../media/landing/app-accueil.png";
 import accueilDark from "../../../../media/landing/app-accueil-dark.png";
@@ -21,25 +21,11 @@ import candidaturesDark from "../../../../media/landing/web-candidatures-dark.pn
  * aujourd'hui (le produit, ses publics, ses règles), sans chiffres ni équipe.
  */
 
-const TITLE = "À propos";
+const TITLE = "À propos de WeSafe, la plateforme de recrutement de la sécurité privée";
 const DESCRIPTION =
   "WeSafe réunit agents, entreprises de sécurité et centres de formation dans un outil pensé pour les réalités de la sécurité privée.";
 
-export const metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: "/a-propos" },
-  openGraph: {
-    images: [OG_IMAGE],
-    title: TITLE,
-    description: DESCRIPTION,
-    url: "/a-propos",
-    siteName: "WeSafe",
-    locale: "fr_FR",
-    type: "website",
-  },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
-};
+export const metadata = pageMetadata({ title: TITLE, absolute: true, description: DESCRIPTION, path: "/a-propos" });
 
 const AUDIENCES = [
   {

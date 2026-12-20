@@ -8,7 +8,7 @@ import { AppStoreBadges } from "@/components/app-store-badges";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
-import { OG_IMAGE } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { hasRealDescription, schemaEmail, schemaPhone, seoDescription } from "@/lib/seo/text";
 import {
   excerpt,
@@ -34,23 +34,15 @@ export async function generateMetadata({ params }) {
     `Formations en sécurité privée proposées par ${center.name}${center.city ? ` à ${center.city}` : ""}, centre vérifié par WeSafe. Réservez votre session dans l'app.`,
   );
 
-  return {
+  return pageMetadata({
     title,
     description,
-    alternates: { canonical: `/centres/${id}` },
+    path: `/centres/${id}`,
+    image: center.logo_url,
+    squareImage: true,
     // Fiche sans vraie présentation (vide, lorem ipsum…) : pas d'indexation tant qu'elle n'est pas complétée
-    ...(hasRealDescription(center.description) ? {} : { robots: { index: false, follow: true } }),
-    openGraph: {
-      title,
-      description,
-      url: `/centres/${id}`,
-      siteName: "WeSafe",
-      locale: "fr_FR",
-      type: "website",
-      images: center.logo_url ? [{ url: center.logo_url }] : [OG_IMAGE],
-    },
-    twitter: { card: "summary", title, description },
-  };
+    noindex: !hasRealDescription(center.description),
+  });
 }
 
 export default async function CentrePage({ params }) {

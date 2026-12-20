@@ -3,15 +3,16 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { COMPANY_PLAN_FEATURES, COMPANY_PLAN_INTRO } from "@/lib/pricing-data";
+import { pageMetadata } from "@/lib/seo";
 
 const TITLE = "Conditions générales de vente";
 const DESCRIPTION = "Conditions générales de vente applicables aux offres et abonnements WeSafe.";
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/conditions-generales-de-vente" },
-};
+  path: "/conditions-generales-de-vente",
+});
 
 const SECTIONS = [
   { id: "art1", label: "1. Objet & champ d'application" },

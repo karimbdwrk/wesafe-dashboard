@@ -8,7 +8,7 @@ import { BadgeCheck, Building2, ChevronRight, Globe, Mail, MapPin, Phone } from 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
-import { OG_IMAGE } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { FUNDING_OPTIONS, formatPrice, formatSessionDates, locationLabel } from "@/lib/training/catalog";
 import {
@@ -54,21 +54,13 @@ export async function generateMetadata({ params }) {
   const title = `${training.title}${place ? ` ${place === "à distance" ? place : `à ${place}`}` : ""}`;
   const description = seoDescription(training.description, trainingSummary(training));
 
-  return {
+  return pageMetadata({
     title,
     description,
-    alternates: { canonical: `/formations/${id}` },
-    openGraph: {
-      title,
-      description,
-      url: `/formations/${id}`,
-      siteName: "WeSafe",
-      locale: "fr_FR",
-      type: "website",
-      images: center?.logo_url ? [{ url: center.logo_url }] : [OG_IMAGE],
-    },
-    twitter: { card: "summary", title, description },
-  };
+    path: `/formations/${id}`,
+    image: center?.logo_url,
+    squareImage: true,
+  });
 }
 
 function courseJsonLd(training) {
