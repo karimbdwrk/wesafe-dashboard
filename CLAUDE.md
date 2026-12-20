@@ -26,6 +26,7 @@ Langue de l'UI, des commentaires et des commits : **français**. Déployé sur V
 npm run dev        # next dev -p 3030
 npm run build
 npm run check      # biome check (check:fix pour corriger)
+npm run seo:audit  # audit SEO du HTML brut (title, description, canonical, H1, <main>, JSON-LD) ; --base https://wesafeapp.fr, --json fichier
 ```
 
 Variables (`.env`, modèle dans `.env.example`) : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*` (Standard+/Premium et `CENTER_PLUS`/`CENTER_PREMIUM` mensuel/annuel, pack Last Minute). Ne jamais committer `.env`.
