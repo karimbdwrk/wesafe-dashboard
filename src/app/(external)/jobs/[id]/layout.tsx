@@ -1,10 +1,8 @@
-import { cache } from "react";
-
 import type { Metadata } from "next";
 
 import { getLocation } from "@/components/job-card";
+import { getPublicJob } from "@/lib/jobs-server";
 import { OG_IMAGE } from "@/lib/seo";
-import { supabase } from "@/lib/supabase/supabaseClient";
 
 type Props = {
   children: React.ReactNode;
@@ -28,17 +26,7 @@ function getCompany(job: { companies: unknown }): { name?: string; logo_url?: st
   return Array.isArray(raw) ? (raw[0] ?? null) : ((raw as { name?: string; logo_url?: string } | null) ?? null);
 }
 
-const getJob = cache(async (id: string) => {
-  const { data } = await supabase
-    .from("jobs")
-    .select(
-      "title, description, created_at, contract_type, city, department, region, salary_type, salary_hourly, salary_monthly_min, salary_monthly_max, salary_monthly_fixed, salary_annual_min, salary_annual_max, salary_annual_fixed, salary_min, salary_max, salary_amount, companies(name, logo_url)",
-    )
-    .eq("id", id)
-    .eq("status", "published")
-    .maybeSingle();
-  return data;
-});
+const getJob = (id: string) => getPublicJob(id);
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
