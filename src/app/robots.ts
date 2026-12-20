@@ -18,6 +18,9 @@ export default function robots(): MetadataRoute.Robots {
         "/reset-password",
         "/supprimer-mon-compte",
         "/unauthorized",
+        // Redirections (vers le dashboard ou l'app), sans contenu propre
+        "/abonnements",
+        "/go/",
       ],
     },
     sitemap: `${BASE_URL}/sitemap.xml`,
