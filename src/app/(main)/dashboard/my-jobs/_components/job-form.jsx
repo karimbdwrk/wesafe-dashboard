@@ -549,16 +549,24 @@ export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCredi
     }
 
     setSaving(false);
-    if (result.error || !result.data) return;
+    if (result.error || !result.data) {
+      // Refus métier de la base (crédit Last Minute épuisé, limite de formule…)
+      toast.error(
+        result.error?.code === "P0001" && result.error.message
+          ? result.error.message
+          : "L'enregistrement de l'offre a échoué.",
+      );
+      return;
+    }
 
     const savedJob = result.data;
     const isNew = !isEdit;
 
     logActivity(companyId, isNew ? "job_create" : "job_update", { jobId: savedJob.id, jobTitle: savedJob.title });
 
-    // Last Minute: use a credit if available
-    if (!isEdit && form.isLastMinute && lastMinuteCredits > 0) {
-      await postWithAuth("/api/jobs/use-credit", { companyId, jobTitle: form.title });
+    // Last Minute : le crédit est débité en base à la publication
+    // (migration 20270115090000 de l'app), une seule fois par offre
+    if (!isEdit && savedJob.isLastMinute && savedJob.status === "published") {
       logActivity(companyId, "job_credit_used", { jobId: savedJob.id, jobTitle: savedJob.title });
       onCreditsUsed?.();
     }

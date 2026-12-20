@@ -44,6 +44,8 @@ async function getJobs(id) {
     .select("*, companies(name, logo_url, subscription_status)")
     .eq("company_id", id)
     .eq("status", "published")
+    // Sans les Last Minute périmées (règle en base, migration 20270115090000 de l'app)
+    .is("is_listed", true)
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) {

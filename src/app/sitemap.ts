@@ -35,7 +35,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [{ data: articles }, { data: jobs }, { trainings, centerIds }] = await Promise.all([
     supabase.from("articles").select("slug, published_at").eq("published", true),
-    supabase.from("jobs").select("id, created_at, company_id").eq("status", "published"),
+    // is_listed : sans les Last Minute périmées (règle en base)
+    supabase
+      .from("jobs")
+      .select("id, created_at, company_id")
+      .eq("status", "published")
+      .is("is_listed", true),
     fetchSitemapTrainings(),
   ]);
 

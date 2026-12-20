@@ -289,7 +289,10 @@ export default function CompanyJobsPage() {
     const updated = { ...job, status: newStatus };
     const { error } = await supabase.from("jobs").update({ status: newStatus }).eq("id", job.id);
     if (error) {
-      toast.error("Impossible de modifier le statut de cette offre.");
+      // Refus métier de la base (ex. Last Minute sans crédit à la publication)
+      toast.error(
+        error.code === "P0001" && error.message ? error.message : "Impossible de modifier le statut de cette offre.",
+      );
       return;
     }
     setJobs((prev) => prev.map((j) => (j.id === job.id ? updated : j)));

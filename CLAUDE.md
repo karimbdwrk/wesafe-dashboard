@@ -39,7 +39,7 @@ src/app/(external)/              Pages publiques : jobs, jobs/[id], profile/[id]
 src/app/(main)/auth/login|register   Connexion / inscription (`?role=pro|center|candidate`)
 src/app/(main)/dashboard/        Dashboard, 1 dossier = 1 page (+ _components/ locaux)
 src/app/api/stripe/              Checkout abonnement, crédits, Last Minute, sponsoring, portail, webhook
-src/app/api/jobs/use-credit/     Consommation d'un crédit Last Minute
+src/app/api/jobs/use-credit/     Ancienne route de débit Last Minute, neutralisée (débit en base, migration 20270115090000 de l'app)
 src/navigation/sidebar/          Menus par rôle (companySidebarItems, candidateSidebarItems, sidebarItems = admin)
 src/components/guards/           CompanyGuard, CandidateGuard, SuperAdminGuard (côté client)
 src/server/server-actions.ts     Server actions (service role) : notifs support, checkIsSuperAdmin, préférences
@@ -72,6 +72,7 @@ Alias : `@/` → `src/`.
 - `/abonnements` (`?account=center`) redirige selon le rôle : entreprise → `/dashboard/billing`, centre → `/dashboard/abonnement-centre`, sinon `/tarifs`.
 - Retour vers l'app : `/auth/app` mémorise l'écran (`src/lib/app-return.ts`, sessionStorage, survit à Stripe) ; `ReturnToAppBanner` (layout du dashboard) affiche « Retourner dans l'app » → `wesafe-app://<écran>`. L'app se resynchronise seule (Realtime / AppState).
 - Stripe renvoie sur `/dashboard/billing?success=true` (ou `credits_success`, `lastminute_success`…).
+- **Last Minute** (migration `20270115090000` de l'app) : le crédit est débité **en base** à la première publication d'une offre Last Minute (le formulaire n'appelle plus `use-credit`), refus P0001 sans crédit (message affiché par `job-form` et la bascule Publier) ; Last Minute payé à l'unité ou offert : écrit en service role, sans débit. Listes publiques d'offres : filtrer `.is("is_listed", true)` (Last Minute périmées exclues).
 - Le webhook (`api/stripe/webhook`) met à jour `companies.subscription_status`, `companies.last_minute_credits`, `jobs` (Last Minute/sponsoring) et insère dans `transactions`. Les métadonnées Stripe portent `companyId` / `planKey` / `jobId`.
 - **Formule des entreprises d'après le prix** (`src/lib/stripe/company-billing.ts`, `syncCompanyPlan`) : comme pour les centres, `plan_key` est figé à la souscription et ne suit pas un changement d'offre fait dans le portail. La formule est recalculée sur tous les abonnements en cours du client (annuler un ancien abonnement ne rétrograde pas). Renouvellements entreprises journalisés par `invoice.paid` (`recordCompanyInvoice`, idempotent via `(Stripe <id>)` dans `transactions.description`).
 - **Remboursements** (`src/lib/stripe/refunds.ts`, événement **`charge.refunded`**, à cocher sur le webhook Stripe) : ligne négative dans Finance (même catégorie que l'achat, une seule fois par remboursement) ; achat ponctuel remboursé en totalité → crédits du pack retirés (sans passer sous zéro), Last Minute ou sponsoring de l'offre retiré. Un remboursement ne touche pas la formule : pour couper un abonnement, l'annuler dans Stripe.
