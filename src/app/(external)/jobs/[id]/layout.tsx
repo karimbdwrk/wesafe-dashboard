@@ -1,24 +1,15 @@
 import type { Metadata } from "next";
 
 import { getLocation } from "@/components/job-card";
+import { JsonLd } from "@/components/seo/json-ld";
+import { isJobExpired, jobValidThrough } from "@/lib/job-validity";
 import { getPublicJob } from "@/lib/jobs-server";
 import { OG_IMAGE } from "@/lib/seo";
+import { jobPosting } from "@/lib/seo/jsonld";
 
 type Props = {
   children: React.ReactNode;
   params: Promise<{ id: string }>;
-};
-
-const EMPLOYMENT_TYPE: Record<string, string> = {
-  cdi: "FULL_TIME",
-  full_time: "FULL_TIME",
-  cdd: "TEMPORARY",
-  part_time: "TEMPORARY",
-  freelance: "CONTRACTOR",
-  stage: "INTERN",
-  internship: "INTERN",
-  alternance: "INTERN",
-  apprentice: "INTERN",
 };
 
 function getCompany(job: { companies: unknown }): { name?: string; logo_url?: string } | null {
@@ -39,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const company = getCompany(job);
   const companyName = company?.name ?? "une entreprise partenaire";
   const location = getLocation(job);
-  const title = `${job.title}${location ? ` - ${location}` : ""}`;
+  const title = `${job.title.trim()}${location ? ` - ${location}` : ""}`;
   const description = job.description?.trim()
     ? job.description.trim().slice(0, 160)
     : `Offre d'emploi ${job.title} chez ${companyName}, publiée sur WeSafe.`;
@@ -48,6 +39,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title,
     description,
     alternates: { canonical: `/jobs/${id}` },
+    // Offre expirée : lisible par lien direct, mais retirée de l'index
+    ...(isJobExpired(job) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description,
@@ -69,43 +62,12 @@ export default async function JobLayout({ children, params }: Props) {
   const { id } = await params;
   const job = await getJob(id);
 
-  if (!job) return children;
-
-  const location = getLocation(job);
-  const company = getCompany(job);
-
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "JobPosting",
-    title: job.title,
-    description: job.description ?? job.title,
-    datePosted: job.created_at ?? undefined,
-    employmentType: job.contract_type ? (EMPLOYMENT_TYPE[job.contract_type] ?? "OTHER") : undefined,
-    hiringOrganization: {
-      "@type": "Organization",
-      name: company?.name ?? "WeSafe",
-      logo: company?.logo_url ?? undefined,
-    },
-    jobLocation: location
-      ? {
-          "@type": "Place",
-          address: {
-            "@type": "PostalAddress",
-            addressLocality: job.city ?? undefined,
-            addressRegion: job.region ?? undefined,
-            addressCountry: "FR",
-          },
-        }
-      : undefined,
-  };
+  // Pas de JobPosting pour une offre expirée (Google la signalerait comme périmée)
+  if (!job || isJobExpired(job)) return children;
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD généré à partir de données publiées, pas de HTML injecté
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLd data={jobPosting(job, jobValidThrough(job))} />
       {children}
     </>
   );

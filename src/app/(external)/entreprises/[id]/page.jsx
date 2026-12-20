@@ -8,6 +8,7 @@ import { ArrowLeft, BadgeCheck, Briefcase, Building2, MapPin } from "lucide-reac
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { JsonLd } from "@/components/seo/json-ld";
 import { hasVerifiedBadge } from "@/lib/company-plans";
+import { isJobExpired } from "@/lib/job-validity";
 import { OG_IMAGE } from "@/lib/seo";
 import { excerpt, hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -54,7 +55,8 @@ async function getJobs(id) {
     console.error("[entreprises] offres :", error.message);
     return [];
   }
-  return data ?? [];
+  // Sans les offres expirées (date de fin, dernière vacation, publication + 30 jours)
+  return (data ?? []).filter((job) => !isJobExpired(job));
 }
 
 export async function generateMetadata({ params }) {

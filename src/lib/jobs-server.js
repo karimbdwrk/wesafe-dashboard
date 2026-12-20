@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { compareJobs } from "@/lib/company-plans";
+import { isJobExpired, parisDate } from "@/lib/job-validity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 /**
@@ -9,10 +10,14 @@ import { supabase } from "@/lib/supabase/supabaseClient";
  * /jobs/[id], leurs métadonnées et le JSON-LD.
  */
 
-const JOB_SELECT = "*, companies(name, logo_url, subscription_status)";
+// is_listed : champ calculé en base (Last Minute périmées), à demander explicitement
+const JOB_SELECT = "*, is_listed, companies(name, logo_url, subscription_status)";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Toutes les offres publiées, Last Minute comprises, dans l'ordre de l'app (sponsorisées, Premium, Standard+…). */
+/**
+ * Offres publiées et encore valables (Last Minute comprises, sans les offres
+ * expirées : `isJobExpired`), dans l'ordre de l'app (sponsorisées, Premium, Standard+…).
+ */
 export const getPublishedJobs = cache(async () => {
   const { data, error } = await supabase
     .from("jobs")
@@ -20,10 +25,11 @@ export const getPublishedJobs = cache(async () => {
     .eq("status", "published")
     .order("created_at", { ascending: false });
   if (error) console.error("[jobs] liste des offres :", error.message);
-  return (data ?? []).sort(compareJobs);
+  const today = parisDate();
+  return (data ?? []).filter((job) => !isJobExpired(job, today)).sort(compareJobs);
 });
 
-/** Une offre publiée, ou null (inexistante, brouillon, archivée). */
+/** Une offre publiée, ou null (inexistante, brouillon, archivée). Peut être expirée : `isJobExpired`. */
 export const getPublicJob = cache(async (id) => {
   if (typeof id !== "string" || !UUID.test(id)) return null;
   const { data, error } = await supabase

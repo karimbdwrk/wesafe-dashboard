@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { isJobExpired, parisDate } from "@/lib/job-validity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { fetchSitemapTrainings } from "@/lib/training/public";
 
@@ -35,10 +36,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const [{ data: articles }, { data: jobs }, { trainings, centerIds }] = await Promise.all([
     supabase.from("articles").select("slug, published_at").eq("published", true),
-    // is_listed : sans les Last Minute périmées (règle en base)
+    // is_listed : sans les Last Minute périmées (règle en base) ; les autres
+    // offres expirées sont retirées plus bas (`isJobExpired`)
     supabase
       .from("jobs")
-      .select("id, created_at, company_id")
+      .select("id, created_at, company_id, end_date, vacations")
       .eq("status", "published")
       .is("is_listed", true),
     fetchSitemapTrainings(),
@@ -51,7 +53,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  const jobEntries: MetadataRoute.Sitemap = (jobs ?? []).map((job) => ({
+  const today = parisDate();
+  const liveJobs = (jobs ?? []).filter((job) => !isJobExpired(job, today));
+
+  const jobEntries: MetadataRoute.Sitemap = liveJobs.map((job) => ({
     url: `${BASE_URL}/jobs/${job.id}`,
     lastModified: job.created_at ? new Date(job.created_at) : undefined,
     changeFrequency: "daily",
@@ -72,8 +77,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  // Entreprises qui ont au moins une offre publiée.
-  const companyIds = [...new Set((jobs ?? []).map((job) => job.company_id).filter(Boolean))];
+  // Entreprises qui ont au moins une offre publiée et encore valable.
+  const companyIds = [...new Set(liveJobs.map((job) => job.company_id).filter(Boolean))];
   const companyEntries: MetadataRoute.Sitemap = companyIds.map((id) => ({
     url: `${BASE_URL}/entreprises/${id}`,
     changeFrequency: "weekly",

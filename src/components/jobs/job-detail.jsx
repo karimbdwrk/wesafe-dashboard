@@ -2,7 +2,19 @@
 
 import Link from "next/link";
 
-import { Award, BadgeCheck, Building2, Car, GraduationCap, Languages, MapPin, Sparkles, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  BadgeCheck,
+  Building2,
+  CalendarX2,
+  Car,
+  GraduationCap,
+  Languages,
+  MapPin,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 
 import { ApplyButton, WishButton } from "@/components/jobs/job-candidate-actions";
 import { ShareJobButton } from "@/components/jobs/share-job-button";
@@ -13,6 +25,7 @@ import { DRIVING_LICENSES } from "@/constants/drivinglicences";
 import { languages as LANGUAGES } from "@/constants/languages";
 import { formatSalary } from "@/constants/salary";
 import { hasVerifiedBadge } from "@/lib/company-plans";
+import { jobFiltersToQuery } from "@/lib/job-filters";
 import { cn } from "@/lib/utils";
 
 /*
@@ -115,7 +128,8 @@ export function VerifiedMark({ className }) {
 
 /* ─── Détail ─── */
 
-export function JobDetail({ job, className }) {
+/** `expired` : offre lue par lien direct après expiration (bandeau, plus de candidature). */
+export function JobDetail({ job, expired = false, className }) {
   const company = job.companies;
   const salary = jobSalary(job);
 
@@ -206,7 +220,7 @@ export function JobDetail({ job, className }) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <ShareJobButton job={job} />
-            <WishButton job={job} />
+            {!expired && <WishButton job={job} />}
           </div>
         </div>
 
@@ -226,7 +240,11 @@ export function JobDetail({ job, className }) {
         )}
       </header>
 
-      {job.isLastMinute && <LastMinuteNotice start={lastMinuteStart} />}
+      {expired ? (
+        <ExpiredNotice href={similarJobsHref(job)} />
+      ) : (
+        job.isLastMinute && <LastMinuteNotice start={lastMinuteStart} />
+      )}
 
       {facts.length > 0 && (
         <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border border-border/70 bg-border/70 sm:grid-cols-4">
@@ -317,13 +335,51 @@ export function JobDetail({ job, className }) {
           )}
           Publiée {relativeDate(job.created_at).toLowerCase()}
         </p>
-        <ApplyButton job={job} />
+        {expired ? (
+          <Link
+            href={similarJobsHref(job)}
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-5 font-semibold text-[0.9375rem] text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-70"
+          >
+            Offres similaires
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        ) : (
+          <ApplyButton job={job} />
+        )}
       </div>
     </article>
   );
 }
 
 /* ─── Briques ─── */
+
+/** Liste /jobs filtrée sur le métier de l'offre (ou toutes les offres). */
+function similarJobsHref(job) {
+  const query = jobFiltersToQuery({ category: job.category ?? "" });
+  return query ? `/jobs?${query}` : "/jobs";
+}
+
+/** Offre expirée, ouverte par lien direct : plus de candidature, renvoi vers les offres du même métier. */
+function ExpiredNotice({ href }) {
+  return (
+    <div className="mt-5 flex items-center gap-3.5 rounded-[20px] bg-muted px-4 py-3.5 ring-1 ring-border/70 ring-inset">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-foreground/80 text-background">
+        <CalendarX2 className="size-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">
+          Cette offre n&apos;est plus disponible
+        </p>
+        <p className="text-[0.8125rem] text-muted-foreground leading-snug">
+          Elle a expiré ou a été pourvue.{" "}
+          <Link href={href} className="font-medium text-primary underline-offset-2 hover:underline">
+            Voir les offres similaires
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /** Encart d'une mission Last Minute (urgente, début sous 7 jours) : ambre, comme dans la liste des offres. */
 function LastMinuteNotice({ start }) {

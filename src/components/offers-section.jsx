@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { compareJobs } from "@/lib/company-plans";
+import { isJobExpired } from "@/lib/job-validity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 const APPSTORE_URL = "https://apps.apple.com/fr/app/wesafe-recruitment/id6737527469";
@@ -139,7 +140,13 @@ export function OffersSection() {
       .limit(40)
       .then(({ data }) => {
         // Sponsorisées puis annonces prioritaires (Premium, Standard+) parmi les plus récentes
-        setJobs((data ?? []).sort(compareJobs).slice(0, 6));
+        // Sans les offres expirées (règle commune au site : `isJobExpired`)
+        setJobs(
+          (data ?? [])
+            .filter((job) => !isJobExpired(job))
+            .sort(compareJobs)
+            .slice(0, 6),
+        );
         setLoading(false);
       });
   }, []);

@@ -94,6 +94,132 @@ export function faqPage(items: readonly { q: string; a: string }[]): Node {
   };
 }
 
+/* ─── Offres d'emploi ─── */
+
+// biome-ignore lint/suspicious/noExplicitAny: ligne `jobs` brute (schéma partagé avec l'app, non typé)
+type JobRow = Record<string, any>;
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Champ JSON (tableau) ou texte libre → tableau de chaînes (comme `parseList` de job-detail). */
+function listOf(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter(Boolean).map(String);
+  if (typeof value !== "string" || !value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.filter(Boolean).map(String);
+  } catch {
+    /* texte libre */
+  }
+  return [value.trim()];
+}
+
+/** Description HTML (Google l'accepte et la préfère) : texte, missions, profil recherché. */
+function jobDescriptionHtml(job: JobRow): string {
+  const parts: string[] = [];
+  const text = String(job.description ?? "").trim();
+  if (text) {
+    for (const para of text.split(/\n{2,}/)) parts.push(`<p>${escapeHtml(para.trim()).replace(/\n/g, "<br>")}</p>`);
+  }
+  const section = (title: string, items: string[]) => {
+    if (items.length === 0) return;
+    parts.push(`<p><strong>${title}</strong></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>`);
+  };
+  section("Missions", listOf(job.missions));
+  section("Profil recherché", listOf(job.searched_profile));
+  return parts.join("") || `<p>${escapeHtml(String(job.title ?? "").trim())}</p>`;
+}
+
+/** Temps plein / partiel, et CDD = TEMPORARY (valeurs Google for Jobs). */
+function employmentType(job: JobRow): string[] | undefined {
+  const time = job.work_time === "parttime" ? "PART_TIME" : job.work_time === "fulltime" ? "FULL_TIME" : null;
+  if (job.contract_type === "cdd") return time ? ["TEMPORARY", time] : ["TEMPORARY"];
+  if (job.contract_type === "cdi") return [time ?? "FULL_TIME"];
+  return time ? [time] : undefined;
+}
+
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v)) || undefined;
+
+/** Salaire saisi sur l'offre → MonetaryAmount ; « selon profil » ou montant absent : rien. */
+function baseSalary(job: JobRow): Node | undefined {
+  const amount = (unitText: string, value: Node) => ({
+    "@type": "MonetaryAmount",
+    currency: "EUR",
+    value: { "@type": "QuantitativeValue", unitText, ...value },
+  });
+  const range = (unitText: string, min: unknown, max: unknown) =>
+    num(min) && num(max) ? amount(unitText, { minValue: num(min), maxValue: num(max) }) : undefined;
+  const fixed = (unitText: string, value: unknown) =>
+    num(value) ? amount(unitText, { value: num(value) }) : undefined;
+
+  switch (job.salary_type) {
+    case "hourly":
+      return fixed("HOUR", job.salary_hourly);
+    case "monthly_fixed":
+      return fixed("MONTH", job.salary_monthly_fixed);
+    case "annual_fixed":
+      return fixed("YEAR", job.salary_annual_fixed);
+    case "monthly_range":
+      return range("MONTH", job.salary_monthly_min, job.salary_monthly_max);
+    case "annual_range":
+      return range("YEAR", job.salary_annual_min, job.salary_annual_max);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * JobPosting d'une offre encore valable (`validThrough` : `jobValidThrough`,
+ * src/lib/job-validity.js). Une offre expirée ne doit pas être décrite.
+ */
+export function jobPosting(job: JobRow, validThrough: string | null): Node {
+  const company = (Array.isArray(job.companies) ? job.companies[0] : job.companies) ?? null;
+  const url = `${SITE_URL}/jobs/${job.id}`;
+  const latitude = num(job.latitude);
+  const longitude = num(job.longitude);
+  const hasPlace = job.city || job.postcode || job.region;
+
+  return {
+    "@type": "JobPosting",
+    "@id": `${url}#job`,
+    url,
+    title: String(job.title ?? "").trim(),
+    description: jobDescriptionHtml(job),
+    identifier: {
+      "@type": "PropertyValue",
+      name: company?.name ?? "WeSafe",
+      value: job.id,
+    },
+    datePosted: job.created_at ?? undefined,
+    validThrough: validThrough ?? undefined,
+    employmentType: employmentType(job),
+    directApply: true,
+    hiringOrganization: {
+      "@type": "Organization",
+      name: company?.name ?? "WeSafe",
+      logo: company?.logo_url ?? undefined,
+      sameAs: job.company_id ? `${SITE_URL}/entreprises/${job.company_id}` : undefined,
+    },
+    jobLocation: hasPlace
+      ? {
+          "@type": "Place",
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: job.city ?? undefined,
+            postalCode: job.postcode ?? undefined,
+            addressRegion: job.region ?? undefined,
+            addressCountry: "FR",
+          },
+          geo: latitude && longitude ? { "@type": "GeoCoordinates", latitude, longitude } : undefined,
+        }
+      : undefined,
+    baseSalary: baseSalary(job),
+    industry: "Sécurité privée",
+    inLanguage: "fr-FR",
+  };
+}
+
 /** Un ou plusieurs nœuds → document JSON-LD (un objet seul, ou un @graph). */
 export function jsonLdDocument(...nodes: Node[]): Node {
   const list = nodes.filter(Boolean);
