@@ -9,9 +9,12 @@ import { LandingMotion } from "@/components/landing/motion/landing-motion";
 import { OffersSection } from "@/components/offers-section";
 import { PricingSection } from "@/components/pricing-section";
 import { ProcessSection } from "@/components/process-section";
+import { JsonLd } from "@/components/seo/json-ld";
 import { TrainingSection } from "@/components/training-section";
 import { TrustSection } from "@/components/trust-section";
+import { HOME_FAQ } from "@/lib/pricing-data";
 import { OG_IMAGE } from "@/lib/seo";
+import { faqPage, mobileApplication, organization, website } from "@/lib/seo/jsonld";
 
 // import { StatsSection } from "@/components/stats-section"; // désactivé : chiffres faux/trop faibles, à rétablir plus tard
 
@@ -42,6 +45,8 @@ export const metadata = {
 export default function Home() {
   return (
     <LandingMotion>
+      {/* FAQPage : mêmes questions que la section FAQ affichée (HOME_FAQ) */}
+      <JsonLd data={[organization(), website(), mobileApplication(), faqPage(HOME_FAQ)]} />
       <main className="min-h-screen bg-background">
         <Header />
         <HeroSection />

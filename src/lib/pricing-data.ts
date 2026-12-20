@@ -204,3 +204,17 @@ export const FAQ_GROUPS = [
 export const FAQ: readonly { q: string; a: string }[] = FAQ_GROUPS.flatMap(
   (g): readonly { q: string; a: string }[] => g.items,
 );
+
+/** Questions affichées dans la FAQ de l'accueil (FaqSection) et reprises telles quelles dans son JSON-LD FAQPage. */
+const HOME_FAQ_QUESTIONS = [
+  "Les candidats doivent-ils payer quoi que ce soit ?",
+  "Comment réserver une formation ?",
+  "Que faut-il pour publier ma première offre ?",
+  "Comment fonctionnent les annonces Last Minute ?",
+  "Je suis un centre de formation ou un formateur, comment rejoindre WeSafe ?",
+  "WeSafe prend-il une commission sur les réservations ?",
+];
+
+export const HOME_FAQ = HOME_FAQ_QUESTIONS.map((q) => FAQ.find((f) => f.q === q)).filter(
+  (f): f is (typeof FAQ)[number] => !!f,
+);

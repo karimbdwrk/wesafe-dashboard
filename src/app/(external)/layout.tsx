@@ -1,24 +1,13 @@
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
-
-const ORGANIZATION_JSON_LD = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  name: "WeSafe",
-  url: "https://wesafeapp.fr",
-  logo: "https://wesafeapp.fr/wesafe-recruitment-logo.svg",
-  description: "Plateforme de recrutement dédiée au secteur de la sécurité privée.",
-  email: "contact@wesafeapp.fr",
-};
+import { JsonLd } from "@/components/seo/json-ld";
+import { organization, website } from "@/lib/seo/jsonld";
 
 export default function ExternalLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD statique, aucune donnée utilisateur
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
-      />
+      {/* Organisation complète sur chaque page publique : les schémas des pages y renvoient par @id */}
+      <JsonLd data={[organization(), website()]} />
       <Header />
       <main>{children}</main>
       <Footer />

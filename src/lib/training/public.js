@@ -7,9 +7,10 @@
  *
  * Utilisable côté serveur : client anonyme, aucune dépendance navigateur.
  */
+import { SITE_URL } from "@/lib/seo/jsonld";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
-export const PUBLIC_SITE_URL = "https://wesafeapp.fr";
+export const PUBLIC_SITE_URL = SITE_URL;
 
 const SESSION_COLUMNS =
   "id, start_date, end_date, capacity, seats_taken, status, registration_deadline, schedule_details";

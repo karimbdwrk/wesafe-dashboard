@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeCheck, Building2, Globe, GraduationCap, Mail, MapPin, Phone } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
+import { JsonLd } from "@/components/seo/json-ld";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
 import { OG_IMAGE } from "@/lib/seo";
 import { hasRealDescription, schemaEmail, schemaPhone, seoDescription } from "@/lib/seo/text";
@@ -62,7 +63,6 @@ export default async function CentrePage({ params }) {
   const address = formatAddress(center);
 
   const jsonLd = {
-    "@context": "https://schema.org",
     "@type": "EducationalOrganization",
     name: center.name,
     description: hasRealDescription(center.description) ? excerpt(center.description, 500) : undefined,
@@ -85,11 +85,7 @@ export default async function CentrePage({ params }) {
 
   return (
     <div className="mt-16 min-h-screen bg-background">
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD généré à partir de données publiées, pas de HTML injecté
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={jsonLd} />
 
       <div className="mx-auto max-w-5xl px-6 py-10">
         <Link

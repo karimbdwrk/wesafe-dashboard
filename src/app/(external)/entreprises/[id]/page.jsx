@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeCheck, Briefcase, Building2, MapPin } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
+import { JsonLd } from "@/components/seo/json-ld";
 import { hasVerifiedBadge } from "@/lib/company-plans";
 import { OG_IMAGE } from "@/lib/seo";
 import { excerpt, hasRealDescription, seoDescription } from "@/lib/seo/text";
@@ -95,7 +96,6 @@ export default async function EntreprisePage({ params }) {
   const place = [company.postcode, company.city].filter(Boolean).join(" ");
 
   const jsonLd = {
-    "@context": "https://schema.org",
     "@type": "Organization",
     name: company.name,
     description: hasRealDescription(company.description) ? excerpt(company.description, 500) : undefined,
@@ -113,11 +113,7 @@ export default async function EntreprisePage({ params }) {
 
   return (
     <div className="mt-16 min-h-screen bg-background">
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD généré à partir de données publiées, pas de HTML injecté
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={jsonLd} />
 
       <div className="mx-auto max-w-5xl px-6 py-10">
         <Link

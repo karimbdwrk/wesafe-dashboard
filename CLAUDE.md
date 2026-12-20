@@ -44,6 +44,7 @@ src/app/api/admin/blog/revalidate/  Rafraîchit /blog, l'article et le sitemap a
 src/lib/blog-server.js           Lecture serveur des articles publiés (pages /blog rendues côté serveur, revalidées toutes les heures)
 src/lib/jobs-server.js           Lecture serveur des offres publiées (/jobs, /jobs/[id], Last Minute comprises) ; filtres de /jobs dans l'URL via `src/lib/job-filters.js` (`categorie`, `region`, `contrat`, `type=last-minute`, `q`)
 src/lib/seo/text.js              Garde-fous SEO : `hasRealDescription` (≥ 50 car., ni lorem ni frappe au hasard → sinon noindex des fiches centre / entreprise), `seoDescription` (texte de secours), contacts JSON-LD (`schemaPhone`, `schemaEmail` : domaine du site web seulement)
+src/lib/seo/jsonld.ts            JSON-LD partagé : `organization()` (@id stable `#organization`, publiée en entier sur chaque page publique), `website()`, `mobileApplication()`, `faqPage()` ; rendu par `<JsonLd data>` (`src/components/seo/json-ld.tsx`)
 src/navigation/sidebar/          Menus par rôle (companySidebarItems, candidateSidebarItems, sidebarItems = admin)
 src/components/guards/           CompanyGuard, CandidateGuard, SuperAdminGuard (côté client)
 src/server/server-actions.ts     Server actions (service role) : notifs support, checkIsSuperAdmin, préférences

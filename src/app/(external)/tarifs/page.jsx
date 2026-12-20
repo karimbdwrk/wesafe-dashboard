@@ -1,5 +1,7 @@
+import { JsonLd } from "@/components/seo/json-ld";
 import { FAQ } from "@/lib/pricing-data";
 import { OG_IMAGE } from "@/lib/seo";
+import { faqPage } from "@/lib/seo/jsonld";
 
 import { PricingPage } from "./_components/pricing-page";
 
@@ -23,24 +25,10 @@ export const metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
-const FAQ_JSON_LD = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQ.map((item) => ({
-    "@type": "Question",
-    name: item.q,
-    acceptedAnswer: { "@type": "Answer", text: item.a },
-  })),
-};
-
 export default function TarifsPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD statique, aucune donnée utilisateur
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_JSON_LD) }}
-      />
+      <JsonLd data={faqPage(FAQ)} />
       <PricingPage />
     </>
   );

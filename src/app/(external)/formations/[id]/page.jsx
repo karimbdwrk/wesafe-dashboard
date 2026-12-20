@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Globe, Mail, MapPin, Phone } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
+import { JsonLd } from "@/components/seo/json-ld";
 import { OG_IMAGE } from "@/lib/seo";
 import { hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { FUNDING_OPTIONS, formatPrice, formatSessionDates, locationLabel } from "@/lib/training/catalog";
@@ -92,7 +93,6 @@ function courseJsonLd(training) {
         };
 
   return {
-    "@context": "https://schema.org",
     "@type": "Course",
     name: training.title,
     description: hasRealDescription(training.description)
@@ -151,11 +151,7 @@ export default async function FormationPage({ params }) {
 
   return (
     <div className="mt-16 min-h-screen bg-background">
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD généré à partir de données publiées, pas de HTML injecté
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd(training)).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={courseJsonLd(training)} />
 
       <div className="mx-auto max-w-6xl px-6 pt-6 pb-20 md:pt-10">
         <Link

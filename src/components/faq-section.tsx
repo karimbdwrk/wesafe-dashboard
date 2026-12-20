@@ -4,19 +4,9 @@ import { ArrowRight } from "lucide-react";
 
 import { FaqAccordion } from "@/components/landing/faq-accordion";
 import { Reveal } from "@/components/landing/motion/reveal";
-import { FAQ } from "@/lib/pricing-data";
+import { HOME_FAQ } from "@/lib/pricing-data";
 
 /* Les questions les plus posées, une à deux par public ; le reste est sur /tarifs. */
-const TOP_QUESTIONS = [
-  "Les candidats doivent-ils payer quoi que ce soit ?",
-  "Comment réserver une formation ?",
-  "Que faut-il pour publier ma première offre ?",
-  "Comment fonctionnent les annonces Last Minute ?",
-  "Je suis un centre de formation ou un formateur, comment rejoindre WeSafe ?",
-  "WeSafe prend-il une commission sur les réservations ?",
-];
-
-const ITEMS = TOP_QUESTIONS.map((q) => FAQ.find((f) => f.q === q)).filter((f): f is (typeof FAQ)[number] => !!f);
 
 export function FaqSection() {
   return (
@@ -28,7 +18,7 @@ export function FaqSection() {
         </Reveal>
 
         <Reveal index={1} className="mt-12 rounded-[24px] border border-border/70 bg-card px-6 md:px-8">
-          <FaqAccordion items={ITEMS} />
+          <FaqAccordion items={HOME_FAQ} />
         </Reveal>
 
         <div className="mt-8 text-center">
