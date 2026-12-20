@@ -146,6 +146,8 @@ export default function CompanyJobsPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingJob, setEditingJob] = useState(null);
   const pendingJobIdRef = useRef(null);
+  // Offre à sponsoriser dès le chargement (?sponsor=<id>, lien de l'app mobile)
+  const pendingSponsorRef = useRef(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [sponsoringJob, setSponsoringJob] = useState(null);
   const [sponsorDuration, setSponsorDuration] = useState(null);
@@ -157,6 +159,12 @@ export default function CompanyJobsPage() {
     if (searchParams.get("new") === "true") {
       setEditingJob(null);
       setSheetOpen(true);
+      router.replace("/dashboard/my-jobs");
+    }
+    const sponsorId = searchParams.get("sponsor");
+    if (sponsorId) {
+      pendingJobIdRef.current = sponsorId;
+      pendingSponsorRef.current = sponsorId;
       router.replace("/dashboard/my-jobs");
     }
     if (searchParams.get("lastminute_success") === "true") {
@@ -237,6 +245,10 @@ export default function CompanyJobsPage() {
       const target = pendingId ? (data ?? []).find((j) => j.id === pendingId) : null;
       setSelectedJob(target ?? data?.[0] ?? null);
       pendingJobIdRef.current = null;
+      if (pendingSponsorRef.current) {
+        pendingSponsorRef.current = null;
+        openSponsorFromLink(target);
+      }
     }
     setLoading(false);
   }
@@ -302,6 +314,23 @@ export default function CompanyJobsPage() {
       jobTitle: job.title,
     });
     toast.success(newStatus === "published" ? "Offre publiée." : "Offre archivée.");
+  }
+
+  /** Ouverture depuis l'app : formulaire de sponsoring si l'offre s'y prête. */
+  function openSponsorFromLink(job) {
+    if (!job) {
+      toast.error("Offre introuvable.");
+    } else if (job.isLastMinute) {
+      toast.info("Une offre Last Minute ne peut pas être sponsorisée.");
+    } else if (job.status === "archived") {
+      toast.info("Remettez l'offre en ligne pour la sponsoriser.");
+    } else if (isSponsorshipActive(job)) {
+      toast.info(
+        `Cette offre est déjà sponsorisée jusqu'au ${new Date(job.sponsorship_date).toLocaleDateString("fr-FR")}.`,
+      );
+    } else {
+      handleSponsor(job);
+    }
   }
 
   function handleSponsor(job) {

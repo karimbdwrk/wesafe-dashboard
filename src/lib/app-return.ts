@@ -7,10 +7,13 @@
 const STORAGE_KEY = "wesafe_app_return";
 const APP_SCHEME = "wesafe-app://";
 
-/** Route expo-router de l'app (ex. "subscription"), "" = accueil de l'app. */
+/**
+ * Route expo-router de l'app (ex. "subscription", "job?id=<uuid>"), "" = accueil
+ * de l'app. Un seul paramètre `id` (UUID) est accepté.
+ */
 export function sanitizeAppRoute(route: string | null | undefined): string {
   if (!route) return "";
-  return /^[a-z0-9/_-]{1,64}$/i.test(route) ? route.replace(/^\/+/, "") : "";
+  return /^[a-z0-9/_-]{1,64}(\?id=[0-9a-f-]{36})?$/i.test(route) ? route.replace(/^\/+/, "") : "";
 }
 
 export function rememberAppReturn(route: string | null | undefined) {
