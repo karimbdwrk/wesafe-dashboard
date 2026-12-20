@@ -161,6 +161,13 @@ export default function CompanyJobsPage() {
       setSheetOpen(true);
       router.replace("/dashboard/my-jobs");
     }
+    // Lien d'un email (/go/offre/<id>) : offre sélectionnée à l'ouverture
+    const jobParam = searchParams.get("job");
+    if (jobParam) {
+      pendingJobIdRef.current = jobParam;
+      setMobileOpen(true);
+      router.replace("/dashboard/my-jobs");
+    }
     const sponsorId = searchParams.get("sponsor");
     if (sponsorId) {
       pendingJobIdRef.current = sponsorId;

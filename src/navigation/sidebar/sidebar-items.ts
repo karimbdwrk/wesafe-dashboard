@@ -18,6 +18,7 @@ import {
   Megaphone,
   MessageSquare,
   Newspaper,
+  Presentation,
   ReceiptText,
   ShieldCheck,
   TestTubeDiagonal,
@@ -191,9 +192,19 @@ export const candidateSidebarItems: NavGroup[] = [
         icon: ClipboardList,
       },
       {
+        title: "Mes documents",
+        url: "/dashboard/candidat/documents",
+        icon: FileText,
+      },
+      {
         title: "Mes formations",
         url: "/dashboard/candidat/formations",
         icon: GraduationCap,
+      },
+      {
+        title: "Espace formateur",
+        url: "/dashboard/candidat/formateur",
+        icon: Presentation,
       },
       {
         title: "Mon profil",

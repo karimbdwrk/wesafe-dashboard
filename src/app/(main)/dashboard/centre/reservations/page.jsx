@@ -28,6 +28,7 @@ import {
   todayISO,
 } from "@/lib/training/catalog";
 import { formatDate } from "@/lib/training/training";
+import { cn } from "@/lib/utils";
 
 import { useConfirm } from "../_components/confirm-dialog";
 import { BookingChat } from "./_components/booking-chat";
@@ -113,6 +114,27 @@ export default function CenterBookingsPage() {
     load();
   }, [load]);
 
+  // Lien d'un email (/go/notification/…) : ?id=<réservation>[&chat=1]
+  const [focusId, setFocusId] = useState(null);
+  useEffect(() => {
+    if (!bookings || focusId !== null) return;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    setFocusId(id ?? "");
+    const b = id && bookings.find((x) => x.id === id);
+    if (!b) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const current = b.training_sessions?.end_date >= todayISO();
+    setFilter(
+      current && b.status === "pending" ? "pending" : current && b.status === "confirmed" ? "confirmed" : "history",
+    );
+    if (params.get("chat")) {
+      setChatBooking(b);
+      setChatOpen(true);
+    }
+    setTimeout(() => document.getElementById(`booking-${id}`)?.scrollIntoView({ block: "center" }), 100);
+  }, [bookings, focusId]);
+
   if (!bookings) return <PageSkeleton />;
 
   const today = todayISO();
@@ -185,7 +207,11 @@ export default function CenterBookingsPage() {
             const paymentEditable = ["pending", "confirmed"].includes(b.status);
             const showPayment = paymentEditable || (b.payment_status && b.payment_status !== "unpaid");
             return (
-              <li key={b.id} className="flex gap-3.5 px-4 py-4">
+              <li
+                key={b.id}
+                id={`booking-${b.id}`}
+                className={cn("flex scroll-mt-24 gap-3.5 px-4 py-4", focusId === b.id && "bg-primary/5")}
+              >
                 <span
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-semibold text-primary text-sm"
                   aria-hidden="true"

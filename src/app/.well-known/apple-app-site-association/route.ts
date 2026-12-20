@@ -1,5 +1,5 @@
-// Liens universels iOS : l'app WeSafe Recruitment ouvre les offres et les
-// formations du site (voir wesafe-app/app/+native-intent.tsx). Apple exige un
+// Liens universels iOS : l'app WeSafe Recruitment ouvre les offres, les
+// formations et les liens des emails (/go/…) du site (voir wesafe-app/app/+native-intent.tsx). Apple exige un
 // JSON servi sans redirection, en application/json.
 // APPLE_TEAM_ID : identifiant d'équipe Apple Developer (10 caractères).
 
@@ -20,6 +20,7 @@ export function GET() {
             { "/": "/jobs/*", comment: "Offres d'emploi" },
             { "/": "/formations", comment: "Catalogue des formations" },
             { "/": "/formations/*", comment: "Fiches formation" },
+            { "/": "/go/*", comment: "Liens des emails (candidature, documents, réservation…)" },
           ],
         },
       ],

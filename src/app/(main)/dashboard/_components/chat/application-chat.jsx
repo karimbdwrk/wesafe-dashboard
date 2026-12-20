@@ -10,11 +10,15 @@ import { ChatSheet } from "./chat-sheet";
 /*
  * Conversation entreprise ↔ candidat d'une candidature (table messages) :
  * présence, indicateur de saisie (broadcast), temps réel, accusés de lecture
- * et notification groupée au candidat. Utilisée par Candidatures et Messagerie.
+ * et notification groupée au destinataire. Utilisée par Candidatures et
+ * Messagerie (entreprise : `companyId`) et par la candidature côté candidat
+ * (`meId` + `recipient` = { id, name, avatarUrl } de l'entreprise).
  * `application` : { id, candidate_id?, profiles: { id, firstname, lastname, avatar_url }, jobs: { title } }
  */
 
-export function MessagingSheet({ open, onClose, application, companyId }) {
+export function MessagingSheet({ open, onClose, application, companyId, meId, recipient, emptyHint }) {
+  // Expéditeur : l'entreprise (par défaut) ou le candidat (meId + recipient)
+  const me = meId ?? companyId;
   const [messages, setMessages] = useState([]);
   const [newMsg, setNewMsg] = useState("");
   const [sending, setSending] = useState(false);
@@ -29,8 +33,9 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
   const typingStopTimeoutRef = useRef(null);
 
   const applyId = application?.id;
-  const candidateId = application?.profiles?.id ?? application?.candidate_id ?? null;
-  const candidateName = `${application?.profiles?.firstname ?? ""} ${application?.profiles?.lastname ?? ""}`.trim();
+  const otherId = recipient?.id ?? application?.profiles?.id ?? application?.candidate_id ?? null;
+  const otherName =
+    recipient?.name ?? `${application?.profiles?.firstname ?? ""} ${application?.profiles?.lastname ?? ""}`.trim();
 
   // ── Scroll to bottom helper ───────────────────────────────────────────────
   function scrollToBottom(animated = true) {
@@ -45,11 +50,11 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
 
   // ── Présence : upsert toutes les 3s + cleanup à la fermeture ─────────────
   useEffect(() => {
-    if (!open || !applyId || !companyId) return;
+    if (!open || !applyId || !me) return;
 
     const upsertPresence = () =>
       supabase.from("user_presence").upsert({
-        user_id: companyId,
+        user_id: me,
         apply_id: applyId,
         last_seen: new Date().toISOString(),
       });
@@ -62,21 +67,21 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       supabase
         .from("user_presence")
         .delete()
-        .eq("user_id", companyId)
+        .eq("user_id", me)
         .eq("apply_id", applyId)
         .then(() => undefined);
     };
-  }, [open, applyId, companyId]);
+  }, [open, applyId, me]);
 
   // ── Broadcast channel : typing / online / offline ─────────────────────────
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrollToBottom is stable
   useEffect(() => {
-    if (!open || !applyId || !companyId) return;
+    if (!open || !applyId || !me) return;
 
     const broadcastChannel = supabase
       .channel(`conv-${applyId}`)
       .on("broadcast", { event: "typing" }, (payload) => {
-        if (payload.payload?.sender_id === companyId) return;
+        if (payload.payload?.sender_id === me) return;
         setIsTyping(true);
         if (typingStopTimeoutRef.current) clearTimeout(typingStopTimeoutRef.current);
         typingStopTimeoutRef.current = setTimeout(async () => {
@@ -96,7 +101,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
         }, 3500);
       })
       .on("broadcast", { event: "typing_stop" }, (payload) => {
-        if (payload.payload?.sender_id === companyId) return;
+        if (payload.payload?.sender_id === me) return;
         if (typingStopTimeoutRef.current) clearTimeout(typingStopTimeoutRef.current);
         setIsTyping(false);
 
@@ -125,7 +130,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
 
           if (data.length > knownCount) {
             // Nouveau message trouvé
-            const unread = data.filter((m) => m.sender_id !== companyId && !m.is_read);
+            const unread = data.filter((m) => m.sender_id !== me && !m.is_read);
             if (unread.length > 0) {
               supabase
                 .from("messages")
@@ -146,7 +151,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
         tryFetch();
       })
       .on("broadcast", { event: "new_message" }, (payload) => {
-        if (payload.payload?.message?.sender_id === companyId) return;
+        if (payload.payload?.message?.sender_id === me) return;
         const incomingMsg = payload.payload?.message;
         if (!incomingMsg) return;
         setIsTyping(false);
@@ -169,7 +174,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
           broadcastChannel.send({
             type: "broadcast",
             event: "online",
-            payload: { sender_id: companyId },
+            payload: { sender_id: me },
           });
         }
       });
@@ -178,18 +183,18 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       broadcastChannelRef.current?.send({
         type: "broadcast",
         event: "offline",
-        payload: { sender_id: companyId },
+        payload: { sender_id: me },
       });
       broadcastChannelRef.current = null;
       if (typingStopTimeoutRef.current) clearTimeout(typingStopTimeoutRef.current);
       supabase.removeChannel(broadcastChannel);
     };
-  }, [open, applyId, companyId]);
+  }, [open, applyId, me]);
 
   // ── Chargement initial + realtime (INSERT + UPDATE) ───────────────────────
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrollToBottom is stable
   useEffect(() => {
-    if (!open || !applyId || !companyId) return;
+    if (!open || !applyId || !me) return;
 
     async function loadMessages() {
       const { data } = await supabase
@@ -204,7 +209,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       scrollToBottom(false);
 
       // Marquer les messages du candidat comme lus
-      const unread = msgs.filter((m) => m.sender_id !== companyId && !m.is_read);
+      const unread = msgs.filter((m) => m.sender_id !== me && !m.is_read);
       if (unread.length > 0) {
         supabase
           .from("messages")
@@ -220,7 +225,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       supabase
         .from("notifications")
         .update({ is_read: true, read_at: new Date().toISOString() })
-        .eq("recipient_id", companyId)
+        .eq("recipient_id", me)
         .eq("entity_type", "message")
         .eq("entity_id", applyId)
         .or("is_read.is.false,is_read.is.null")
@@ -243,7 +248,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
           const newMsg = payload.new;
 
           // Si message du candidat → désactiver indicateur + marquer lu
-          if (newMsg.sender_id !== companyId) {
+          if (newMsg.sender_id !== me) {
             setIsTyping(false);
             if (typingStopTimeoutRef.current) clearTimeout(typingStopTimeoutRef.current);
 
@@ -291,12 +296,12 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [open, applyId, companyId]);
+  }, [open, applyId, me]);
 
   // ── Polling de secours (si postgres_changes ne reçoit pas) ───────────────
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrollToBottom is stable
   useEffect(() => {
-    if (!open || !applyId || !companyId) return;
+    if (!open || !applyId || !me) return;
 
     const interval = setInterval(async () => {
       const { data } = await supabase
@@ -312,7 +317,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
         if (data.length <= prev.filter((m) => !String(m.id).startsWith("temp_")).length) return prev;
 
         // Marquer les messages reçus comme lus
-        const unread = data.filter((m) => m.sender_id !== companyId && !m.is_read);
+        const unread = data.filter((m) => m.sender_id !== me && !m.is_read);
         if (unread.length > 0) {
           supabase
             .from("messages")
@@ -333,11 +338,11 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [open, applyId, companyId]);
+  }, [open, applyId, me]);
 
   // ── Envoi de message ──────────────────────────────────────────────────────
   async function sendMessage() {
-    if (!newMsg.trim() || sending || !companyId || !applyId) return;
+    if (!newMsg.trim() || sending || !me || !applyId) return;
 
     const content = newMsg.trim();
     const tempId = `temp_${Date.now()}`;
@@ -350,7 +355,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       {
         id: tempId,
         apply_id: applyId,
-        sender_id: companyId,
+        sender_id: me,
         content,
         created_at: new Date().toISOString(),
         is_read: false,
@@ -366,7 +371,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
     broadcastChannelRef.current?.send({
       type: "broadcast",
       event: "typing_stop",
-      payload: { sender_id: companyId },
+      payload: { sender_id: me },
     });
 
     setSending(true);
@@ -375,7 +380,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
         .from("messages")
         .insert({
           apply_id: applyId,
-          sender_id: companyId,
+          sender_id: me,
           content,
           is_read: false,
         })
@@ -393,7 +398,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       // Remplacer l'optimiste si le realtime ne l'a pas déjà fait
       setMessages((prev) => prev.map((m) => (m.id === tempId ? insertedMsg : m)));
       pendingOptimisticRef.current = null;
-      logActivity(companyId, "message_send", { applicationId: applyId });
+      logActivity(me, "message_send", { applicationId: applyId });
 
       // Broadcaster pour que le candidat reçoive immédiatement
       broadcastChannelRef.current?.send({
@@ -403,13 +408,13 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       });
 
       // ── Notification groupée pour le candidat ───────────────────────
-      if (!candidateId) return;
+      if (!otherId) return;
 
       // Vérifier si le candidat est actif sur cette conversation
       const { data: presenceData } = await supabase
         .from("user_presence")
         .select("apply_id")
-        .eq("user_id", candidateId)
+        .eq("user_id", otherId)
         .eq("apply_id", applyId)
         .gte("last_seen", new Date(Date.now() - 5000).toISOString())
         .single();
@@ -418,7 +423,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
 
       // Supprimer les anciennes notifications de cette conversation
       await supabase.rpc("delete_conversation_notifications", {
-        p_recipient_id: candidateId,
+        p_recipient_id: otherId,
         p_apply_id: applyId,
       });
 
@@ -427,15 +432,15 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
         .from("messages")
         .select("id")
         .eq("apply_id", applyId)
-        .eq("sender_id", companyId)
+        .eq("sender_id", me)
         .or("is_read.is.false,is_read.is.null");
 
       const msgCount = unreadMsgs?.length ?? 1;
       const body = msgCount > 1 ? `${msgCount} nouveaux messages` : "Nouveau message";
 
       await supabase.from("notifications").insert({
-        actor_id: companyId,
-        recipient_id: candidateId,
+        actor_id: me,
+        recipient_id: otherId,
         type: "message",
         title: application?.jobs?.title ?? "Nouveau message",
         entity_type: "message",
@@ -456,14 +461,14 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       broadcastChannelRef.current?.send({
         type: "broadcast",
         event: "typing",
-        payload: { sender_id: companyId },
+        payload: { sender_id: me },
       });
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {
         broadcastChannelRef.current?.send({
           type: "broadcast",
           event: "typing_stop",
-          payload: { sender_id: companyId },
+          payload: { sender_id: me },
         });
         typingTimeoutRef.current = null;
       }, 3000);
@@ -475,7 +480,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       broadcastChannelRef.current?.send({
         type: "broadcast",
         event: "typing_stop",
-        payload: { sender_id: companyId },
+        payload: { sender_id: me },
       });
     }
   }
@@ -484,10 +489,10 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
     <ChatSheet
       open={open}
       onOpenChange={(v) => !v && onClose()}
-      title={candidateName || "Candidat"}
+      title={otherName || "Candidat"}
       subtitle={application?.jobs?.title}
-      avatarUrl={application?.profiles?.avatar_url}
-      meId={companyId}
+      avatarUrl={recipient ? recipient.avatarUrl : application?.profiles?.avatar_url}
+      meId={me}
       loading={!loaded}
       typing={isTyping}
       messages={messages.map((m) => ({
@@ -501,7 +506,7 @@ export function MessagingSheet({ open, onClose, application, companyId }) {
       draft={newMsg}
       onDraftChange={handleTyping}
       onSend={sendMessage}
-      emptyHint="Écrivez au candidat : il recevra une notification dans l'app WeSafe."
+      emptyHint={emptyHint ?? "Écrivez au candidat : il recevra une notification dans l'app WeSafe."}
     />
   );
 }

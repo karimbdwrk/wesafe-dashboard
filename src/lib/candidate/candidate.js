@@ -1,7 +1,7 @@
 /**
  * Espace candidat du site (/dashboard/candidat) : libellés et lectures.
- * Le candidat consulte ses candidatures, ses formations et son profil ;
- * postuler, la messagerie et la signature de contrat restent dans l'app
+ * Le candidat consulte ses candidatures, ses documents, ses formations et son
+ * profil ; postuler, photographier un document et signer restent dans l'app
  * (mêmes règles métier que wesafe-app : cycle de statut, débutants…).
  */
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -78,12 +78,59 @@ export async function fetchMyApplications(candidateId) {
   return data ?? [];
 }
 
+/**
+ * Conversations avec les centres, par réservation : le centre a-t-il écrit,
+ * et combien de messages non lus.
+ */
+export async function fetchBookingMessaging(candidateId, bookingIds) {
+  if (!bookingIds.length) return {};
+  const { data } = await supabase
+    .from("training_booking_messages")
+    .select("booking_id, sender_id, is_read")
+    .in("booking_id", bookingIds);
+  const byBooking = {};
+  for (const m of data ?? []) {
+    if (!byBooking[m.booking_id]) byBooking[m.booking_id] = { exists: true, centerHasWritten: false, unread: 0 };
+    const entry = byBooking[m.booking_id];
+    if (m.sender_id !== candidateId) {
+      entry.centerHasWritten = true;
+      if (!m.is_read) entry.unread += 1;
+    }
+  }
+  return byBooking;
+}
+
+/** Une candidature du candidat, avec son historique de statut et ses contrats. */
+export async function fetchMyApplication(candidateId, applicationId) {
+  const { data, error } = await supabase
+    .from("applications")
+    .select(
+      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, postcode, contract_type, isLastMinute, status), companies(id, name, logo_url, subscription_status), contracts(id, isSigned, isProSigned, generated_at), application_status_events(id, status, created_at, updated_by)",
+    )
+    .eq("id", applicationId)
+    .eq("candidate_id", candidateId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Messages non lus envoyés par l'entreprise sur une candidature. */
+export async function countUnreadMessages(candidateId, applicationId) {
+  const { count } = await supabase
+    .from("messages")
+    .select("id", { count: "exact", head: true })
+    .eq("apply_id", applicationId)
+    .neq("sender_id", candidateId)
+    .or("is_read.is.false,is_read.is.null");
+  return count ?? 0;
+}
+
 /** Réservations de formation du candidat. */
 export async function fetchMyBookings(candidateId) {
   const { data, error } = await supabase
     .from("training_bookings")
     .select(
-      "id, status, cancelled_by, created_at, payment_status, payment_method, payment_note, payment_updated_at, training_sessions(id, start_date, end_date, schedule_details, trainings(id, title, location_type, city, training_centers(name, phone)))",
+      "id, status, cancelled_by, created_at, payment_status, payment_method, payment_note, payment_updated_at, training_sessions(id, start_date, end_date, schedule_details, trainings(id, title, location_type, city, training_centers(id, name, phone, subscription_status)))",
     )
     .eq("candidate_id", candidateId)
     .order("created_at", { ascending: false });
@@ -115,6 +162,44 @@ export async function fetchMyProfile(candidateId) {
   return {
     profile,
     recyclingAlerts: recyclingError ? null : !!recycling?.recycling_alerts,
+    documents: {
+      cnaps: cnaps.data ?? [],
+      diplomas: diplomas.data ?? [],
+      certifications: certifications.data ?? [],
+    },
+  };
+}
+
+/** Dossier du candidat : statut du profil, identité, sécurité sociale, métiers et documents pro. */
+export async function fetchMyDocuments(candidateId) {
+  const docCols = "id, type, status, issued_at, expires_at, document_url, created_at";
+  const [{ data: profile, error }, cnaps, diplomas, certifications] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select(
+        "id, profile_status, reject_message, is_beginner, job_categories, driving_licenses, id_type, id_verification_status, id_validity_date, national_id_front_url, national_id_back_url, passport_url, residence_permit_front_url, residence_permit_back_url, social_security_verification_status, social_security_doc_type, social_security_document_url",
+      )
+      .eq("id", candidateId)
+      .single(),
+    supabase
+      .from("user_cnaps_cards")
+      .select(`${docCols}, number`)
+      .eq("user_id", candidateId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("user_diplomas")
+      .select("id, type, status, obtained_at, expires_at, document_url, created_at")
+      .eq("user_id", candidateId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("user_certifications")
+      .select(docCols)
+      .eq("user_id", candidateId)
+      .order("created_at", { ascending: false }),
+  ]);
+  if (error) throw error;
+  return {
+    profile,
     documents: {
       cnaps: cnaps.data ?? [],
       diplomas: diplomas.data ?? [],

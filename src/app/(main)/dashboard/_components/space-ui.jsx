@@ -125,7 +125,7 @@ const ROW =
  * Ligne de liste. `href` → lien avec chevron ; sinon contenu statique.
  * Le surlignage apparaît dès l'appui (active), sans attendre le relâchement.
  */
-export function ListRow({ href, icon: Icon, iconTone, title, subtitle, trailing, children, locked, className }) {
+export function ListRow({ href, icon: Icon, iconTone, title, subtitle, trailing, children, locked, className, id }) {
   const body = (
     <>
       {Icon && (
@@ -149,7 +149,7 @@ export function ListRow({ href, icon: Icon, iconTone, title, subtitle, trailing,
   );
 
   return (
-    <li>
+    <li id={id} className={id ? "scroll-mt-24" : undefined}>
       {href && !locked ? (
         <Link
           href={href}

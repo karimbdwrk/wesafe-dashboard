@@ -883,9 +883,16 @@ export default function MyApplicationsPage() {
       .order("created_at", { ascending: false });
     const apps = data ?? [];
     setApplications(apps);
-    if (apps.length) {
-      setSelectedApp(apps[0]);
-      await loadStatusEvents(apps[0].id);
+    // Lien d'un email (/go/candidature/<id>) : candidature ouverte directement
+    const wanted = new URLSearchParams(window.location.search).get("id");
+    const target = (wanted && apps.find((a) => a.id === wanted)) || apps[0];
+    if (target) {
+      setSelectedApp(target);
+      if (target.id === wanted) {
+        setMobileOpen(true);
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      await loadStatusEvents(target.id);
     }
     setLoading(false);
   }
@@ -998,6 +1005,7 @@ export default function MyApplicationsPage() {
             status: "confirmed",
             jobTitle: target.jobs?.title ?? "",
             recipientType: "candidate",
+            applicationId: target.id,
           },
         })
         .catch(() => {

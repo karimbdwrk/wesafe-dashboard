@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { Briefcase, ClipboardList, GraduationCap, Search, UserCircle } from "lucide-react";
+import { Briefcase, ClipboardList, FileText, GraduationCap, Presentation, Search, UserCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -115,7 +115,7 @@ export default function CandidateHomePage() {
             {recent.map((a) => (
               <ListRow
                 key={a.id}
-                href={a.jobs?.id && a.jobs.status !== "archived" ? `/jobs/${a.jobs.id}` : undefined}
+                href={`/dashboard/candidat/candidatures/${a.id}`}
                 icon={ClipboardList}
                 title={a.jobs?.title ?? "Offre supprimée"}
                 subtitle={[a.companies?.name, a.jobs?.city].filter(Boolean).join(" · ")}
@@ -158,6 +158,18 @@ export default function CandidateHomePage() {
             subtitle="SSIAP, SST, APS, recyclages…"
           />
           <ListRow
+            href="/dashboard/candidat/documents"
+            icon={FileText}
+            title="Mes documents"
+            subtitle="Suivi de la vérification de votre dossier"
+          />
+          <ListRow
+            href="/dashboard/candidat/formateur"
+            icon={Presentation}
+            title="Espace formateur"
+            subtitle="Spécialités, justificatifs, centres et invitations"
+          />
+          <ListRow
             href="/dashboard/candidat/profil"
             icon={UserCircle}
             title="Mon profil"
@@ -166,9 +178,7 @@ export default function CandidateHomePage() {
         </ListGroup>
       </div>
 
-      <AppOnlyNote>
-        Postulez en un geste, échangez avec les recruteurs, signez vos contrats et envoyez vos documents depuis l'app.
-      </AppOnlyNote>
+      <AppOnlyNote>Postulez en un geste, signez vos contrats et photographiez vos documents depuis l'app.</AppOnlyNote>
     </div>
   );
 }

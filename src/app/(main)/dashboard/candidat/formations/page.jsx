@@ -1,15 +1,17 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { GraduationCap, Search } from "lucide-react";
+import { GraduationCap, MessageCircle, Search } from "lucide-react";
 
 import { PaymentHistory, PaymentSummary } from "@/components/training/booking-payment";
 import { Button } from "@/components/ui/button";
-import { currentCandidateId, fetchMyBookings } from "@/lib/candidate/candidate";
+import { centerHasMessaging } from "@/constants/centerPlans";
+import { currentCandidateId, fetchBookingMessaging, fetchMyBookings } from "@/lib/candidate/candidate";
 import { BOOKING_STATUS, formatSessionDates, locationLabel, todayISO } from "@/lib/training/catalog";
+import { cn } from "@/lib/utils";
 
 import {
   EmptyState,
@@ -20,15 +22,37 @@ import {
   SectionTitle,
   StatusPill,
 } from "../../_components/space-ui";
+import { BookingChat } from "../../centre/reservations/_components/booking-chat";
 import { AppOnlyNote } from "../_components/app-only-note";
 
-function BookingRow({ booking }) {
+/** Accès à la conversation avec le centre (mêmes règles que l'app). */
+function BookingMessaging({ booking, info, active, onOpen }) {
+  const planOk = centerHasMessaging(booking.training_sessions?.trainings?.training_centers?.subscription_status);
+  if (!info?.exists && !(active && planOk)) return null;
+  return (
+    <li className="-mt-1 px-4 pb-4 pl-[3.75rem]" style={{ borderTopWidth: 0 }}>
+      <Button variant="outline" size="sm" className="rounded-full" onClick={onOpen}>
+        <MessageCircle className="mr-1.5 size-3.5" aria-hidden="true" />
+        Messagerie avec le centre
+        {info?.unread > 0 && (
+          <span className="ml-1.5 rounded-full bg-primary px-1.5 text-primary-foreground text-xs tabular-nums">
+            {info.unread}
+          </span>
+        )}
+      </Button>
+    </li>
+  );
+}
+
+function BookingRow({ booking, focused }) {
   const s = booking.training_sessions;
   const t = s?.trainings;
   const place = t?.location_type === "remote" ? locationLabel("remote") : t?.city;
   return (
     <ListRow
       href={t?.id ? `/formations/${t.id}` : undefined}
+      id={`booking-${booking.id}`}
+      className={cn(focused && "bg-primary/5")}
       icon={GraduationCap}
       title={t?.title ?? "Formation"}
       subtitle={[
@@ -72,19 +96,66 @@ function BookingPayment({ booking, active }) {
 
 export default function CandidateTrainingsPage() {
   const [bookings, setBookings] = useState(null);
+  const [me, setMe] = useState(null);
+  const [messaging, setMessaging] = useState({});
+  const [chatBooking, setChatBooking] = useState(null);
+  // Ouverture séparée : la conversation garde son contenu pendant la fermeture
+  const [chatOpen, setChatOpen] = useState(false);
+  const [focusId, setFocusId] = useState(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setBookings(await fetchMyBookings(await currentCandidateId()));
-      } catch (e) {
-        console.error("[candidat] formations :", e);
-        setBookings([]);
-      }
-    })();
+  const load = useCallback(async () => {
+    try {
+      const id = await currentCandidateId();
+      const list = await fetchMyBookings(id);
+      setMe(id);
+      setBookings(list);
+      setMessaging(
+        await fetchBookingMessaging(
+          id,
+          list.map((b) => b.id),
+        ),
+      );
+    } catch (e) {
+      console.error("[candidat] formations :", e);
+      setBookings([]);
+    }
   }, []);
 
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Lien d'un email (/go/notification/…) : ?id=<réservation>[&chat=1]
+  useEffect(() => {
+    if (!bookings || focusId !== null) return;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    setFocusId(id ?? "");
+    const b = id && bookings.find((x) => x.id === id);
+    if (!b) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (params.get("chat")) {
+      setChatBooking(b);
+      setChatOpen(true);
+    }
+    setTimeout(() => document.getElementById(`booking-${id}`)?.scrollIntoView({ block: "center" }), 100);
+  }, [bookings, focusId]);
+
+  const clearUnread = useCallback(
+    (bookingId) => setMessaging((m) => (m[bookingId] ? { ...m, [bookingId]: { ...m[bookingId], unread: 0 } } : m)),
+    [],
+  );
+
   if (!bookings) return <PageSkeleton />;
+
+  const openChat = (b) => {
+    setChatBooking(b);
+    setChatOpen(true);
+  };
+  const chatCenter = chatBooking?.training_sessions?.trainings?.training_centers;
+  const chatInfo = chatBooking ? messaging[chatBooking.id] : null;
+  const chatPlanOk = centerHasMessaging(chatCenter?.subscription_status);
+  const chatCanWrite = chatPlanOk && (chatBooking?.status === "confirmed" || !!chatInfo?.centerHasWritten);
 
   const today = todayISO();
   const upcoming = bookings.filter(
@@ -126,7 +197,8 @@ export default function CandidateTrainingsPage() {
               <ListGroup>
                 {upcoming.map((b) => (
                   <Fragment key={b.id}>
-                    <BookingRow booking={b} />
+                    <BookingRow booking={b} focused={focusId === b.id} />
+                    <BookingMessaging booking={b} info={messaging[b.id]} active onOpen={() => openChat(b)} />
                     <BookingPayment booking={b} active />
                   </Fragment>
                 ))}
@@ -139,7 +211,8 @@ export default function CandidateTrainingsPage() {
               <ListGroup>
                 {past.map((b) => (
                   <Fragment key={b.id}>
-                    <BookingRow booking={b} />
+                    <BookingRow booking={b} focused={focusId === b.id} />
+                    <BookingMessaging booking={b} info={messaging[b.id]} onOpen={() => openChat(b)} />
                     <BookingPayment booking={b} />
                   </Fragment>
                 ))}
@@ -149,7 +222,30 @@ export default function CandidateTrainingsPage() {
         </>
       )}
 
-      <AppOnlyNote>Réservez une session, annulez une réservation et échangez avec le centre depuis l'app.</AppOnlyNote>
+      <AppOnlyNote>Réservez une session ou annulez une réservation depuis l'app WeSafe.</AppOnlyNote>
+
+      {chatBooking && me && (
+        <BookingChat
+          booking={chatBooking}
+          meId={me}
+          title={chatCenter?.name ?? "Centre de formation"}
+          open={chatOpen}
+          onOpenChange={(open) => {
+            setChatOpen(open);
+            if (!open) load();
+          }}
+          onRead={clearUnread}
+          canWrite={chatCanWrite}
+          lockedNote={
+            !chatPlanOk
+              ? "La messagerie n'est pas disponible avec ce centre."
+              : ["pending"].includes(chatBooking.status)
+                ? "Vous pourrez écrire au centre dès qu'il aura confirmé votre inscription, ou répondre s'il vous écrit."
+                : "Cette inscription n'est plus active : la conversation est en lecture seule."
+          }
+          emptyHint="Posez votre question au centre : il recevra une notification."
+        />
+      )}
     </div>
   );
 }

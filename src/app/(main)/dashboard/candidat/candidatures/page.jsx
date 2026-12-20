@@ -92,7 +92,7 @@ export default function CandidateApplicationsPage() {
 
       {toSign > 0 && (
         <AppOnlyNote title={toSign > 1 ? `${toSign} contrats à signer` : "Un contrat à signer"}>
-          Ouvrez l'app WeSafe pour relire et signer votre contrat avec le code reçu par email.
+          Relisez votre contrat ici, puis signez-le dans l'app WeSafe avec le code reçu par email.
         </AppOnlyNote>
       )}
 
@@ -150,7 +150,7 @@ export default function CandidateApplicationsPage() {
               {list.map((a) => (
                 <ListRow
                   key={a.id}
-                  href={a.jobs?.id && a.jobs.status !== "archived" ? `/jobs/${a.jobs.id}` : undefined}
+                  href={`/dashboard/candidat/candidatures/${a.id}`}
                   icon={ClipboardList}
                   title={a.jobs?.title ?? "Offre supprimée"}
                   subtitle={[
