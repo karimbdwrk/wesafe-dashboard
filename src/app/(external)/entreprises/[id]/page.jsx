@@ -8,8 +8,9 @@ import { ArrowLeft, BadgeCheck, Briefcase, Building2, MapPin } from "lucide-reac
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { hasVerifiedBadge } from "@/lib/company-plans";
 import { OG_IMAGE } from "@/lib/seo";
+import { excerpt, hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { supabase } from "@/lib/supabase/supabaseClient";
-import { excerpt, PUBLIC_SITE_URL } from "@/lib/training/public";
+import { PUBLIC_SITE_URL } from "@/lib/training/public";
 
 import { CompanyJobs } from "./_components/company-jobs";
 
@@ -61,14 +62,17 @@ export async function generateMetadata({ params }) {
   if (!company) return { title: "Entreprise introuvable", robots: { index: false } };
 
   const title = `${company.name}${company.city ? ` — entreprise de sécurité à ${company.city}` : " — entreprise de sécurité"}`;
-  const description =
-    excerpt(company.description) ||
-    `Offres d'emploi en sécurité privée de ${company.name}, publiées sur WeSafe. Postulez dans l'app.`;
+  const description = seoDescription(
+    company.description,
+    `Offres d'emploi en sécurité privée ${/^[aeiouyàâäéèêëîïôöûü]/i.test(company.name) ? "d'" : "de "}${company.name}${company.city ? ` à ${company.city}` : ""}, publiées sur WeSafe. Postulez dans l'app.`,
+  );
 
   return {
     title,
     description,
     alternates: { canonical: `/entreprises/${id}` },
+    // Fiche sans vraie présentation (vide, lorem ipsum…) : pas d'indexation tant qu'elle n'est pas complétée
+    ...(hasRealDescription(company.description) ? {} : { robots: { index: false, follow: true } }),
     openGraph: {
       title,
       description,
@@ -94,7 +98,7 @@ export default async function EntreprisePage({ params }) {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: company.name,
-    description: excerpt(company.description, 500) || undefined,
+    description: hasRealDescription(company.description) ? excerpt(company.description, 500) : undefined,
     url: `${PUBLIC_SITE_URL}/entreprises/${id}`,
     logo: company.logo_url ?? undefined,
     address: company.city

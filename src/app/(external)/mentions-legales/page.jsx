@@ -97,7 +97,12 @@ export default function MentionsLegalesPage() {
                     ["SIRET", "984 566 083 00015"],
                     ["RCS", "Créteil B 984 566 083"],
                     ["N° TVA intracommunautaire", "FR52984566083"],
-                    ["Téléphone", <Placeholder key="tel">[À compléter]</Placeholder>],
+                    [
+                      "Téléphone",
+                      <a key="tel" href="tel:+33756944060" className="text-primary underline-offset-2 hover:underline">
+                        +33 7 56 94 40 60
+                      </a>,
+                    ],
                     [
                       "Adresse e-mail",
                       <a

@@ -7,6 +7,7 @@ import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Globe, Mail, MapPin, 
 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { OG_IMAGE } from "@/lib/seo";
+import { hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { FUNDING_OPTIONS, formatPrice, formatSessionDates, locationLabel } from "@/lib/training/catalog";
 import {
   excerpt,
@@ -22,6 +23,25 @@ const getTraining = cache(fetchPublicTraining);
 
 const COURSE_MODE = { onsite: "onsite", remote: "online", hybrid: "blended" };
 
+/**
+ * Résumé construit à partir des données de la formation, quand sa description
+ * n'est pas exploitable : « Formation SST à Bordeaux par NextSkill : 14 h,
+ * 500 €, prochaine session le 21/12/2026. Réservez sur WeSafe. »
+ */
+function trainingSummary(training) {
+  const label = training.training_categories?.label ?? training.title;
+  const place = training.location_type === "remote" ? "à distance" : training.city ? `à ${training.city}` : null;
+  const center = training.training_centers?.name;
+  const next = training.openSessions?.[0]?.start_date;
+  const details = [
+    training.duration_hours ? `${Number(training.duration_hours).toLocaleString("fr-FR")} h` : null,
+    formatPrice(training.price_cents) || null,
+    next ? `prochaine session le ${new Date(next).toLocaleDateString("fr-FR")}` : null,
+  ].filter(Boolean);
+  const head = ["Formation", label, place, center ? `par ${center}` : null].filter(Boolean).join(" ");
+  return `${head}${details.length ? ` : ${details.join(", ")}` : ""}. Réservez sur WeSafe.`;
+}
+
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const training = await getTraining(id);
@@ -30,9 +50,7 @@ export async function generateMetadata({ params }) {
   const center = training.training_centers;
   const place = training.location_type === "remote" ? "à distance" : training.city;
   const title = `${training.title}${place ? ` ${place === "à distance" ? place : `à ${place}`}` : ""}`;
-  const description =
-    excerpt(training.description) ||
-    `Formation ${training.training_categories?.label ?? training.title} proposée par ${center?.name ?? "un centre vérifié"}. Réservez votre session dans l'app WeSafe.`;
+  const description = seoDescription(training.description, trainingSummary(training));
 
   return {
     title,
@@ -77,7 +95,9 @@ function courseJsonLd(training) {
     "@context": "https://schema.org",
     "@type": "Course",
     name: training.title,
-    description: excerpt(training.description, 500) || training.title,
+    description: hasRealDescription(training.description)
+      ? excerpt(training.description, 500)
+      : trainingSummary(training),
     url: `${PUBLIC_SITE_URL}/formations/${training.id}`,
     provider,
     inLanguage: "fr",

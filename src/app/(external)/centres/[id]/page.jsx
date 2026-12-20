@@ -8,6 +8,7 @@ import { ArrowLeft, BadgeCheck, Building2, Globe, GraduationCap, Mail, MapPin, P
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
 import { OG_IMAGE } from "@/lib/seo";
+import { hasRealDescription, schemaEmail, schemaPhone, seoDescription } from "@/lib/seo/text";
 import {
   excerpt,
   fetchPublicCategories,
@@ -27,14 +28,17 @@ export async function generateMetadata({ params }) {
   if (!center) return { title: "Centre introuvable", robots: { index: false } };
 
   const title = `${center.name}${center.city ? ` — centre de formation à ${center.city}` : " — centre de formation"}`;
-  const description =
-    excerpt(center.description) ||
-    `Formations en sécurité privée proposées par ${center.name}, centre vérifié par WeSafe. Réservez votre session dans l'app.`;
+  const description = seoDescription(
+    center.description,
+    `Formations en sécurité privée proposées par ${center.name}${center.city ? ` à ${center.city}` : ""}, centre vérifié par WeSafe. Réservez votre session dans l'app.`,
+  );
 
   return {
     title,
     description,
     alternates: { canonical: `/centres/${id}` },
+    // Fiche sans vraie présentation (vide, lorem ipsum…) : pas d'indexation tant qu'elle n'est pas complétée
+    ...(hasRealDescription(center.description) ? {} : { robots: { index: false, follow: true } }),
     openGraph: {
       title,
       description,
@@ -61,12 +65,13 @@ export default async function CentrePage({ params }) {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
     name: center.name,
-    description: excerpt(center.description, 500) || undefined,
+    description: hasRealDescription(center.description) ? excerpt(center.description, 500) : undefined,
     url: `${PUBLIC_SITE_URL}/centres/${id}`,
     sameAs: center.website ? [websiteHref(center.website)] : undefined,
     logo: center.logo_url ?? undefined,
-    telephone: center.phone ?? undefined,
-    email: center.email ?? undefined,
+    // Contacts vérifiables seulement : numéro français valide, e-mail du domaine du site web
+    telephone: schemaPhone(center.phone),
+    email: schemaEmail(center.email, center.website),
     address: center.city
       ? {
           "@type": "PostalAddress",

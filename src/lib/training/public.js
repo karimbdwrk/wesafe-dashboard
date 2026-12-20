@@ -139,13 +139,8 @@ const isUuid = (v) =>
 export const formatAddress = (row) =>
   [row?.street, [row?.postcode, row?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
-/** Texte court pour les descriptions SEO. */
-export const excerpt = (text, max = 160) => {
-  const clean = String(text ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
-};
+/** Texte court pour les descriptions SEO (voir src/lib/seo/text.js). */
+export { excerpt } from "@/lib/seo/text";
 
 /** Lien externe sûr : toujours en http(s), même si le centre a saisi « monsite.fr ». */
 export const websiteHref = (url) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
