@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: article.title,
     description: article.excerpt ?? `Article du blog WeSafe : ${article.title}.`,
     path: `/blog/${slug}`,
-    image: article.cover_image,
+    // Image de partage : opengraph-image.tsx / twitter-image.tsx (titre + catégorie), prioritaires
     type: "article",
     openGraph: {
       publishedTime: article.published_at ?? undefined,
