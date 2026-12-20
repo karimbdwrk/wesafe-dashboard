@@ -116,7 +116,7 @@ export default function CGVPage() {
         </aside>
 
         {/* Contenu principal */}
-        <main className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-8">
+        <article className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-8">
           {/* ── Art. 1 ── */}
           <section id="art1">
             <SectionTitle id="art1">Article 1 – Objet et champ d&apos;application</SectionTitle>
@@ -769,7 +769,7 @@ Date : ___________
               Politique de confidentialité
             </Link>
           </div>
-        </main>
+        </article>
       </div>
     </div>
   );

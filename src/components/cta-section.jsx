@@ -16,7 +16,7 @@ export function CtaSection() {
           <AmbientBackground />
 
           <div className="relative mx-auto max-w-2xl px-8 pt-14 pb-12 text-center md:px-12 md:pt-20">
-            <h2 className="text-balance text-title text-foreground">La sécurité privée recrute ici.</h2>
+            <h2 className="text-balance text-title text-foreground">Rejoignez WeSafe.</h2>
             <p className="mt-4 text-body-lg text-muted-foreground">
               Téléchargez l&apos;application gratuitement. Entreprises et centres de formation, inscrivez-vous aussi
               depuis le site.

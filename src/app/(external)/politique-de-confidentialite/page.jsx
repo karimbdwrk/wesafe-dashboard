@@ -147,7 +147,7 @@ export default function PolitiqueConfidentialitePage() {
         </aside>
 
         {/* Contenu principal */}
-        <main className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-8">
+        <article className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-8">
           <CardRgpd>
             <strong>Résumé accessible :</strong> WeSafe collecte vos données uniquement pour faire fonctionner la
             plateforme de mise en relation et de formation dans le secteur de la sécurité privée. Certaines données sont
@@ -1347,7 +1347,7 @@ export default function PolitiqueConfidentialitePage() {
               Politique de confidentialité
             </Link>
           </div>
-        </main>
+        </article>
       </div>
     </div>
   );

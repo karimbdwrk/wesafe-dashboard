@@ -100,15 +100,16 @@ export default async function CentrePage({ params }) {
           </div>
           <div className="min-w-0 flex-1 space-y-3">
             <p className="text-muted-foreground text-xs uppercase tracking-wider">Centre de formation</p>
-            <h1 className="flex flex-wrap items-center gap-2 font-(family-name:--font-heading) font-bold text-3xl text-foreground">
-              {center.name}
+            {/* Badge à côté du titre, hors du H1 : le H1 ne contient que le nom */}
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-(family-name:--font-heading) font-bold text-3xl text-foreground">{center.name}</h1>
               {hasVerifiedBadge(center.subscription_status) && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 font-medium text-primary text-xs">
                   <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   Centre vérifié
                 </span>
               )}
-            </h1>
+            </div>
             {center.description && (
               <p className="whitespace-pre-line text-muted-foreground text-sm leading-7">{center.description}</p>
             )}

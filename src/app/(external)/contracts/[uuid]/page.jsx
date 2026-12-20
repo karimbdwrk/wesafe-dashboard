@@ -583,6 +583,7 @@ function SignContractDialog({
               status: "contract_signed_pro",
               jobTitle: contract.job_title ?? "",
               recipientType: "candidate",
+              applicationId,
             },
           });
           if (emailError) console.error("[send-recruitment-status-email] Erreur:", emailError);

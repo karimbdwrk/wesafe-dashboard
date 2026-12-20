@@ -75,7 +75,7 @@ export default function MentionsLegalesPage() {
         </aside>
 
         {/* Contenu principal */}
-        <main className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-8">
+        <article className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-8">
           {/* ── 1. Éditeur ── */}
           <section id="editeur" className="scroll-mt-20">
             <h2 className="mt-8 mb-4 border-border border-b pb-2 font-semibold text-foreground text-xl">1. Éditeur</h2>
@@ -421,7 +421,7 @@ export default function MentionsLegalesPage() {
               Politique de confidentialité
             </Link>
           </div>
-        </main>
+        </article>
       </div>
     </div>
   );
