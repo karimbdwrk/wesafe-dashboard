@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 
-import { BadgeCheck, Building2, MapPin, Sparkles, Zap } from "lucide-react";
+import { Award, BadgeCheck, Building2, Car, GraduationCap, Languages, MapPin, Sparkles, Zap } from "lucide-react";
 
 import { ApplyButton, WishButton } from "@/components/jobs/job-candidate-actions";
 import { ShareJobButton } from "@/components/jobs/share-job-button";
 import { getCategoryLabel } from "@/constants/categories";
+import { CERTIFICATIONS } from "@/constants/certifications";
+import { DIPLOMAS } from "@/constants/diplomas";
+import { DRIVING_LICENSES } from "@/constants/drivinglicences";
+import { languages as LANGUAGES } from "@/constants/languages";
 import { formatSalary } from "@/constants/salary";
 import { hasVerifiedBadge } from "@/lib/company-plans";
 import { cn } from "@/lib/utils";
@@ -57,6 +61,16 @@ export function jobSalary(job) {
 export function jobPlace(job) {
   return [job.city, job.department !== job.city ? job.department : null].filter(Boolean).join(", ") || job.region || "";
 }
+
+/** Sigle enregistré sur l'offre (« SST ») → { code, name } d'après le référentiel ; inconnu → sigle seul. */
+function describeAll(items, ref) {
+  return items.map((code) => {
+    const found = Object.values(ref).find((r) => r.acronym === code || r.name === code);
+    return found ? { code: found.acronym, name: found.name } : { code, name: null };
+  });
+}
+
+const languageName = (code) => LANGUAGES.find((l) => l.code === code)?.name ?? code;
 
 const shortDate = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
@@ -114,11 +128,21 @@ export function JobDetail({ job, className }) {
 
   const missions = parseList(job.missions);
   const profile = parseList(job.searched_profile);
+  const spokenLanguages = parseList(job.languages).map(languageName);
   const requirements = [
-    { title: "Diplômes", items: parseList(job.diplomas_required) },
-    { title: "Certifications", items: parseList(job.certifications_required) },
-    { title: "Permis", items: parseList(job.driving_licenses) },
-    { title: "Langues", items: parseList(job.languages) },
+    { title: "Diplômes", icon: GraduationCap, items: describeAll(parseList(job.diplomas_required), DIPLOMAS) },
+    {
+      title: "Certifications",
+      icon: Award,
+      items: describeAll(parseList(job.certifications_required), CERTIFICATIONS),
+    },
+    { title: "Permis", icon: Car, items: describeAll(parseList(job.driving_licenses), DRIVING_LICENSES) },
+    // Langues : noms en toutes lettres, sur une ligne
+    {
+      title: "Langues",
+      icon: Languages,
+      items: spokenLanguages.length ? [{ code: spokenLanguages.join(" · "), name: null }] : [],
+    },
   ].filter((g) => g.items.length > 0);
 
   const vacations = job.date_mode === "vacations" ? parseList(job.vacations) : [];
@@ -127,6 +151,13 @@ export function JobDetail({ job, className }) {
     : [job.start_date && shortDate(job.start_date), job.end_date && shortDate(job.end_date)]
         .filter(Boolean)
         .join(" → ");
+  // Début de mission pour l'encart Last Minute : « dès que possible », 1re vacation ou date de début
+  const firstDay = vacations[0]?.date ?? job.start_date;
+  const lastMinuteStart = job.start_date_asap
+    ? "dès que possible"
+    : firstDay
+      ? `le ${new Date(firstDay).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`
+      : null;
   const hours = [job.start_time?.slice(0, 5), job.end_time?.slice(0, 5)].filter(Boolean).join(" – ");
   const advantages = [
     job.packed_lunch && "Panier repas",
@@ -183,13 +214,8 @@ export function JobDetail({ job, className }) {
           {job.title}
         </h1>
 
-        {(job.isLastMinute || isSponsored(job) || job.category) && (
+        {(isSponsored(job) || job.category) && (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {job.isLastMinute && (
-              <Chip tone="primary">
-                <Zap className="size-3" aria-hidden="true" /> Last Minute
-              </Chip>
-            )}
             {isSponsored(job) && (
               <Chip tone="primary">
                 <Sparkles className="size-3" aria-hidden="true" /> Mise en avant
@@ -199,6 +225,8 @@ export function JobDetail({ job, className }) {
           </div>
         )}
       </header>
+
+      {job.isLastMinute && <LastMinuteNotice start={lastMinuteStart} />}
 
       {facts.length > 0 && (
         <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border border-border/70 bg-border/70 sm:grid-cols-4">
@@ -231,16 +259,32 @@ export function JobDetail({ job, className }) {
         {(profile.length > 0 || requirements.length > 0) && (
           <Section title="Profil recherché">
             {profile.length > 0 && <BulletList items={profile} />}
-            {requirements.map((g) => (
-              <div key={g.title} className="mt-4">
-                <p className="mb-2 text-[0.8125rem] text-muted-foreground">{g.title}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {g.items.map((item) => (
-                    <Chip key={item}>{item}</Chip>
-                  ))}
-                </div>
-              </div>
-            ))}
+            {requirements.length > 0 && (
+              <dl
+                className={cn(
+                  "grid gap-px overflow-hidden rounded-[20px] border border-border/70 bg-border/70 sm:grid-cols-2",
+                  profile.length > 0 && "mt-5",
+                )}
+              >
+                {requirements.map(({ title, icon: Icon, items }) => (
+                  // Rubrique seule sur sa ligne (nombre impair) : pleine largeur
+                  <div key={title} className="bg-card px-4 py-3.5 sm:last:odd:col-span-2">
+                    <dt className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+                      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                      {title}
+                    </dt>
+                    {items.map((item) => (
+                      <dd key={item.code} className="mt-2 first-of-type:mt-1.5">
+                        <p className="font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">{item.code}</p>
+                        {item.name && (
+                          <p className="text-[0.8125rem] text-muted-foreground leading-snug">{item.name}</p>
+                        )}
+                      </dd>
+                    ))}
+                  </div>
+                ))}
+              </dl>
+            )}
           </Section>
         )}
 
@@ -264,7 +308,15 @@ export function JobDetail({ job, className }) {
 
       {/* Action : barre translucide accrochée en bas de la zone de lecture, le texte défile dessous */}
       <div className="material-chrome sticky bottom-0 z-10 mt-10 -mx-6 flex items-center justify-between gap-4 border-border/60 border-t px-6 py-3 lg:-mx-10 lg:px-10">
-        <p className="text-[0.8125rem] text-muted-foreground">Publiée {relativeDate(job.created_at).toLowerCase()}</p>
+        <p className="flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
+          {job.isLastMinute && (
+            <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
+              <Zap className="size-3.5" aria-hidden="true" />
+              Last Minute ·
+            </span>
+          )}
+          Publiée {relativeDate(job.created_at).toLowerCase()}
+        </p>
         <ApplyButton job={job} />
       </div>
     </article>
@@ -272,6 +324,25 @@ export function JobDetail({ job, className }) {
 }
 
 /* ─── Briques ─── */
+
+/** Encart d'une mission Last Minute (urgente, début sous 7 jours) : ambre, comme dans la liste des offres. */
+function LastMinuteNotice({ start }) {
+  return (
+    <div className="mt-5 flex items-center gap-3.5 rounded-[20px] bg-amber-500/10 px-4 py-3.5 ring-1 ring-amber-500/25 ring-inset">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-[0_6px_16px_-6px_rgb(245_158_11/0.7)]">
+        <Zap className="size-5" fill="currentColor" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="font-semibold text-[0.9375rem] text-amber-950 tracking-[-0.01em] dark:text-amber-100">
+          Mission Last Minute
+        </p>
+        <p className="text-[0.8125rem] text-amber-900/75 leading-snug dark:text-amber-200/75">
+          Mission urgente, à pourvoir rapidement{start ? ` : début ${start}` : ""}.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function Section({ title, children }) {
   return (
