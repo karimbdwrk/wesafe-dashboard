@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAdminAccess } from "@/lib/admin-access";
 import { can } from "@/lib/admin-permissions";
+import { refreshPublicBlog } from "@/lib/blog";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -183,6 +184,7 @@ export function BlogAdmin() {
       toast.error("Le statut n'a pas pu être changé.", { description: error.message });
       return;
     }
+    refreshPublicBlog(article.slug);
     if (silent) return;
     toast.success(published ? "Article publié" : "Article repassé en brouillon", {
       description: article.title,
@@ -199,6 +201,7 @@ export function BlogAdmin() {
       return;
     }
     setArticles((prev) => prev.filter((a) => a.id !== target.id));
+    refreshPublicBlog(target.slug);
     toast.success("Article supprimé", { description: target.title });
   }
 

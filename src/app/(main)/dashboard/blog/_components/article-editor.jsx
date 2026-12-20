@@ -19,6 +19,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAdminAccess } from "@/lib/admin-access";
 import { can } from "@/lib/admin-permissions";
+import { refreshPublicBlog } from "@/lib/blog";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -266,6 +267,8 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
     toast.success(
       publish && !published ? "Article publié" : !publish && published ? "Article repassé en brouillon" : "Enregistré",
     );
+    // Ancienne adresse aussi : si le slug a changé, l'ancienne page doit disparaître
+    refreshPublicBlog(data.slug, article?.slug);
     onSaved(data);
     onOpenChange(false);
   }

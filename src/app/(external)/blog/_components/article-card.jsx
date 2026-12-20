@@ -64,17 +64,3 @@ export function ArticleCard({ article }) {
     </Link>
   );
 }
-
-export function ArticleCardSkeleton() {
-  return (
-    <div className="animate-pulse" aria-hidden="true">
-      <div className="aspect-[16/10] rounded-[20px] bg-muted" />
-      <div className="mt-4 space-y-2 px-1">
-        <div className="h-3 w-16 rounded-full bg-muted" />
-        <div className="h-4 w-11/12 rounded-full bg-muted" />
-        <div className="h-4 w-2/3 rounded-full bg-muted" />
-        <div className="h-3 w-28 rounded-full bg-muted" />
-      </div>
-    </div>
-  );
-}

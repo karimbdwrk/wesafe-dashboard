@@ -40,6 +40,8 @@ src/app/(main)/auth/login|register   Connexion / inscription (`?role=pro|center|
 src/app/(main)/dashboard/        Dashboard, 1 dossier = 1 page (+ _components/ locaux)
 src/app/api/stripe/              Checkout abonnement, crédits, Last Minute, sponsoring, portail, webhook
 src/app/api/jobs/use-credit/     Ancienne route de débit Last Minute, neutralisée (débit en base, migration 20270115090000 de l'app)
+src/app/api/admin/blog/revalidate/  Rafraîchit /blog, l'article et le sitemap après publication / modification / suppression (`refreshPublicBlog` de `src/lib/blog.js`)
+src/lib/blog-server.js           Lecture serveur des articles publiés (pages /blog rendues côté serveur, revalidées toutes les heures)
 src/navigation/sidebar/          Menus par rôle (companySidebarItems, candidateSidebarItems, sidebarItems = admin)
 src/components/guards/           CompanyGuard, CandidateGuard, SuperAdminGuard (côté client)
 src/server/server-actions.ts     Server actions (service role) : notifs support, checkIsSuperAdmin, préférences

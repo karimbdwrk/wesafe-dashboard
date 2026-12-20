@@ -1,24 +1,12 @@
-import { cache } from "react";
-
 import type { Metadata } from "next";
 
+import { getArticle } from "@/lib/blog-server";
 import { OG_IMAGE } from "@/lib/seo";
-import { supabase } from "@/lib/supabase/supabaseClient";
 
 type Props = {
   children: React.ReactNode;
   params: Promise<{ slug: string }>;
 };
-
-const getArticle = cache(async (slug: string) => {
-  const { data } = await supabase
-    .from("articles")
-    .select("title, excerpt, cover_image, author, published_at, category")
-    .eq("slug", slug)
-    .eq("published", true)
-    .maybeSingle();
-  return data;
-});
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
