@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ChevronLeft } from "lucide-react";
-
 import { JobDetail } from "@/components/jobs/job-detail";
+import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { isJobExpired } from "@/lib/job-validity";
 import { getPublicJob } from "@/lib/jobs-server";
 
@@ -20,13 +18,13 @@ export default async function JobPage({ params }) {
   return (
     <div className="mt-16 min-h-dvh bg-background">
       <div className="mx-auto max-w-3xl px-6 pt-6 md:pt-10 lg:px-10">
-        <Link
-          href="/jobs"
-          className="-ml-1.5 inline-flex h-9 items-center gap-0.5 rounded-full pr-3 pl-1.5 font-medium text-[0.9375rem] text-primary transition-colors hover:bg-primary/10 active:opacity-60"
-        >
-          <ChevronLeft className="size-5" aria-hidden="true" />
-          Offres
-        </Link>
+        <Breadcrumbs
+          items={[
+            { name: "Accueil", path: "/" },
+            { name: "Offres", path: "/jobs" },
+            { name: job.title.trim(), path: `/jobs/${job.id}` },
+          ]}
+        />
 
         <div className="mt-6">
           <JobDetail job={job} expired={isJobExpired(job)} />

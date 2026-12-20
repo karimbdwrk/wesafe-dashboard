@@ -220,6 +220,52 @@ export function jobPosting(job: JobRow, validThrough: string | null): Node {
   };
 }
 
+/* ─── Fil d'Ariane et articles ─── */
+
+export type Crumb = { name: string; path: string };
+
+/** BreadcrumbList, mêmes étapes que le fil d'Ariane affiché (`<Breadcrumbs>`). */
+export function breadcrumbList(crumbs: readonly Crumb[]): Node {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((crumb, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: crumb.name,
+      item: `${SITE_URL}${crumb.path === "/" ? "" : crumb.path}`,
+    })),
+  };
+}
+
+/** Signature collective (« Équipe WeSafe ») ou absente : l'organisation ; sinon la personne. */
+const isTeamAuthor = (author: unknown) => !String(author ?? "").trim() || /wesafe/i.test(String(author));
+
+/**
+ * Article du blog. `dateModified` : `updated_at` s'il existe, sinon la date de
+ * publication (la table `articles` n'a pas encore de date de modification).
+ */
+// biome-ignore lint/suspicious/noExplicitAny: ligne `articles` brute
+export function blogArticle(article: Record<string, any>): Node {
+  const url = `${SITE_URL}/blog/${article.slug}`;
+  const published = article.published_at ?? undefined;
+  return {
+    "@type": "Article",
+    "@id": `${url}#article`,
+    headline: String(article.title ?? "").trim(),
+    description: article.excerpt ?? undefined,
+    image: article.cover_image ?? undefined,
+    author: isTeamAuthor(article.author)
+      ? ORGANIZATION_REF
+      : { "@type": "Person", name: String(article.author).trim() },
+    publisher: ORGANIZATION_REF,
+    datePublished: published,
+    dateModified: article.updated_at ?? published,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    articleSection: article.category ?? undefined,
+    inLanguage: "fr-FR",
+  };
+}
+
 /** Un ou plusieurs nœuds → document JSON-LD (un objet seul, ou un @graph). */
 export function jsonLdDocument(...nodes: Node[]): Node {
   const list = nodes.filter(Boolean);

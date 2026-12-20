@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ChevronLeft } from "lucide-react";
-
+import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { ARTICLE_PROSE, articleDate } from "@/lib/blog";
 import { getArticle, getPublishedArticles, getRelatedArticles } from "@/lib/blog-server";
 
@@ -28,13 +26,13 @@ export default async function ArticlePage({ params }) {
       <ReadingProgress />
       <div className="mt-16 min-h-screen bg-background">
         <div className="mx-auto max-w-[44rem] px-6 pt-6 md:pt-10">
-          <Link
-            href="/blog"
-            className="-ml-1.5 inline-flex h-9 items-center gap-0.5 rounded-full pr-3 pl-1.5 font-medium text-[0.9375rem] text-primary transition-colors hover:bg-primary/10 active:opacity-60"
-          >
-            <ChevronLeft className="size-5" aria-hidden="true" />
-            Blog
-          </Link>
+          <Breadcrumbs
+            items={[
+              { name: "Accueil", path: "/" },
+              { name: "Blog", path: "/blog" },
+              { name: article.title.trim(), path: `/blog/${article.slug}` },
+            ]}
+          />
         </div>
 
         <article>

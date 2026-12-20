@@ -3,9 +3,10 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Globe, Mail, MapPin, Phone } from "lucide-react";
+import { BadgeCheck, Building2, ChevronRight, Globe, Mail, MapPin, Phone } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
+import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
 import { OG_IMAGE } from "@/lib/seo";
 import { hasRealDescription, seoDescription } from "@/lib/seo/text";
@@ -154,13 +155,13 @@ export default async function FormationPage({ params }) {
       <JsonLd data={courseJsonLd(training)} />
 
       <div className="mx-auto max-w-6xl px-6 pt-6 pb-20 md:pt-10">
-        <Link
-          href="/formations"
-          className="-ml-1.5 inline-flex h-9 items-center gap-0.5 rounded-full pr-3 pl-1.5 font-medium text-[0.9375rem] text-primary transition-colors hover:bg-primary/10 active:opacity-60"
-        >
-          <ChevronLeft className="size-5" aria-hidden="true" />
-          Formations
-        </Link>
+        <Breadcrumbs
+          items={[
+            { name: "Accueil", path: "/" },
+            { name: "Formations", path: "/formations" },
+            { name: training.title.trim(), path: `/formations/${training.id}` },
+          ]}
+        />
 
         <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
           <article className="min-w-0">

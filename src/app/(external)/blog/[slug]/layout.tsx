@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 
+import { JsonLd } from "@/components/seo/json-ld";
 import { getArticle } from "@/lib/blog-server";
 import { OG_IMAGE } from "@/lib/seo";
+import { blogArticle } from "@/lib/seo/jsonld";
 
 type Props = {
   children: React.ReactNode;
@@ -31,6 +33,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       locale: "fr_FR",
       type: "article",
       publishedTime: article.published_at ?? undefined,
+      modifiedTime: article.updated_at ?? article.published_at ?? undefined,
       authors: article.author ? [article.author] : undefined,
       images: article.cover_image ? [{ url: article.cover_image }] : [OG_IMAGE],
     },
@@ -49,29 +52,9 @@ export default async function BlogArticleLayout({ children, params }: Props) {
 
   if (!article) return children;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: article.title,
-    description: article.excerpt ?? undefined,
-    image: article.cover_image ?? undefined,
-    author: article.author ? { "@type": "Person", name: article.author } : { "@type": "Organization", name: "WeSafe" },
-    publisher: {
-      "@type": "Organization",
-      name: "WeSafe",
-      logo: { "@type": "ImageObject", url: "https://wesafeapp.fr/wesafe-recruitment-logo.svg" },
-    },
-    datePublished: article.published_at ?? undefined,
-    mainEntityOfPage: `https://wesafeapp.fr/blog/${slug}`,
-  };
-
   return (
     <>
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD généré à partir de données publiées, pas de HTML injecté
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLd data={blogArticle(article)} />
       {children}
     </>
   );

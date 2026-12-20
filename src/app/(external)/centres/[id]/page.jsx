@@ -1,11 +1,11 @@
 import { cache } from "react";
 
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArrowLeft, BadgeCheck, Building2, Globe, GraduationCap, Mail, MapPin, Phone } from "lucide-react";
+import { BadgeCheck, Building2, Globe, GraduationCap, Mail, MapPin, Phone } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
+import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
 import { OG_IMAGE } from "@/lib/seo";
@@ -88,13 +88,14 @@ export default async function CentrePage({ params }) {
       <JsonLd data={jsonLd} />
 
       <div className="mx-auto max-w-5xl px-6 py-10">
-        <Link
-          href="/formations"
-          className="mb-6 inline-flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Toutes les formations
-        </Link>
+        <Breadcrumbs
+          className="mb-6"
+          items={[
+            { name: "Accueil", path: "/" },
+            { name: "Formations", path: "/formations" },
+            { name: center.name.trim(), path: `/centres/${id}` },
+          ]}
+        />
 
         <header className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-8 md:flex-row md:items-start">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10">
