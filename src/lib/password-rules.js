@@ -4,10 +4,10 @@
  */
 export const PASSWORD_RULES = [
   { key: "length", label: "8 caractères minimum", test: (p) => p.length >= 8 },
-  { key: "upper", label: "Une majuscule", test: (p) => /\p{Lu}/u.test(p) },
-  { key: "lower", label: "Une minuscule", test: (p) => /\p{Ll}/u.test(p) },
+  { key: "upper", label: "Une majuscule", test: (p) => /[A-ZÀ-ÖØ-Þ]/.test(p) },
+  { key: "lower", label: "Une minuscule", test: (p) => /[a-zß-öø-ÿ]/.test(p) },
   { key: "digit", label: "Un chiffre", test: (p) => /\d/.test(p) },
-  { key: "special", label: "Un caractère spécial (! ? @ # …)", test: (p) => /[^\p{L}\d]/u.test(p) },
+  { key: "special", label: "Un caractère spécial (! ? @ # …)", test: (p) => /[^A-Za-zÀ-ÖØ-öø-ÿ0-9]/.test(p) },
 ];
 
 /** Message d'erreur (règles puis confirmation), ou null si le mot de passe convient. */
