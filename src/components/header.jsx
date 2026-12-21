@@ -189,15 +189,17 @@ export function Header() {
           <MenuToggle open={mobileOpen} onToggle={() => setMobileOpen((o) => !o)} className="md:hidden" />
         </div>
 
-        {/* Menu mobile : sort de sous la barre et y retourne par le même chemin */}
+        {/* Menu mobile : sort de sous la barre et y retourne par le même chemin.
+            Pas de `filter` animé ici : combiné au backdrop-filter du matériau, WebKit (Safari) peint mal
+            le panneau. `will-change` lui réserve son propre calque. */}
         <AnimatePresence>
           {mobileOpen && (
             <motion.div
               key="mobile-menu"
-              initial={{ opacity: 0, y: -12, scale: 0.98, filter: "blur(8px)" }}
-              animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-              exit={{ opacity: 0, y: -12, scale: 0.98, filter: "blur(8px)" }}
-              style={{ transformOrigin: "top center" }}
+              initial={{ opacity: 0, y: -12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.98 }}
+              style={{ transformOrigin: "top center", willChange: "transform, opacity" }}
               className="material-thick absolute inset-x-3 top-full rounded-[24px] md:hidden"
             >
               <nav className="flex flex-col px-3 pt-2 pb-4">
