@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowUpRight, Check, ChevronRight, Loader2, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Loader2, Mail, Phone } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import { Press } from "@/components/landing/motion/press";
 import { spring } from "@/components/landing/motion/springs";
-import { PUBLISHER, PUBLISHER_MAP_URL } from "@/lib/publisher";
+import { PUBLISHER } from "@/lib/publisher";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -42,15 +42,6 @@ const FormSchema = z.object({
 const CHANNELS = [
   { icon: Mail, label: "Email", value: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` },
   { icon: Phone, label: "Téléphone", value: PUBLISHER.phoneDisplay, href: `tel:${PUBLISHER.phone}` },
-  // Adresse du siège (mentions légales et JSON-LD), sur deux lignes
-  {
-    icon: MapPin,
-    label: "Adresse",
-    value: PUBLISHER.street,
-    detail: `${PUBLISHER.postalCode} ${PUBLISHER.city}`,
-    href: PUBLISHER_MAP_URL,
-    external: true,
-  },
 ];
 
 const SHORTCUTS = [
@@ -131,7 +122,7 @@ export default function ContactPage() {
 
 /* ─── Coordonnées : ligne de liste groupée ─── */
 
-function ChannelRow({ icon: Icon, label, value, detail, href, external }) {
+function ChannelRow({ icon: Icon, label, value, href }) {
   const content = (
     <>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -151,7 +142,6 @@ function ChannelRow({ icon: Icon, label, value, detail, href, external }) {
             value
           )}
         </span>
-        {detail && <span className="block break-words font-medium text-[0.9375rem] text-foreground">{detail}</span>}
       </span>
       {href && (
         <ArrowUpRight
@@ -166,7 +156,6 @@ function ChannelRow({ icon: Icon, label, value, detail, href, external }) {
   return (
     <a
       href={href}
-      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       className={cn(
         base,
         "group outline-none transition-colors [-webkit-tap-highlight-color:transparent] hover:bg-muted/50 focus-visible:bg-muted/60 active:bg-muted",

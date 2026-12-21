@@ -40,10 +40,9 @@ export function organization(): Node {
     description: "Plateforme de recrutement et de formation dédiée au secteur de la sécurité privée.",
     email: PUBLISHER.email,
     telephone: PUBLISHER.phone,
+    // Ville seulement : le siège est un domicile privé, l'adresse complète reste dans les pages légales
     address: {
       "@type": "PostalAddress",
-      streetAddress: PUBLISHER.street,
-      postalCode: PUBLISHER.postalCode,
       addressLocality: PUBLISHER.city,
       addressCountry: PUBLISHER.country,
     },

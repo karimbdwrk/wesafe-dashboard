@@ -1,6 +1,8 @@
 /**
  * Éditeur du site et de l'app (mêmes informations que les mentions légales) :
  * source unique pour le JSON-LD Organization, /contact et /a-propos.
+ * Siège = domicile privé : `street` et `postalCode` ne s'affichent que dans les pages légales,
+ * jamais sur /contact ni dans le JSON-LD.
  * Les mentions légales (texte juridique) les reprennent à la main : garder aligné.
  */
 export const PUBLISHER = {
@@ -17,9 +19,3 @@ export const PUBLISHER = {
   phoneDisplay: "+33 7 56 94 40 60",
   email: "contact@wesafeapp.fr",
 };
-
-/** « 94 Avenue Paul Vaillant Couturier, 94400 Vitry-sur-Seine » */
-export const PUBLISHER_ADDRESS = `${PUBLISHER.street}, ${PUBLISHER.postalCode} ${PUBLISHER.city}`;
-
-/** Lien vers l'adresse dans une application de cartes. */
-export const PUBLISHER_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(PUBLISHER_ADDRESS)}`;
