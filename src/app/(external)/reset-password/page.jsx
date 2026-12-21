@@ -4,9 +4,11 @@ import { Suspense, useEffect, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
+import { PasswordChecklist } from "@/components/password-checklist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { passwordError } from "@/lib/password-rules";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 function ResetPasswordForm() {
@@ -62,12 +64,9 @@ function ResetPasswordForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
-    if (password.length < 8) {
-      setFormError("Le mot de passe doit contenir au moins 8 caractères.");
-      return;
-    }
-    if (password !== confirm) {
-      setFormError("Les mots de passe ne correspondent pas.");
+    const invalid = passwordError(password, confirm);
+    if (invalid) {
+      setFormError(invalid);
       return;
     }
     setSubmitting(true);
@@ -95,7 +94,7 @@ function ResetPasswordForm() {
           <div className="rounded-2xl border bg-card p-6 shadow-sm">
             <h1 className="mb-1 font-semibold text-lg">Nouveau mot de passe</h1>
             <p className="mb-6 text-muted-foreground text-sm">
-              Choisissez un mot de passe sécurisé d&apos;au moins 8 caractères.
+              Choisissez un mot de passe sécurisé qui respecte les règles ci-dessous.
             </p>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
@@ -106,9 +105,12 @@ function ResetPasswordForm() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  aria-describedby="password-rules"
+                  autoComplete="new-password"
                   required
                   autoFocus
                 />
+                <PasswordChecklist id="password-rules" password={password} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="confirm">Confirmer</Label>

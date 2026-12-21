@@ -22,7 +22,7 @@ const CARD_SELECT = `id, title, category_code, price_cents, funding_options, loc
 const DETAIL_SELECT = `id, title, description, prerequisites, category_code, price_cents, funding_options, location_type, street, city, postcode, department_code, duration_hours, published_at, updated_at, center_id, training_centers(id, name, description, city, postcode, website, phone, email, logo_url, subscription_status), training_categories(code, family, label), training_sessions(${SESSION_COLUMNS})`;
 
 const CENTER_SELECT =
-  "id, name, description, street, postcode, city, department_code, website, phone, email, logo_url, subscription_status, verified_at, updated_at";
+  "id, name, description, street, address_complement, postcode, city, department_code, website, phone, email, logo_url, subscription_status, verified_at, updated_at";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -155,9 +155,11 @@ export async function fetchSitemapTrainings() {
 const isUuid = (v) =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
-/** Adresse lisible : « 12 rue X, 75011 Paris ». */
+/** Adresse lisible : « 12 rue X, Bât. B, 75011 Paris ». */
 export const formatAddress = (row) =>
-  [row?.street, [row?.postcode, row?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  [row?.street, row?.address_complement, [row?.postcode, row?.city].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .join(", ");
 
 /** Texte court pour les descriptions SEO (voir src/lib/seo/text.js). */
 export { excerpt } from "@/lib/seo/text";

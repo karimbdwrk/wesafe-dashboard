@@ -102,7 +102,9 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
     return true;
   }
 
-  const address = center ? [center.street, [center.postcode, center.city].filter(Boolean).join(" ")] : [];
+  const address = center
+    ? [center.street, center.address_complement, [center.postcode, center.city].filter(Boolean).join(" ")]
+    : [];
 
   return (
     <Sheet open={!!center} onOpenChange={(open) => !open && onClose()}>

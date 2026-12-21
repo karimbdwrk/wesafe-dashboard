@@ -42,6 +42,7 @@ export default function CenterProfilePage() {
         email: center?.email ?? "",
         phone: formatPhone(center?.phone ?? ""),
         website: center?.website ?? "",
+        address_complement: center?.address_complement ?? "",
         siret: center?.siret ?? "",
         nda_number: center?.nda_number ?? "",
       };
@@ -89,6 +90,7 @@ export default function CenterProfilePage() {
       phone: form.phone.trim() || null,
       website: form.website.trim() || null,
       street: address.street ?? null,
+      address_complement: form.address_complement.trim() || null,
       postcode: address.postcode ?? null,
       city: address.city ?? null,
       department_code: address.department_code ?? null,
@@ -143,7 +145,12 @@ export default function CenterProfilePage() {
           title="Coordonnées"
           description="L'adresse sert aussi à vous situer dans la recherche par département."
         >
-          <AddressField value={address} onChange={setAddress} />
+          <AddressField
+            value={address}
+            onChange={setAddress}
+            complement={form.address_complement}
+            onComplementChange={(v) => setForm((f) => ({ ...f, address_complement: v }))}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="email">Email de contact</Label>

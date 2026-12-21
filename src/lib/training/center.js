@@ -257,7 +257,7 @@ export async function submitCenterDocument({ center, def, file, issuedAt, expire
  * wesafe-app/app/createtrainingcenter.jsx). Statut « pending » et offre
  * Standard forcés en base ; un compte candidat ou entreprise est refusé par trigger.
  */
-export async function createMyCenter({ userId, email, name, phone, siret, nda, address }) {
+export async function createMyCenter({ userId, email, name, phone, siret, nda, address, complement }) {
   const { error } = await supabase.from("training_centers").insert({
     id: userId,
     name: name.trim(),
@@ -266,6 +266,7 @@ export async function createMyCenter({ userId, email, name, phone, siret, nda, a
     siret,
     nda_number: nda,
     street: address.street,
+    address_complement: complement?.trim() || null,
     postcode: address.postcode,
     city: address.city,
     department_code: address.department_code,

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { PasswordChecklist } from "@/components/password-checklist";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -206,7 +207,7 @@ export function OtpStep({ signup, onDone, onResend }) {
   );
 }
 
-function PasswordInput({ id, value, onChange, placeholder }) {
+function PasswordInput({ id, value, onChange, placeholder, describedBy }) {
   const [visible, setVisible] = useState(false);
   return (
     <div className="relative">
@@ -217,6 +218,7 @@ function PasswordInput({ id, value, onChange, placeholder }) {
         autoComplete="new-password"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        aria-describedby={describedBy}
         required
       />
       <button
@@ -231,13 +233,14 @@ function PasswordInput({ id, value, onChange, placeholder }) {
   );
 }
 
-/** Mot de passe + confirmation. */
+/** Mot de passe (règles cochées en direct) + confirmation. */
 export function PasswordFields({ password, setPassword, confirm, setConfirm }) {
   return (
     <>
       <div className="space-y-1.5">
         <Label htmlFor="password">Mot de passe</Label>
-        <PasswordInput id="password" value={password} onChange={setPassword} placeholder="8 caractères minimum" />
+        <PasswordInput id="password" value={password} onChange={setPassword} describedBy="password-rules" />
+        <PasswordChecklist id="password-rules" password={password} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="confirm">Confirmer le mot de passe</Label>
@@ -247,9 +250,4 @@ export function PasswordFields({ password, setPassword, confirm, setConfirm }) {
   );
 }
 
-/** Même règle que l'inscription existante ; renvoie un message d'erreur ou null. */
-export function passwordError(password, confirm) {
-  if (password !== confirm) return "Les mots de passe ne correspondent pas.";
-  if (password.length < 8) return "Le mot de passe doit contenir au moins 8 caractères.";
-  return null;
-}
+export { passwordError } from "@/lib/password-rules";

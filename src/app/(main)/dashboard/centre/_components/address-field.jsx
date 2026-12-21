@@ -13,8 +13,9 @@ export const addressLabel = (a) =>
 /**
  * Adresse avec suggestions (api-adresse.data.gouv.fr), comme le champ de l'app :
  * renseigne aussi le département et les coordonnées (recherche par lieu).
+ * Avec `onComplementChange`, ajoute le champ « Complément d'adresse » (bâtiment, étage…).
  */
-export function AddressField({ value, onChange }) {
+export function AddressField({ value, onChange, complement, onComplementChange }) {
   const [query, setQuery] = useState(addressLabel(value));
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -50,7 +51,7 @@ export function AddressField({ value, onChange }) {
     }, 300);
   }
 
-  return (
+  const field = (
     <div className="relative flex flex-col gap-1.5">
       <Label htmlFor="address">Adresse</Label>
       <Input
@@ -85,27 +86,24 @@ export function AddressField({ value, onChange }) {
       )}
     </div>
   );
+
+  if (!onComplementChange) return field;
+  return (
+    <>
+      {field}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="address-complement">
+          Complément d'adresse <span className="font-normal text-muted-foreground">(facultatif)</span>
+        </Label>
+        <Input
+          id="address-complement"
+          autoComplete="address-line2"
+          maxLength={120}
+          value={complement ?? ""}
+          onChange={(e) => onComplementChange(e.target.value)}
+          placeholder="Bâtiment, étage, porte…"
+        />
+      </div>
+    </>
+  );
 }
-
-/** Adresse au format du champ à partir des colonnes street/postcode/city… d'une ligne. */
-export const addressFromRow = (row) =>
-  row?.street || row?.city
-    ? {
-        street: row.street,
-        postcode: row.postcode,
-        city: row.city,
-        department_code: row.department_code,
-        latitude: row.latitude,
-        longitude: row.longitude,
-      }
-    : null;
-
-/** Colonnes d'adresse à enregistrer (toutes nulles si `address` est null). */
-export const addressColumns = (address) => ({
-  street: address?.street ?? null,
-  postcode: address?.postcode ?? null,
-  city: address?.city ?? null,
-  department_code: address?.department_code ?? null,
-  latitude: address?.latitude ?? null,
-  longitude: address?.longitude ?? null,
-});

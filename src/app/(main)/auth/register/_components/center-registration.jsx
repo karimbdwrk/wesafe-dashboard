@@ -43,6 +43,7 @@ export function CenterRegistration({ onBack }) {
   const [nda, setNda] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState(null);
+  const [complement, setComplement] = useState("");
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -83,7 +84,7 @@ export function CenterRegistration({ onBack }) {
         setUserId(id);
       }
 
-      await createMyCenter({ userId: id, email: signup.email, name, phone, siret, nda, address });
+      await createMyCenter({ userId: id, email: signup.email, name, phone, siret, nda, address, complement });
 
       setUserRoleCookie("center");
       toast.success("Centre créé !", { description: "Ajoutez maintenant vos documents légaux pour être vérifié." });
@@ -171,7 +172,12 @@ export function CenterRegistration({ onBack }) {
               </div>
             </div>
 
-            <AddressField value={address} onChange={setAddress} />
+            <AddressField
+              value={address}
+              onChange={setAddress}
+              complement={complement}
+              onComplementChange={setComplement}
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="phone">
