@@ -8,6 +8,7 @@
  * seule ne suffit pas, d'où la présence de l'objet complet sur chaque page.
  */
 import { APPSTORE_URL, PLAYSTORE_URL } from "@/lib/app-links";
+import { PUBLISHER } from "@/lib/publisher";
 
 export const SITE_URL = "https://wesafeapp.fr";
 export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
@@ -22,35 +23,35 @@ type Node = Record<string, unknown>;
 // TODO(seo) : ajouter la page LinkedIn de WeSafe à sameAs dès qu'elle existe.
 export const SAME_AS = [APPSTORE_URL, PLAYSTORE_URL];
 
-/** WeSafe, édité par AIZEN SECURITY (mêmes informations que les mentions légales). */
+/** WeSafe, édité par AIZEN SECURITY (src/lib/publisher.js, mêmes informations que les mentions légales). */
 export function organization(): Node {
   return {
     "@type": "Organization",
     "@id": ORGANIZATION_ID,
     name: "WeSafe",
     alternateName: "WeSafe Recruitment",
-    legalName: "AIZEN SECURITY",
+    legalName: PUBLISHER.legalName,
     url: SITE_URL,
     logo: {
       "@type": "ImageObject",
       url: `${SITE_URL}/wesafe-recruitment-logo.svg`,
     },
     description: "Plateforme de recrutement et de formation dédiée au secteur de la sécurité privée.",
-    email: "contact@wesafeapp.fr",
-    telephone: "+33756944060",
+    email: PUBLISHER.email,
+    telephone: PUBLISHER.phone,
     address: {
       "@type": "PostalAddress",
-      streetAddress: "94 Avenue Paul Vaillant Couturier",
-      postalCode: "94400",
-      addressLocality: "Vitry-sur-Seine",
-      addressCountry: "FR",
+      streetAddress: PUBLISHER.street,
+      postalCode: PUBLISHER.postalCode,
+      addressLocality: PUBLISHER.city,
+      addressCountry: PUBLISHER.country,
     },
     identifier: {
       "@type": "PropertyValue",
       propertyID: "SIRET",
-      value: "98456608300015",
+      value: PUBLISHER.siret,
     },
-    vatID: "FR52984566083",
+    vatID: PUBLISHER.vatId,
     sameAs: SAME_AS,
   };
 }

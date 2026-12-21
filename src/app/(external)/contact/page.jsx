@@ -13,13 +13,14 @@ import { z } from "zod";
 
 import { Press } from "@/components/landing/motion/press";
 import { spring } from "@/components/landing/motion/springs";
+import { PUBLISHER, PUBLISHER_MAP_URL } from "@/lib/publisher";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
 // Table Supabase attendue : contact_messages
 // Colonnes : id, name, email, subject, message, created_at
 
-const CONTACT_EMAIL = "contact@wesafeapp.fr";
+const CONTACT_EMAIL = PUBLISHER.email;
 
 const SUBJECTS = [
   "Question générale",
@@ -40,8 +41,16 @@ const FormSchema = z.object({
 
 const CHANNELS = [
   { icon: Mail, label: "Email", value: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` },
-  { icon: Phone, label: "Téléphone", value: "+33 7 56 94 40 60", href: "tel:+33756944060" },
-  { icon: MapPin, label: "Adresse", value: "Paris, France" },
+  { icon: Phone, label: "Téléphone", value: PUBLISHER.phoneDisplay, href: `tel:${PUBLISHER.phone}` },
+  // Adresse du siège (mentions légales et JSON-LD), sur deux lignes
+  {
+    icon: MapPin,
+    label: "Adresse",
+    value: PUBLISHER.street,
+    detail: `${PUBLISHER.postalCode} ${PUBLISHER.city}`,
+    href: PUBLISHER_MAP_URL,
+    external: true,
+  },
 ];
 
 const SHORTCUTS = [
@@ -122,7 +131,7 @@ export default function ContactPage() {
 
 /* ─── Coordonnées : ligne de liste groupée ─── */
 
-function ChannelRow({ icon: Icon, label, value, href }) {
+function ChannelRow({ icon: Icon, label, value, detail, href, external }) {
   const content = (
     <>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
@@ -131,6 +140,7 @@ function ChannelRow({ icon: Icon, label, value, href }) {
       <span className="min-w-0 flex-1">
         <span className="block text-[0.75rem] text-muted-foreground">{label}</span>
         <span className="block truncate font-medium text-[0.9375rem] text-foreground">{value}</span>
+        {detail && <span className="block truncate font-medium text-[0.9375rem] text-foreground">{detail}</span>}
       </span>
       {href && (
         <ArrowUpRight
@@ -145,6 +155,7 @@ function ChannelRow({ icon: Icon, label, value, href }) {
   return (
     <a
       href={href}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       className={cn(
         base,
         "group outline-none transition-colors [-webkit-tap-highlight-color:transparent] hover:bg-muted/50 focus-visible:bg-muted/60 active:bg-muted",

@@ -1,12 +1,13 @@
 import Link from "next/link";
 
-import { ArrowRight, BadgeCheck, FileSignature, HeartHandshake, Mail } from "lucide-react";
+import { ArrowRight, BadgeCheck, Building2, FileSignature, HeartHandshake, Mail } from "lucide-react";
 
 import { AmbientBackground } from "@/components/ambient-background";
 import { IphoneFrame } from "@/components/iphone-frame";
 import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { ThemedShot } from "@/components/landing/themed-shot";
+import { PUBLISHER } from "@/lib/publisher";
 import { pageMetadata } from "@/lib/seo";
 
 import accueil from "../../../../media/landing/app-accueil.png";
@@ -19,6 +20,8 @@ import candidaturesDark from "../../../../media/landing/web-candidatures-dark.pn
 /*
  * Page « À propos », volontairement courte : uniquement ce qui est vrai
  * aujourd'hui (le produit, ses publics, ses règles), sans chiffres ni équipe.
+ * Emplacements prêts pour l'histoire, les fondateurs et les chiffres clés
+ * (HISTORY, FOUNDERS, KEY_FIGURES) : rien ne s'affiche tant qu'ils sont vides.
  */
 
 const TITLE = "À propos de WeSafe, la plateforme de recrutement de la sécurité privée";
@@ -84,6 +87,98 @@ const PRINCIPLES = [
     text: "WeSafe est gratuit pour les candidats. Les entreprises et les centres choisissent la formule qui leur convient.",
   },
 ];
+
+/* ─── Emplacements à remplir (E-E-A-T) : vides = rien d'affiché ─── */
+
+// TODO(contenu) : l'histoire de WeSafe, en 2 à 4 paragraphes (origine, problème constaté sur le terrain, dates clés).
+const HISTORY = [];
+
+// TODO(contenu) : les fondateurs — { name, role, bio, photo (import d'image), linkedin (URL linkedin.com/in/…) }.
+const FOUNDERS = [];
+
+// TODO(contenu) : chiffres clés vérifiables et datés — { value: "1 200", label: "agents inscrits", date: "décembre 2026" }.
+const KEY_FIGURES = [];
+
+function History() {
+  if (HISTORY.length === 0) return null;
+  return (
+    <section className="py-20 md:py-28">
+      <Reveal className="mx-auto max-w-2xl px-6">
+        <h2 className="text-title text-foreground">Notre histoire</h2>
+        {HISTORY.map((paragraph) => (
+          <p key={paragraph} className="mt-5 text-body-lg text-muted-foreground leading-relaxed">
+            {paragraph}
+          </p>
+        ))}
+      </Reveal>
+    </section>
+  );
+}
+
+function KeyFigures() {
+  if (KEY_FIGURES.length === 0) return null;
+  return (
+    <section className="mx-auto max-w-5xl px-6 py-20 md:py-28">
+      <h2 className="text-title text-foreground">WeSafe en chiffres</h2>
+      <dl className="mt-10 grid gap-8 sm:grid-cols-3">
+        {KEY_FIGURES.map((f) => (
+          <div key={f.label} className="flex flex-col-reverse">
+            <dt className="mt-1 text-muted-foreground">
+              {f.label}
+              {f.date && <span className="block text-sm">{f.date}</span>}
+            </dt>
+            <dd className="text-display text-foreground">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function Founders() {
+  if (FOUNDERS.length === 0) return null;
+  return (
+    <section className="mx-auto max-w-5xl px-6 py-20 md:py-28">
+      <h2 className="text-title text-foreground">L&apos;équipe fondatrice</h2>
+      <ul className="mt-10 grid gap-10 sm:grid-cols-2">
+        {FOUNDERS.map((f) => (
+          <li key={f.name}>
+            <h3 className="text-headline text-foreground">{f.name}</h3>
+            <p className="text-muted-foreground">{f.role}</p>
+            {f.bio && <p className="mt-3 text-muted-foreground leading-relaxed">{f.bio}</p>}
+            {f.linkedin && (
+              <a href={f.linkedin} rel="noopener noreferrer" target="_blank" className="mt-3 inline-block text-primary">
+                LinkedIn
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Mention de l'éditeur (transparence : qui est derrière WeSafe). */
+function Publisher() {
+  return (
+    <section className="mx-auto max-w-5xl px-6 pb-4">
+      <Reveal className="flex flex-col gap-4 rounded-[24px] border border-border/70 bg-card p-6 sm:flex-row sm:items-center md:p-8">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <Building2 className="size-6" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-semibold text-[1.0625rem] text-foreground tracking-[-0.01em]">Qui édite WeSafe ?</h2>
+          <p className="mt-1 text-muted-foreground leading-relaxed">
+            {PUBLISHER.brand} est édité par {PUBLISHER.legalName}, {PUBLISHER.activity} basée à {PUBLISHER.city}.{" "}
+            <Link href="/mentions-legales" className="font-medium text-primary underline-offset-2 hover:underline">
+              Voir les mentions légales
+            </Link>
+          </p>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
 
 /** Visuel d'une carte : l'appareil « dépasse » du bas de la carte. */
 function Media({ media }) {
@@ -163,6 +258,8 @@ export default function AProposPage() {
         </div>
       </section>
 
+      <History />
+
       {/* Principes */}
       <section className="border-border/60 border-y bg-secondary/40 py-20 md:py-28">
         <div className="mx-auto max-w-5xl px-6">
@@ -180,6 +277,13 @@ export default function AProposPage() {
           </div>
         </div>
       </section>
+
+      <KeyFigures />
+      <Founders />
+
+      <div className="pt-20 md:pt-28">
+        <Publisher />
+      </div>
 
       {/* Contact */}
       <section className="py-20 md:py-28">
