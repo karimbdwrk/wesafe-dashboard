@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
+import { LayoutDashboard, LogOut } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -95,7 +95,7 @@ async function signOut(router) {
   router.push("/");
 }
 
-/** Bureau : pastille avatar + nom, menu « Mon espace » / « Se déconnecter ». */
+/** Bureau : avatar seul (nom dans le menu et l'infobulle), menu « Mon espace » / « Se déconnecter ». */
 export function AccountMenu({ identity }) {
   const router = useRouter();
   const name = identity?.name ?? "Mon compte";
@@ -103,15 +103,11 @@ export function AccountMenu({ identity }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
-        className="group flex max-w-[14rem] items-center gap-2 rounded-full py-1 pr-2.5 pl-1 outline-none transition-colors duration-150 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring active:bg-foreground/10 active:duration-0 data-[state=open]:bg-foreground/5"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full outline-none transition-[background-color,transform] duration-150 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring active:scale-95 active:bg-foreground/10 active:duration-0 data-[state=open]:bg-foreground/5"
         aria-label={`Compte : ${name}`}
+        title={name}
       >
-        <AccountAvatar identity={identity} />
-        <span className="truncate font-medium text-[0.875rem] tracking-[-0.005em]">{name}</span>
-        <ChevronDown
-          className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180"
-          aria-hidden="true"
-        />
+        <AccountAvatar identity={identity} className="size-8 text-xs" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-64 rounded-2xl p-1.5">
         <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">

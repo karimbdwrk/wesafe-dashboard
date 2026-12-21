@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { Moon, Smartphone, Sun, X } from "lucide-react";
+import { CircleUserRound, Moon, Smartphone, Sun, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform } from "motion/react";
 
 import { AccountMenu, AccountMobile, useAccountIdentity } from "@/components/header-account";
@@ -120,8 +120,10 @@ export function Header() {
           aria-hidden="true"
         />
 
-        <div className="relative mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <Press>
+        {/* Bureau : grille 1fr / auto / 1fr, la navigation reste centrée quelle que soit la largeur
+            du bloc de droite (session qui se charge, bouton Télécharger masqué une fois connecté) */}
+        <div className="relative mx-auto flex max-w-7xl items-center justify-between px-6 py-4 md:grid md:grid-cols-[1fr_auto_1fr]">
+          <Press className="justify-self-start">
             <Link href="/" className="flex items-center">
               <WesafeLogo width={116} height={39} className="h-8 w-auto" priority />
             </Link>
@@ -140,16 +142,22 @@ export function Header() {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 justify-self-end md:flex">
+            {/* Icône de connexion et avatar : même taille, même place (pas de saut au chargement de la session) */}
             {isAuthenticated ? (
               <AccountMenu identity={identity} />
             ) : (
-              <Press>
-                <Link href="/auth/login">
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                    Se connecter
-                  </Button>
-                </Link>
+              <Press scale={0.9}>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon"
+                  className="size-9 rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  <Link href="/auth/login" aria-label="Se connecter" title="Se connecter">
+                    <CircleUserRound className="size-5" aria-hidden="true" />
+                  </Link>
+                </Button>
               </Press>
             )}
             {/* Connecté (n'importe quel compte) : pas de bouton Télécharger */}
