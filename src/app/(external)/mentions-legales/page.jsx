@@ -23,10 +23,6 @@ const SECTIONS = [
   { id: "droit", label: "10. Droit applicable" },
 ];
 
-function Placeholder({ children }) {
-  return <mark className="rounded bg-amber-100 px-1 font-semibold text-amber-800 not-italic">{children}</mark>;
-}
-
 export default function MentionsLegalesPage() {
   return (
     <div className="min-h-screen bg-background">
@@ -49,7 +45,7 @@ export default function MentionsLegalesPage() {
           <p className="text-primary-foreground/70 text-sm">
             Applicables au site internet et à l&apos;application mobile{" "}
             <strong className="text-primary-foreground">WeSafe</strong> — Dernière mise à jour :{" "}
-            <strong className="text-primary-foreground">20 avril 2026</strong>
+            <strong className="text-primary-foreground">21 décembre 2026</strong>
           </p>
         </div>
       </section>
@@ -131,6 +127,24 @@ export default function MentionsLegalesPage() {
               Le site, l&apos;application mobile et les données associées sont hébergés par les prestataires suivants :
             </p>
 
+            <h3 className="mt-5 mb-2 font-semibold text-base text-foreground">Site internet</h3>
+            <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
+              <li>
+                <strong>Vercel Inc.</strong> – 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis
+              </li>
+              <li>
+                Site web :{" "}
+                <a
+                  href="https://vercel.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline-offset-2 hover:underline"
+                >
+                  vercel.com
+                </a>
+              </li>
+            </ul>
+
             <h3 className="mt-5 mb-2 font-semibold text-base text-foreground">
               Base de données, authentification et stockage de fichiers
             </h3>
@@ -158,27 +172,6 @@ export default function MentionsLegalesPage() {
               </li>
             </ul>
 
-            <h3 className="mt-5 mb-2 font-semibold text-base text-foreground">
-              Traitement d&apos;images (tampons d&apos;entreprise)
-            </h3>
-            <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
-              <li>
-                <strong>Railway Corp.</strong> – Infrastructure cloud (États-Unis)
-              </li>
-              <li>
-                Site web :{" "}
-                <a
-                  href="https://railway.app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary underline-offset-2 hover:underline"
-                >
-                  railway.app
-                </a>
-              </li>
-              <li>Utilisé exclusivement pour le traitement automatisé des images de tampons d&apos;entreprise.</li>
-            </ul>
-
             <h3 className="mt-5 mb-2 font-semibold text-base text-foreground">Notifications push (Android)</h3>
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
               <li>
@@ -196,10 +189,10 @@ export default function MentionsLegalesPage() {
             </h2>
             <p className="mb-4 text-muted-foreground leading-7">
               Le directeur de la publication du site et de l&apos;application WeSafe est :{" "}
-              <strong>
-                <Placeholder>[NOM ET PRÉNOM DU DIRIGEANT]</Placeholder>
-              </strong>
-              , en qualité de Président de la société AIZEN SECURITY.
+              <strong>Mohamed Hachani</strong>, en qualité de Président de la société AIZEN SECURITY.
+            </p>
+            <p className="mb-4 text-muted-foreground leading-7">
+              Responsable technique : <strong>Karim BENBAKHTI</strong>.
             </p>
             <p className="mb-4 text-muted-foreground leading-7">
               Pour toute question ou réclamation concernant le contenu éditorial, vous pouvez le contacter à

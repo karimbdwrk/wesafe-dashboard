@@ -32,8 +32,8 @@ const STATIC_ROUTES: {
   { path: "/blog", updated: "2026-12-20", changeFrequency: "daily", priority: 0.7 },
   { path: "/contact", updated: "2026-12-12", changeFrequency: "yearly", priority: 0.5 },
   { path: "/a-propos", updated: "2026-12-19", changeFrequency: "yearly", priority: 0.4 },
-  { path: "/mentions-legales", updated: "2026-12-15", changeFrequency: "yearly", priority: 0.2 },
-  { path: "/politique-de-confidentialite", updated: "2026-12-15", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/mentions-legales", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/politique-de-confidentialite", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
   { path: "/conditions-generales-d-utilisation", updated: "2026-12-18", changeFrequency: "yearly", priority: 0.2 },
   { path: "/conditions-generales-de-vente", updated: "2026-12-18", changeFrequency: "yearly", priority: 0.2 },
 ];

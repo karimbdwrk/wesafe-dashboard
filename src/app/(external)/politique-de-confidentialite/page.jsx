@@ -121,7 +121,7 @@ export default function PolitiqueConfidentialitePage() {
           </h1>
           <p className="text-primary-foreground/70 text-sm">
             Conforme au RGPD (UE) 2016/679 et à la loi Informatique et Libertés — Dernière mise à jour :{" "}
-            <strong className="text-primary-foreground">15 décembre 2026</strong>
+            <strong className="text-primary-foreground">21 décembre 2026</strong>
           </p>
         </div>
       </section>
@@ -859,6 +859,13 @@ export default function PolitiqueConfidentialitePage() {
                       garanties: "DPA signé, RGPD-compliant, clauses contractuelles types CE",
                     },
                     {
+                      name: "Vercel Inc.",
+                      role: "Hébergement du site internet",
+                      data: "Adresse IP, données techniques de connexion, requêtes envoyées au site",
+                      loc: "🇪🇺 UE + 🇺🇸 USA",
+                      garanties: "Clauses contractuelles types CE, Data Privacy Framework",
+                    },
+                    {
                       name: "Stripe, Inc.",
                       role: "Traitement des paiements",
                       data: "Email, nom, référence de transaction (aucune donnée bancaire brute)",
@@ -936,14 +943,14 @@ export default function PolitiqueConfidentialitePage() {
           <section id="s7">
             <SectionTitle id="s7">7. Transferts de données hors Union Européenne</SectionTitle>
             <p className="mb-3 text-muted-foreground leading-7">
-              Certains de nos sous-traitants sont établis ou hébergent des données aux États-Unis (Stripe, Resend, Expo,
-              Apple, Google). Ces transferts hors de l&apos;Espace Économique Européen sont encadrés par les garanties
-              suivantes :
+              Certains de nos sous-traitants sont établis ou hébergent des données aux États-Unis (Vercel, Stripe,
+              Resend, Expo, Apple, Google). Ces transferts hors de l&apos;Espace Économique Européen sont encadrés par
+              les garanties suivantes :
             </p>
             <ul className="mb-4 ml-4 list-inside list-disc space-y-1 text-muted-foreground">
               <li>
                 <strong>Clauses contractuelles types (CCT)</strong> adoptées par la Commission européenne en vertu de
-                l&apos;article 46.2.c du RGPD — applicables à Stripe, Resend, Expo, Apple et Google
+                l&apos;article 46.2.c du RGPD — applicables à Vercel, Stripe, Resend, Expo, Apple et Google
               </li>
               <li>
                 <strong>Data Privacy Framework UE-USA</strong> (décision d&apos;adéquation de la Commission du 10
