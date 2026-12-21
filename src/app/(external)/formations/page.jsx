@@ -4,10 +4,12 @@ import { ChevronRight, GraduationCap, Sprout } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { PublicTrainingCard } from "@/components/trainings/public-training-card";
+import { TrainingLandingLinks } from "@/components/trainings/training-landing-links";
 import { departements } from "@/constants/departements";
 import { pageMetadata } from "@/lib/seo";
 import { BEGINNER_TRAINING_CATEGORIES, TRAINING_FAMILIES } from "@/lib/training/catalog";
 import { fetchPublicCategories, fetchPublicTrainings } from "@/lib/training/public";
+import { landingForTrainingFilters } from "@/lib/training-landings";
 
 import { CatalogFilters } from "./_components/catalog-filters";
 
@@ -15,14 +17,26 @@ const TITLE = "Formations sécurité privée : SSIAP, APS, SST…";
 const DESCRIPTION =
   "Trouvez une formation en sécurité privée près de chez vous : TFP APS, MAC, SSIAP, SST, cynophile… Centres vérifiés, réservation gratuite dans l'app WeSafe.";
 
+/**
+ * Filtrée par catégorie et/ou département → canonical vers la page
+ * /formation/… équivalente (noindex comme elle s'il n'y a aucune session) ;
+ * filtre inconnu → noindex, canonical /formations.
+ */
 export async function generateMetadata({ searchParams }) {
   const { categorie, departement } = await searchParams;
-  // Les combinaisons de filtres ne sont pas des pages à indexer.
+  const filtered = Boolean(categorie || departement);
+  const categories = filtered ? await fetchPublicCategories() : [];
+  const landing = filtered
+    ? landingForTrainingFilters({ category: categorie, department: departement }, categories)
+    : null;
+  const empty = landing
+    ? (await fetchPublicTrainings({ category: categorie, department: departement })).length === 0
+    : false;
   return pageMetadata({
     title: TITLE,
     description: DESCRIPTION,
-    path: "/formations",
-    noindex: Boolean(categorie || departement),
+    path: landing ?? "/formations",
+    noindex: filtered && (!landing || empty),
   });
 }
 
@@ -151,6 +165,8 @@ export default async function FormationsPage({ searchParams }) {
           </div>
         </section>
       </div>
+
+      {!filtered && <TrainingLandingLinks trainings={trainings} categories={categories} />}
 
       {/* Réserver / centres */}
       <section className="border-border/60 border-t bg-secondary/30 px-6 py-20">

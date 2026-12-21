@@ -1,9 +1,10 @@
 import Link from "next/link";
 
-import { Briefcase, ChevronRight } from "lucide-react";
+import { Briefcase } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { JobGrid } from "@/components/jobs/job-grid";
+import { Figure, LinkList } from "@/components/landing/landing-ui";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@/lib/job-landings";
 import { companyPath, isPublicCompany } from "@/lib/public-paths";
 import { collectionPage } from "@/lib/seo/jsonld";
+import { trainingTypeLink } from "@/lib/training-landings";
 
 /**
  * Page d'atterrissage des offres (/offres/<métier>, /offres/<région>,
@@ -36,44 +38,6 @@ const longDate = (iso) =>
   });
 
 const LINK = "font-medium text-primary underline-offset-2 hover:underline";
-
-function Figure({ label, value, hint }) {
-  return (
-    <div className="rounded-2xl border border-border/70 bg-card px-4 py-3.5">
-      <dt className="text-[0.8125rem] text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-semibold text-[1.0625rem] text-foreground tabular-nums tracking-[-0.01em]">{value}</dd>
-      {hint && <dd className="mt-0.5 text-[0.75rem] text-muted-foreground">{hint}</dd>}
-    </div>
-  );
-}
-
-function LinkList({ title, links }) {
-  if (!links.length) return null;
-  return (
-    <div>
-      <h3 className="font-semibold text-[0.9375rem] text-foreground">{title}</h3>
-      <ul className="mt-3 divide-y divide-border/60 overflow-hidden rounded-[18px] border border-border/70 bg-card">
-        {links.map((l) => (
-          <li key={l.href}>
-            <Link
-              href={l.href}
-              className="group flex items-center justify-between gap-3 px-4 py-3 text-[0.9375rem] outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/60"
-            >
-              <span className="min-w-0 text-foreground">{l.label}</span>
-              <span className="flex shrink-0 items-center gap-2 text-[0.8125rem] text-muted-foreground tabular-nums">
-                {l.hint}
-                <ChevronRight
-                  className="size-4 opacity-50 transition-opacity group-hover:opacity-100"
-                  aria-hidden="true"
-                />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 /** Pages voisines ayant des offres : même métier ailleurs, autres métiers dans la région, niveaux au-dessus. */
 function relatedLinks({ metier, region }, allJobs) {
@@ -238,9 +202,9 @@ export function JobLanding({ landing, jobs, allJobs }) {
               Se former au métier
             </h2>
             <p className="mt-2 text-[0.9375rem] text-muted-foreground leading-relaxed">
-              Les centres de formation vérifiés par WeSafe publient leurs sessions sur la page{" "}
-              <Link href={`/formations?categorie=${metier.training}`} className={LINK}>
-                Formations
+              Les centres de formation vérifiés par WeSafe publient leurs sessions :{" "}
+              <Link href={trainingTypeLink(metier.training).path} className={LINK}>
+                formation {trainingTypeLink(metier.training).name}
               </Link>
               . La réservation se fait dans l&apos;app.
             </p>

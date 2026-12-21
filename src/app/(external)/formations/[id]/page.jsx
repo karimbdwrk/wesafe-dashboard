@@ -21,6 +21,7 @@ import {
   seatsLeft,
   websiteHref,
 } from "@/lib/training/public";
+import { capitalize, trainingTypeLink } from "@/lib/training-landings";
 
 const getTraining = cache(fetchPublicTraining);
 
@@ -152,6 +153,14 @@ export default async function FormationPage({ params }) {
           items={[
             { name: "Accueil", path: "/" },
             { name: "Formations", path: "/formations" },
+            ...(training.category_code
+              ? [
+                  {
+                    name: capitalize(trainingTypeLink(training.category_code).name),
+                    path: trainingTypeLink(training.category_code).path,
+                  },
+                ]
+              : []),
             { name: training.title.trim(), path: `/formations/${training.id}` },
           ]}
         />

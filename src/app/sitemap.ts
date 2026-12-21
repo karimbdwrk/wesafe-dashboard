@@ -5,7 +5,8 @@ import { isJobExpired, parisDate } from "@/lib/job-validity";
 import { centerPath, companyPath } from "@/lib/public-paths";
 import { hasRealDescription } from "@/lib/seo/text";
 import { supabase } from "@/lib/supabase/supabaseClient";
-import { fetchSitemapTrainings } from "@/lib/training/public";
+import { fetchPublicCategories, fetchSitemapTrainings } from "@/lib/training/public";
+import { liveTrainingLandings } from "@/lib/training-landings";
 
 const BASE_URL = "https://wesafeapp.fr";
 
@@ -45,8 +46,8 @@ const dateOf = (row: Dated) => new Date(row.updated_at ?? row.created_at ?? Date
 const latest = (dates: Date[], fallback: string) => dates.reduce((max, d) => (d > max ? d : max), new Date(fallback));
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [{ data: articles }, { data: jobs }, { trainings }, { data: companies }, { data: centers }] = await Promise.all(
-    [
+  const [{ data: articles }, { data: jobs }, { trainings }, { data: companies }, { data: centers }, categories] =
+    await Promise.all([
       supabase.from("articles").select("slug, published_at, created_at").eq("published", true),
       // is_listed : sans les Last Minute périmées (règle en base) ; les autres
       // offres expirées sont retirées plus bas (`isJobExpired`)
@@ -61,8 +62,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .from("training_centers")
         .select("id, name, description, created_at, updated_at")
         .eq("status", "verified"),
-    ],
-  );
+      fetchPublicCategories(),
+    ]);
 
   const today = parisDate();
   const liveJobs = (jobs ?? []).filter((job) => !isJobExpired(job, today));
@@ -137,6 +138,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: page.metier && page.region ? 0.6 : 0.7,
   }));
 
+  // Pages d'atterrissage /formation/… ayant au moins une session ouverte
+  const trainingLandingEntries: MetadataRoute.Sitemap = liveTrainingLandings(trainings, categories).map((page) => ({
+    url: `${BASE_URL}${page.path}`,
+    lastModified: latest(page.trainings.map(dateOf), "2026-12-21"),
+    changeFrequency: "weekly",
+    priority: page.type && page.department ? 0.6 : 0.7,
+  }));
+
   // Listes : date de leur élément le plus récent
   const listDates: Record<string, Date[]> = {
     "/jobs": liveJobs.map(dateOf),
@@ -154,6 +163,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...staticEntries,
     ...hubEntries,
     ...landingEntries,
+    ...trainingLandingEntries,
     ...articleEntries,
     ...jobEntries,
     ...companyEntries,

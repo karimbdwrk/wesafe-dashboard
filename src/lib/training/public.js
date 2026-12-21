@@ -144,7 +144,7 @@ export async function fetchPublicCategories() {
 export async function fetchSitemapTrainings() {
   const { data, error } = await supabase
     .from("trainings")
-    .select(`id, center_id, updated_at, training_sessions(${SESSION_COLUMNS})`)
+    .select(`id, center_id, category_code, department_code, updated_at, training_sessions(${SESSION_COLUMNS})`)
     .eq("status", "published")
     .eq("is_publishable", true);
   if (error) return { trainings: [], centerIds: [] };
