@@ -287,6 +287,30 @@ export function itemList(items: readonly { path: string; name: string }[], name?
   };
 }
 
+/** Page de liste (page d'atterrissage des offres) : CollectionPage dont la liste est l'objet principal. */
+export function collectionPage({
+  path,
+  name,
+  description,
+  items,
+}: {
+  path: string;
+  name: string;
+  description: string;
+  items: readonly { path: string; name: string }[];
+}): Node {
+  return {
+    "@type": "CollectionPage",
+    "@id": `${SITE_URL}${path}`,
+    url: `${SITE_URL}${path}`,
+    name,
+    description,
+    inLanguage: "fr-FR",
+    isPartOf: { "@id": WEBSITE_ID },
+    ...(items.length ? { mainEntity: itemList(items, name) } : {}),
+  };
+}
+
 /** Un ou plusieurs nœuds → document JSON-LD (un objet seul, ou un @graph). */
 export function jsonLdDocument(...nodes: Node[]): Node {
   const list = nodes.filter(Boolean);

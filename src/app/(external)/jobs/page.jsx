@@ -1,5 +1,7 @@
+import { LandingLinks } from "@/components/jobs/landing-links";
 import { CATEGORY } from "@/constants/categories";
 import { parseJobFilters } from "@/lib/job-filters";
+import { landingForJobFilters } from "@/lib/job-landings";
 import { getPublishedJobs } from "@/lib/jobs-server";
 import { pageMetadata } from "@/lib/seo";
 
@@ -25,17 +27,22 @@ function filteredTitle({ category, region, contract, lastMinute }) {
     .join(" ");
 }
 
-/** Listes filtrées : titre propre, mais pas indexées (canonical vers /jobs), comme /formations. */
+/**
+ * Listes filtrées : titre propre. Filtrée par métier et/ou région seulement →
+ * canonical vers la page /offres/… équivalente ; autres filtres → noindex
+ * (canonical vers /jobs), comme /formations.
+ */
 export async function generateMetadata({ searchParams }) {
   const filters = parseJobFilters(await searchParams);
   const filtered = Boolean(
     filters.category || filters.region || filters.contract || filters.lastMinute || filters.query,
   );
+  const landing = landingForJobFilters(filters);
   return pageMetadata({
     title: filtered ? filteredTitle(filters) : TITLE,
     description: DESCRIPTION,
-    path: "/jobs",
-    noindex: filtered,
+    path: landing ?? "/jobs",
+    noindex: filtered && !landing,
   });
 }
 
@@ -45,5 +52,10 @@ export async function generateMetadata({ searchParams }) {
  */
 export default async function JobsPage({ searchParams }) {
   const [jobs, filters] = await Promise.all([getPublishedJobs(), searchParams.then(parseJobFilters)]);
-  return <JobsBrowser jobs={jobs} initialFilters={filters} />;
+  return (
+    <>
+      <JobsBrowser jobs={jobs} initialFilters={filters} />
+      <LandingLinks jobs={jobs} />
+    </>
+  );
 }

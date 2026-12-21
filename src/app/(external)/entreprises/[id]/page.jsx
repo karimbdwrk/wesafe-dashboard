@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { BadgeCheck, Briefcase, Building2, MapPin } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
+import { JobGrid } from "@/components/jobs/job-grid";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
 import { getPublicCompany } from "@/lib/companies-server";
@@ -13,8 +14,6 @@ import { itemList } from "@/lib/seo/jsonld";
 import { excerpt, hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { PUBLIC_SITE_URL } from "@/lib/training/public";
-
-import { CompanyJobs } from "./_components/company-jobs";
 
 /*
  * Page publique d'une entreprise validée (/entreprises/<nom>-<8 car. de l'id>,
@@ -156,7 +155,7 @@ export default async function EntreprisePage({ params }) {
             {jobs.length > 0 && <span className="ml-2 font-normal text-muted-foreground">{jobs.length}</span>}
           </h2>
           {jobs.length > 0 ? (
-            <CompanyJobs jobs={jobs} />
+            <JobGrid jobs={jobs} />
           ) : (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-border border-dashed bg-card px-6 py-12 text-center">
               <Briefcase className="h-9 w-9 text-muted-foreground" aria-hidden="true" />

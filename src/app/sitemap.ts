@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { liveLandings } from "@/lib/job-landings";
 import { isJobExpired, parisDate } from "@/lib/job-validity";
 import { centerPath, companyPath } from "@/lib/public-paths";
 import { hasRealDescription } from "@/lib/seo/text";
@@ -51,7 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       // offres expirées sont retirées plus bas (`isJobExpired`)
       supabase
         .from("jobs")
-        .select("id, created_at, updated_at, company_id, end_date, vacations")
+        .select("id, created_at, updated_at, company_id, end_date, vacations, category, region")
         .eq("status", "published")
         .is("is_listed", true),
       fetchSitemapTrainings(),
@@ -128,6 +129,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ].filter((e) => e !== false) as MetadataRoute.Sitemap;
 
+  // Pages d'atterrissage /offres/… ayant au moins une offre (sans offre : noindex, hors sitemap)
+  const landingEntries: MetadataRoute.Sitemap = liveLandings(liveJobs).map((page) => ({
+    url: `${BASE_URL}${page.path}`,
+    lastModified: latest(page.jobs.map(dateOf), "2026-12-21"),
+    changeFrequency: "daily",
+    priority: page.metier && page.region ? 0.6 : 0.7,
+  }));
+
   // Listes : date de leur élément le plus récent
   const listDates: Record<string, Date[]> = {
     "/jobs": liveJobs.map(dateOf),
@@ -144,6 +153,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...staticEntries,
     ...hubEntries,
+    ...landingEntries,
     ...articleEntries,
     ...jobEntries,
     ...companyEntries,
