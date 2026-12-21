@@ -50,7 +50,7 @@ export function AuthShell({ variant, children }) {
       <div className="flex min-h-dvh bg-background">
         <BrandPanel {...panel} />
 
-        <div className="flex min-h-dvh flex-1 flex-col">
+        <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
           {/* Petit écran : le panneau est masqué, on garde le retour et la marque */}
           <header className="flex items-center justify-between px-5 pt-5 lg:hidden">
             <Link

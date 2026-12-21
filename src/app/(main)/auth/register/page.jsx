@@ -68,7 +68,7 @@ function RoleSelection({ onSelect }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block font-medium text-[0.9375rem]">{title}</span>
-              <span className="block truncate text-muted-foreground text-sm">{description}</span>
+              <span className="block text-muted-foreground text-sm sm:truncate">{description}</span>
             </span>
             <ChevronRight
               className="size-4 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5"

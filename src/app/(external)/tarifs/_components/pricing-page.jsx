@@ -459,7 +459,8 @@ function CompareTable({ plans, rows, title }) {
       <h2 id="compare-heading" className="text-center text-title text-foreground">
         {title}
       </h2>
-      <div className="mt-10 overflow-x-auto">
+      {/* relative : les textes sr-only du tableau restent dans le cadre défilant (sinon la page s'élargit sur mobile) */}
+      <div className="relative mt-10 overflow-x-auto">
         <table className="w-full min-w-[34rem] border-collapse text-left">
           <thead>
             <tr className="border-border border-b">

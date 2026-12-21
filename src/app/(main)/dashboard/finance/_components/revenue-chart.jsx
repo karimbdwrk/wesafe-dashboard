@@ -110,7 +110,8 @@ export function RevenueChart({ transactions }) {
                 />
               }
             />
-            <ChartLegend content={<ChartLegendContent />} className="lg:hidden" />
+            {/* className passe au contenu de la légende (Recharts le recopie) : retour à la ligne sur mobile */}
+            <ChartLegend content={<ChartLegendContent />} className="flex-wrap gap-y-1.5 lg:hidden" />
             {KEYS.map((k, i) => (
               <Bar
                 key={k}

@@ -234,6 +234,14 @@ html {
   overscroll-behavior: none;
 }
 
+/* Filet de sécurité mobile : un élément trop large est rogné au lieu de faire
+   glisser toute la page sur le côté. `clip` (et non `hidden`) ne crée pas de
+   conteneur de défilement : les éléments sticky continuent de fonctionner. */
+html,
+body {
+  overflow-x: clip;
+}
+
 .disable-transitions * {
   transition: none !important;
 }

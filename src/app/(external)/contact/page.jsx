@@ -75,7 +75,7 @@ export default function ContactPage() {
           </p>
         </header>
 
-        <div className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-12 px-6 pb-24 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
           <section
             aria-label="Formulaire de contact"
             className="rounded-[28px] border border-border/70 bg-card p-6 shadow-[0_24px_60px_-40px_rgb(0_0_0/0.25)] md:p-10"
@@ -139,8 +139,19 @@ function ChannelRow({ icon: Icon, label, value, detail, href, external }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[0.75rem] text-muted-foreground">{label}</span>
-        <span className="block truncate font-medium text-[0.9375rem] text-foreground">{value}</span>
-        {detail && <span className="block truncate font-medium text-[0.9375rem] text-foreground">{detail}</span>}
+        {/* Retour à la ligne plutôt que texte coupé sur petit écran ; une adresse email se coupe après « @ » */}
+        <span className="block break-words font-medium text-[0.9375rem] text-foreground">
+          {typeof value === "string" && value.includes("@") ? (
+            <>
+              {value.slice(0, value.indexOf("@") + 1)}
+              <wbr />
+              {value.slice(value.indexOf("@") + 1)}
+            </>
+          ) : (
+            value
+          )}
+        </span>
+        {detail && <span className="block break-words font-medium text-[0.9375rem] text-foreground">{detail}</span>}
       </span>
       {href && (
         <ArrowUpRight
