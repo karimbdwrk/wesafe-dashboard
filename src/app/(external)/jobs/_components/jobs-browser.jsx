@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
 
-import { ChevronDown, Search, X, Zap } from "lucide-react";
+import { RefreshCw, Search, X, Zap } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 
+import { FilterSelect } from "@/components/filter-select";
 import { JobRowMarks } from "@/components/jobs/job-candidate-actions";
 import {
   CONTRACT_LABEL,
@@ -32,6 +33,9 @@ const CONTRACTS = [
   { key: "cdi", label: "CDI" },
   { key: "cdd", label: "CDD" },
 ];
+
+const CATEGORY_GROUPS = [{ options: CATEGORY.map((c) => ({ value: c.id, label: c.acronym, hint: c.name })) }];
+const REGION_GROUPS = [{ options: regions.map((r) => ({ value: r.nom, label: r.nom })) }];
 
 const normalize = (s) => (s ?? "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -150,32 +154,41 @@ export function JobsBrowser({ jobs, initialFilters }) {
               <div className="-mx-6 flex items-center gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0">
                 <ContractSwitch value={contract} onChange={setContract} />
                 <LastMinuteToggle value={lastMinute} onChange={setLastMinute} />
-                <PillSelect
+                {/* Largeur fixe sur ordinateur : choisir une région au nom long ne décale pas la barre */}
+                <FilterSelect
                   label="Catégorie"
+                  placeholder="Catégorie"
+                  allLabel="Toutes les catégories"
                   value={category}
                   onChange={setCategory}
-                  options={CATEGORY.map((c) => ({ value: c.id, label: c.acronym, title: c.name }))}
+                  groups={CATEGORY_GROUPS}
+                  className="lg:w-32"
                 />
-                <PillSelect
+                <FilterSelect
                   label="Région"
+                  placeholder="Région"
+                  allLabel="Toutes les régions"
                   value={region}
                   onChange={setRegion}
-                  options={regions.map((r) => ({ value: r.nom, label: r.nom }))}
+                  groups={REGION_GROUPS}
+                  className="lg:w-40"
                 />
-                {activeFilters > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLastMinute(false);
-                      setContract("");
-                      setCategory("");
-                      setRegion("");
-                    }}
-                    className="h-9 shrink-0 rounded-full px-3 font-medium text-[0.8125rem] text-primary active:opacity-60"
-                  >
-                    Effacer
-                  </button>
-                )}
+                {/* Toujours affiché : la barre ne bouge pas quand un filtre est posé ou retiré */}
+                <button
+                  type="button"
+                  disabled={activeFilters === 0}
+                  onClick={() => {
+                    setLastMinute(false);
+                    setContract("");
+                    setCategory("");
+                    setRegion("");
+                  }}
+                  aria-label="Effacer les filtres"
+                  title="Effacer les filtres"
+                  className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary outline-none transition-[color,background-color,border-color,opacity,scale] duration-150 [-webkit-tap-highlight-color:transparent] hover:bg-primary/20 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-90 active:duration-0 disabled:pointer-events-none disabled:border-border disabled:bg-transparent disabled:text-foreground disabled:opacity-40 motion-reduce:active:scale-100"
+                >
+                  <RefreshCw className="size-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
           </div>
@@ -347,35 +360,6 @@ function LastMinuteToggle({ value, onChange }) {
       <Zap className="size-3.5" aria-hidden="true" />
       Last Minute
     </button>
-  );
-}
-
-/** Menu natif (clavier, lecteurs d'écran, roue iOS) habillé en pastille. */
-function PillSelect({ label, value, onChange, options }) {
-  const current = options.find((o) => o.value === value);
-  return (
-    <label
-      className={cn(
-        "relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 font-semibold text-[0.8125rem] transition-colors",
-        value ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted/60",
-      )}
-    >
-      <span className="max-w-40 truncate">{current?.label ?? label}</span>
-      <ChevronDown className="size-3.5 opacity-60" aria-hidden="true" />
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 cursor-pointer opacity-0"
-      >
-        <option value="">{label === "Catégorie" ? "Toutes les catégories" : "Toutes les régions"}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.title ? `${o.label} — ${o.title}` : o.label}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 
