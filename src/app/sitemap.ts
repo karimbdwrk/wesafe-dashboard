@@ -34,7 +34,7 @@ const STATIC_ROUTES: {
   { path: "/a-propos", updated: "2026-12-19", changeFrequency: "yearly", priority: 0.4 },
   { path: "/mentions-legales", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
   { path: "/politique-de-confidentialite", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
-  { path: "/conditions-generales-d-utilisation", updated: "2026-12-18", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/conditions-generales-d-utilisation", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
   { path: "/conditions-generales-de-vente", updated: "2026-12-18", changeFrequency: "yearly", priority: 0.2 },
 ];
 
