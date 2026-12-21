@@ -2,10 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Pilcrow, Quote, Unlink } from "lucide-react";
+import {
+  Bold,
+  BookMarked,
+  Heading2,
+  Heading3,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  MessageCircleQuestion,
+  Pilcrow,
+  Quote,
+  ScrollText,
+  Table,
+  Unlink,
+} from "lucide-react";
 
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { ARTICLE_PROSE } from "@/lib/blog";
+import { SECTION_TITLES, sectionKind } from "@/lib/blog-content";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,7 +36,29 @@ export { ARTICLE_PROSE };
 ("text-base text-foreground leading-7 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:my-4 [&_blockquote]:border-primary/40 [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_blockquote]:italic [&_em]:italic [&_i]:italic [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:font-bold [&_h2]:text-2xl [&_h2]:leading-tight [&_h2]:tracking-[-0.01em] [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:font-semibold [&_h3]:text-xl [&_li]:leading-7 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-6 [&_ol]:text-muted-foreground [&_p]:my-4 [&_p]:text-muted-foreground [&_p]:leading-7 [&_strong]:font-semibold [&_strong]:text-foreground [&_b]:font-semibold [&_b]:text-foreground [&_ul]:my-4 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6 [&_ul]:text-muted-foreground [&>*:first-child]:mt-0");
 
 // Balises conservées au collage ; les autres sont remplacées par leur contenu
-const ALLOWED = new Set(["P", "H2", "H3", "STRONG", "B", "EM", "I", "UL", "OL", "LI", "A", "BLOCKQUOTE", "BR"]);
+const ALLOWED = new Set([
+  "P",
+  "H2",
+  "H3",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "UL",
+  "OL",
+  "LI",
+  "A",
+  "BLOCKQUOTE",
+  "BR",
+  // Tableaux collés depuis Google Docs, Word ou un tableur
+  "TABLE",
+  "THEAD",
+  "TBODY",
+  "TR",
+  "TH",
+  "TD",
+  "CAPTION",
+]);
 const RENAME = { H1: "H2", H4: "H3", H5: "H3", H6: "H3", DIV: "P" };
 
 /** Nettoie du HTML collé (Word, Google Docs, pages web) : balises de base, aucun attribut sauf href. */
@@ -75,6 +113,35 @@ const INLINE = [
   { key: "bold", icon: Bold, label: "Gras", shortcut: "⌘B" },
   { key: "italic", icon: Italic, label: "Italique", shortcut: "⌘I" },
 ];
+/**
+ * Blocs de structure (conventions lues par la page publique, src/lib/blog-content.js) :
+ * le texte d'exemple est sélectionné à l'insertion, la frappe le remplace.
+ */
+const SECTIONS = [
+  {
+    kind: "summary",
+    icon: ScrollText,
+    label: "Bloc « En bref » (en tête, 40 à 60 mots)",
+    html: `<h2>${SECTION_TITLES.summary}</h2><p>Réponse directe à la question du titre, en 40 à 60 mots.</p>`,
+  },
+  {
+    kind: "faq",
+    icon: MessageCircleQuestion,
+    label: "Questions fréquentes (une question par sous-titre)",
+    html: `<h2>${SECTION_TITLES.faq}</h2><h3>Question ?</h3><p>Réponse.</p>`,
+  },
+  {
+    kind: "sources",
+    icon: BookMarked,
+    label: "Sources (en fin d'article)",
+    html: `<h2>${SECTION_TITLES.sources}</h2><ul><li>Organisme, titre du document, date</li></ul>`,
+  },
+];
+
+const TABLE_HTML =
+  "<table><thead><tr><th>Colonne 1</th><th>Colonne 2</th><th>Colonne 3</th></tr></thead>" +
+  "<tbody><tr><td>…</td><td>…</td><td>…</td></tr><tr><td>…</td><td>…</td><td>…</td></tr></tbody></table><p><br></p>";
+
 const LISTS = [
   { key: "insertUnorderedList", icon: List, label: "Liste à puces" },
   { key: "insertOrderedList", icon: ListOrdered, label: "Liste numérotée" },
@@ -149,6 +216,43 @@ export function RichEditor({ value, onChange, toolbarClassName }) {
     document.execCommand(cmd, false, arg);
     emit();
   };
+
+  /** Sélectionne le texte d'exemple d'un bloc inséré et l'amène à l'écran. */
+  const selectPlaceholder = (node) => {
+    if (!node) return;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const sel = document.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    node.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
+  /**
+   * Insère un bloc de structure à sa place : « En bref » en tête, FAQ avant les
+   * sources, sources à la fin. Déjà présent : on s'y rend sans le dupliquer.
+   */
+  function insertSection({ kind, html }) {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    const headings = [...el.querySelectorAll("h2")];
+    const existing = headings.find((h) => sectionKind(h.textContent) === kind);
+    if (existing) {
+      selectPlaceholder(existing.nextElementSibling ?? existing);
+      return;
+    }
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const heading = tpl.content.firstElementChild;
+    const sources = headings.find((h) => sectionKind(h.textContent) === "sources");
+    if (kind === "summary") el.prepend(tpl.content);
+    else if (kind === "faq" && sources) sources.before(tpl.content);
+    else el.append(tpl.content);
+    emit();
+    const target = heading.nextElementSibling;
+    selectPlaceholder(target?.tagName === "UL" ? target.firstElementChild : target);
+  }
 
   const toggleBlock = (key) => exec("formatBlock", state.block === key && key !== "p" ? "p" : key);
 
@@ -228,6 +332,11 @@ export function RichEditor({ value, onChange, toolbarClassName }) {
                 active={!!state.lists[b.key]}
                 onPress={() => exec(b.key)}
               />
+            ))}
+            <Divider />
+            <ToolButton icon={Table} label="Insérer un tableau" onPress={() => exec("insertHTML", TABLE_HTML)} />
+            {SECTIONS.map((b) => (
+              <ToolButton key={b.kind} icon={b.icon} label={b.label} onPress={() => insertSection(b)} />
             ))}
             <Divider />
             {state.link ? (

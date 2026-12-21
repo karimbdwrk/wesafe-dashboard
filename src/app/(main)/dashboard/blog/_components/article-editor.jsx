@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useAdminAccess } from "@/lib/admin-access";
 import { can } from "@/lib/admin-permissions";
 import { refreshPublicBlog } from "@/lib/blog";
+import { articleStructureHints, SUMMARY_WORDS } from "@/lib/blog-content";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -216,6 +217,7 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
 
   const dirty = Object.keys(initial).some((k) => initial[k] !== values[k]);
   const words = useMemo(() => countWords(values.content), [values.content]);
+  const structure = useMemo(() => articleStructureHints(values.content), [values.content]);
   const estimate = Math.max(1, Math.round(words / WORDS_PER_MINUTE));
   const published = !!article?.published;
 
@@ -484,6 +486,8 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
                 </div>
               </Field>
 
+              <StructureHints structure={structure} />
+
               {/* Petits écrans : l'action secondaire n'a pas de place dans la barre du haut */}
               <button
                 type="button"
@@ -531,5 +535,55 @@ export function ArticleEditor({ open, article, categories, onOpenChange, onSaved
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/**
+ * Bilan de la structure lue par la page publique (src/lib/blog-content.js) :
+ * blocs ajoutés avec les boutons de la barre d'outils de l'éditeur.
+ */
+function StructureHints({ structure }) {
+  const { summaryWords, sections, faq, sources } = structure;
+  const summaryOk = summaryWords != null && summaryWords >= SUMMARY_WORDS.min && summaryWords <= SUMMARY_WORDS.max;
+  const rows = [
+    {
+      label: "En bref",
+      ok: summaryOk,
+      value:
+        summaryWords == null
+          ? "absent"
+          : `${summaryWords} mots${summaryOk ? "" : ` (${SUMMARY_WORDS.min} à ${SUMMARY_WORDS.max} conseillés)`}`,
+    },
+    {
+      label: "Sommaire",
+      ok: sections >= 3,
+      value: sections >= 3 ? `${sections} sections` : `${sections} section${sections > 1 ? "s" : ""} (affiché dès 3)`,
+    },
+    { label: "Questions fréquentes", ok: faq > 0, value: faq ? `${faq} question${faq > 1 ? "s" : ""}` : "aucune" },
+    { label: "Sources", ok: sources, value: sources ? "présentes" : "absentes" },
+  ];
+  return (
+    <div className="rounded-2xl border border-border/60 px-3.5 py-3">
+      <p className="font-medium text-sm">Structure</p>
+      <ul className="mt-2 space-y-1.5">
+        {rows.map((row) => (
+          <li key={row.label} className="flex items-center justify-between gap-3 text-xs">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className={cn("size-1.5 rounded-full", row.ok ? "bg-emerald-500" : "bg-muted-foreground/40")}
+              />
+              {row.label}
+            </span>
+            <span className={cn("text-right tabular-nums", row.ok ? "text-foreground" : "text-muted-foreground")}>
+              {row.value}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2.5 text-[0.6875rem] text-muted-foreground leading-snug">
+        Ajoutez ces blocs avec les boutons de la barre d&apos;outils de l&apos;éditeur.
+      </p>
+    </div>
   );
 }

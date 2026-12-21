@@ -42,6 +42,7 @@ src/app/(main)/dashboard/        Dashboard, 1 dossier = 1 page (+ _components/ l
 src/app/api/stripe/              Checkout abonnement, crédits, Last Minute, sponsoring, portail, webhook
 src/app/api/jobs/use-credit/     Ancienne route de débit Last Minute, neutralisée (débit en base, migration 20270115090000 de l'app)
 src/app/api/admin/blog/revalidate/  Rafraîchit /blog, l'article et le sitemap après publication / modification / suppression (`refreshPublicBlog` de `src/lib/blog.js`)
+src/lib/blog-content.js          Structure des articles lue dans leur HTML (pas de colonne) : H2 « En bref » (encadré en tête), autres H2 = sommaire (dès 3), H2 « Questions fréquentes » / « FAQ » (H3 = question → FAQPage), H2 « Sources » (fin d'article), tableaux ; blocs insérés par les boutons de l'éditeur (`rich-editor.jsx`)
 src/lib/blog-server.js           Lecture serveur des articles publiés (pages /blog rendues côté serveur, revalidées toutes les heures)
 src/lib/jobs-server.js           Lecture serveur des offres publiées (/jobs, /jobs/[id], Last Minute comprises) ; filtres de /jobs dans l'URL via `src/lib/job-filters.js` (`categorie`, `region`, `contrat`, `type=last-minute`, `q`)
 src/app/sitemap.ts               Sitemap (revalidé toutes les heures) : lastmod partout — dates de contenu des pages fixes tenues À LA MAIN dans `STATIC_ROUTES.updated` ; entreprises `active` et centres vérifiés avec vraie description ; `/llms.txt` (`src/app/llms.txt/route.ts`) liste les pages clés et les articles
