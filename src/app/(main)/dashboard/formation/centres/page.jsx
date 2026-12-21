@@ -20,6 +20,7 @@ import { CENTER_PLAN_LABELS, CENTER_STATUS, DOCUMENT_STATUS, errorMessage, forma
 
 import { AccountModeration } from "../../_components/account-moderation";
 import { GiftButton } from "../../_components/gift-dialog";
+import { OnboardingReminder } from "../../_components/onboarding-reminder";
 import { DocumentList, ReasonDialog, StatusBadge } from "../_components/training-ui";
 
 const STATUS_FILTERS = [
@@ -231,6 +232,19 @@ function CenterSheet({ center, onClose, onStatusChanged }) {
                     </div>
                   </section>
                 )
+              )}
+
+              {/* Dossier incomplet : ce qui manque et relance (centre en attente) */}
+              {center.status === "pending" && (
+                <section className="flex flex-col gap-3">
+                  <h3 className="font-semibold text-sm">Dossier d&apos;inscription</h3>
+                  <OnboardingReminder
+                    type="center"
+                    id={center.id}
+                    status={center.status}
+                    canSend={can(access, "centers", "update")}
+                  />
+                </section>
               )}
 
               {/* Droit « Supprimer » des centres (la route le vérifie aussi) */}

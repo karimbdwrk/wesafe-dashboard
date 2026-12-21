@@ -92,6 +92,9 @@ export function notificationPath(n, role) {
       return goLinkPath(["candidature", n.entity_id], role);
     case "job":
       return goLinkPath(["offre", n.entity_id], role);
+    case "onboarding":
+      // Relance d'un dossier d'inscription incomplet : page où compléter (profil ou documents)
+      return goLinkPath([meta.go === "documents" ? "documents" : "profil"], role);
     case "training_center_document":
       return "/dashboard/centre/documents";
     case "training_center":

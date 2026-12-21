@@ -23,6 +23,7 @@ import { Dialog as SheetPrimitive } from "radix-ui";
 import { toast } from "sonner";
 
 import { spring } from "@/components/landing/motion/springs";
+import { goLinkPath } from "@/lib/go-links";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { detectUserRole, type UserRole } from "@/lib/supabase/user-role";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,8 @@ function visualFor(n: Notification): { icon: LucideIcon; accent: Accent } {
     return { icon: MessageCircle, accent: "info" };
   if (["document_status_update", "kbis_status_update", "document_created"].includes(type))
     return { icon: FileCheck, accent: status === "rejected" ? "danger" : "success" };
+  // Relance d'un dossier d'inscription incomplet
+  if (type === "onboarding_reminder") return { icon: FileCheck, accent: "warning" };
   if (["trainer_invitation", "training_booking_created", "trainer_job_application"].includes(type))
     return { icon: GraduationCap, accent: "tint" };
   if (type === "training_booking_update" || type === "trainer_job_application_update") {
@@ -111,6 +114,9 @@ const TRAINING_REVIEW_ENTITIES = new Set([
 function routeFor(n: Notification, role: UserRole | null): string | null {
   const type = n.type || "";
   const entity = n.entity_type || "";
+  // Relance d'un dossier incomplet : page où compléter (profil ou documents)
+  if (type === "onboarding_reminder" && role)
+    return goLinkPath([n.metadata?.go === "documents" ? "documents" : "profil"], role);
   if (role === "center") {
     if (CENTER_ROUTES[entity]) return CENTER_ROUTES[entity];
     if (type.includes("payment") || type.includes("subscription")) return "/dashboard/abonnement-centre";

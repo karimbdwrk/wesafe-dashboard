@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Pencil, Zap } from "lucide-react";
 
 import { AccountModeration } from "@/app/(main)/dashboard/_components/account-moderation";
 import { GiftButton } from "@/app/(main)/dashboard/_components/gift-dialog";
+import { OnboardingReminder } from "@/app/(main)/dashboard/_components/onboarding-reminder";
 import {
   DetailSection,
   ListGroup,
@@ -332,6 +333,17 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
         />
       </DetailSection>
 
+      {profile.profile_status === "pending" && (
+        <DetailSection title="Dossier d'inscription">
+          <OnboardingReminder
+            type="candidate"
+            id={profile.id}
+            status={profile.profile_status}
+            canSend={can(access, "candidates", "update")}
+          />
+        </DetailSection>
+      )}
+
       {can(access, "candidates", "delete") && (
         <DetailSection title="Accès au compte">
           <AccountModeration
@@ -462,6 +474,17 @@ function CompanyDetail({ company, onCompaniesChange }) {
       {company.description && (
         <DetailSection title="Présentation">
           <p className="whitespace-pre-line text-sm leading-relaxed">{company.description}</p>
+        </DetailSection>
+      )}
+
+      {company.company_status === "pending" && (
+        <DetailSection title="Dossier d'inscription">
+          <OnboardingReminder
+            type="company"
+            id={company.id}
+            status={company.company_status}
+            canSend={can(access, "companies", "update")}
+          />
         </DetailSection>
       )}
 
