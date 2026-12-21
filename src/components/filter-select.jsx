@@ -1,5 +1,7 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
+
 import {
   Select,
   SelectContent,
@@ -67,3 +69,19 @@ export function FilterSelect({ label, placeholder, allLabel, value, onChange, gr
 }
 
 const ITEM = "min-h-9 rounded-xl pl-2.5 max-md:min-h-11";
+
+/** Effacer les filtres : toujours affiché (la barre ne bouge pas), désactivé quand il n'y a rien à effacer. */
+export function ResetFiltersButton({ disabled, onClick }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-label="Effacer les filtres"
+      title="Effacer les filtres"
+      className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary outline-none transition-[color,background-color,border-color,opacity,scale] duration-150 [-webkit-tap-highlight-color:transparent] hover:bg-primary/20 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-90 active:duration-0 disabled:pointer-events-none disabled:border-border disabled:bg-transparent disabled:text-foreground disabled:opacity-40 motion-reduce:active:scale-100"
+    >
+      <RefreshCw className="size-4" aria-hidden="true" />
+    </button>
+  );
+}

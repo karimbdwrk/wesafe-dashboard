@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { ChevronDown, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { Press } from "@/components/landing/motion/press";
 import { spring } from "@/components/landing/motion/springs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NEWSLETTER_ROLES } from "@/lib/newsletter";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -71,25 +72,25 @@ export function NewsletterForm({ className = "" }) {
             )}
           </AnimatePresence>
         </div>
-        <div className="relative w-full sm:w-56">
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            required
+        <Select value={role} onValueChange={setRole}>
+          <SelectTrigger
             aria-label="Votre profil"
-            className="h-11 w-full appearance-none rounded-[16px] border border-input bg-background px-3 pr-8 text-foreground text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-11! w-full rounded-[16px] bg-background px-3.5 text-[0.9375rem] shadow-sm data-[placeholder]:text-muted-foreground sm:w-56"
           >
-            <option value="" disabled>
-              Je suis…
-            </option>
+            <SelectValue placeholder="Je suis…" />
+          </SelectTrigger>
+          <SelectContent
+            position="popper"
+            sideOffset={4}
+            className="rounded-2xl border-foreground/10 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.3)]"
+          >
             {NEWSLETTER_ROLES.map((r) => (
-              <option key={r.key} value={r.key}>
+              <SelectItem key={r.key} value={r.key} className="min-h-9 rounded-xl pl-2.5 max-md:min-h-11">
                 {r.option}
-              </option>
+              </SelectItem>
             ))}
-          </select>
-          <ChevronDown className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-3 h-4 w-4 text-muted-foreground opacity-50" />
-        </div>
+          </SelectContent>
+        </Select>
         <Press className="flex w-full sm:w-auto">
           <Button
             type="submit"

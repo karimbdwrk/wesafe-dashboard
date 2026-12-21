@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
 
-import { RefreshCw, Search, X, Zap } from "lucide-react";
+import { Search, X, Zap } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 
-import { FilterSelect } from "@/components/filter-select";
+import { FilterSelect, ResetFiltersButton } from "@/components/filter-select";
 import { JobRowMarks } from "@/components/jobs/job-candidate-actions";
 import {
   CONTRACT_LABEL,
@@ -174,8 +174,7 @@ export function JobsBrowser({ jobs, initialFilters }) {
                   className="lg:w-40"
                 />
                 {/* Toujours affiché : la barre ne bouge pas quand un filtre est posé ou retiré */}
-                <button
-                  type="button"
+                <ResetFiltersButton
                   disabled={activeFilters === 0}
                   onClick={() => {
                     setLastMinute(false);
@@ -183,12 +182,7 @@ export function JobsBrowser({ jobs, initialFilters }) {
                     setCategory("");
                     setRegion("");
                   }}
-                  aria-label="Effacer les filtres"
-                  title="Effacer les filtres"
-                  className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary outline-none transition-[color,background-color,border-color,opacity,scale] duration-150 [-webkit-tap-highlight-color:transparent] hover:bg-primary/20 focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-90 active:duration-0 disabled:pointer-events-none disabled:border-border disabled:bg-transparent disabled:text-foreground disabled:opacity-40 motion-reduce:active:scale-100"
-                >
-                  <RefreshCw className="size-4" aria-hidden="true" />
-                </button>
+                />
               </div>
             </div>
           </div>

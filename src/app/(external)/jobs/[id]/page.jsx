@@ -24,7 +24,8 @@ export default async function JobPage({ params }) {
 
   return (
     <div className="mt-16 min-h-dvh bg-background">
-      <div className="mx-auto max-w-3xl px-6 pt-6 md:pt-10 lg:px-10">
+      {/* Marge basse : en fin de page, la barre « Postuler » ne se colle pas au pied de page */}
+      <div className="mx-auto max-w-3xl px-6 pt-6 pb-16 md:pt-10 md:pb-24 lg:px-10">
         <Breadcrumbs
           items={[
             { name: "Accueil", path: "/" },

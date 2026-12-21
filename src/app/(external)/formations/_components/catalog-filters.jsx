@@ -4,7 +4,7 @@ import { useTransition } from "react";
 
 import { usePathname, useRouter } from "next/navigation";
 
-import { FilterSelect } from "@/components/filter-select";
+import { FilterSelect, ResetFiltersButton } from "@/components/filter-select";
 
 /**
  * Filtres du catalogue : chaque choix s'applique tout de suite (navigation, rendu serveur).
@@ -44,15 +44,10 @@ export function CatalogFilters({ groups, departments, category, department }) {
         groups={[{ options: departments.map((d) => ({ value: d.code, label: `${d.nom} (${d.code})` })) }]}
       />
 
-      {(category || department) && (
-        <button
-          type="button"
-          onClick={() => apply({ categorie: "", departement: "" })}
-          className="h-9 rounded-full px-3 font-medium text-[0.8125rem] text-primary active:opacity-60"
-        >
-          Effacer
-        </button>
-      )}
+      <ResetFiltersButton
+        disabled={!category && !department}
+        onClick={() => apply({ categorie: "", departement: "" })}
+      />
 
       {pending && <span className="sr-only">Chargement des formations…</span>}
     </div>
