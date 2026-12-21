@@ -144,7 +144,7 @@ export default function MentionsLegalesPage() {
       <section id="responsable">
         <SectionTitle>3. Responsable de la publication</SectionTitle>
         <p className="mb-4 text-foreground/80 leading-[1.7]">
-          Le directeur de la publication du site et de l'application WeSafe est : <strong>Mohamed Hachani</strong>, en
+          Le directeur de la publication du site et de l'application WeSafe est : <strong>Mohamed HACHANI</strong>, en
           qualité de Président de la société AIZEN SECURITY.
         </p>
         <p className="mb-4 text-foreground/80 leading-[1.7]">
