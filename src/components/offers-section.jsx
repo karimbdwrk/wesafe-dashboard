@@ -133,7 +133,7 @@ export function OffersSection() {
   useEffect(() => {
     supabase
       .from("jobs")
-      .select("*, companies(name, logo_url, subscription_status)")
+      .select("*, companies(name, logo_url, subscription_status, company_status)")
       .eq("status", "published")
       .neq("isLastMinute", true)
       .order("created_at", { ascending: false })

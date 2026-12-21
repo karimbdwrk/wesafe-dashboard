@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { isJobExpired, parisDate } from "@/lib/job-validity";
+import { centerPath, companyPath } from "@/lib/public-paths";
 import { hasRealDescription } from "@/lib/seo/text";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { fetchSitemapTrainings } from "@/lib/training/public";
@@ -54,8 +55,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .eq("status", "published")
         .is("is_listed", true),
       fetchSitemapTrainings(),
-      supabase.from("companies").select("id, description, company_status, created_at, updated_at"),
-      supabase.from("training_centers").select("id, description, created_at, updated_at").eq("status", "verified"),
+      supabase.from("companies").select("id, name, description, company_status, created_at, updated_at"),
+      supabase
+        .from("training_centers")
+        .select("id, name, description, created_at, updated_at")
+        .eq("status", "verified"),
     ],
   );
 
@@ -92,7 +96,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // « active » = entreprise validée (les comptes en attente restent visibles par lien, hors sitemap)
     .filter((c) => c.company_status === "active" && hasRealDescription(c.description))
     .map((c) => ({
-      url: `${BASE_URL}/entreprises/${c.id}`,
+      url: `${BASE_URL}${companyPath(c)}`,
       lastModified: latest([dateOf(c), ...lastJobOf(c.id)], "2026-01-01"),
       changeFrequency: "weekly",
       priority: 0.6,
@@ -101,11 +105,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const centerEntries: MetadataRoute.Sitemap = (centers ?? [])
     .filter((c) => hasRealDescription(c.description))
     .map((c) => ({
-      url: `${BASE_URL}/centres/${c.id}`,
+      url: `${BASE_URL}${centerPath(c)}`,
       lastModified: dateOf(c),
       changeFrequency: "weekly",
       priority: 0.6,
     }));
+
+  // Annuaires : entreprises validées et centres vérifiés (pages indexées dès qu'elles ont une fiche)
+  const activeCompanies = (companies ?? []).filter((c) => c.company_status === "active");
+  const hubEntries = [
+    activeCompanies.length > 0 && {
+      url: `${BASE_URL}/entreprises`,
+      lastModified: latest([...activeCompanies.map(dateOf), ...liveJobs.map(dateOf)], "2026-12-21"),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    },
+    (centers ?? []).length > 0 && {
+      url: `${BASE_URL}/centres`,
+      lastModified: latest([...(centers ?? []).map(dateOf), ...trainings.map(dateOf)], "2026-12-21"),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    },
+  ].filter((e) => e !== false) as MetadataRoute.Sitemap;
 
   // Listes : date de leur élément le plus récent
   const listDates: Record<string, Date[]> = {
@@ -120,5 +141,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: route.priority,
   }));
 
-  return [...staticEntries, ...articleEntries, ...jobEntries, ...companyEntries, ...trainingEntries, ...centerEntries];
+  return [
+    ...staticEntries,
+    ...hubEntries,
+    ...articleEntries,
+    ...jobEntries,
+    ...companyEntries,
+    ...trainingEntries,
+    ...centerEntries,
+  ];
 }

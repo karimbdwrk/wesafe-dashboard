@@ -7,6 +7,8 @@
  *
  * Utilisable côté serveur : client anonyme, aucune dépendance navigateur.
  */
+
+import { centerPath, idRange, parseEntityParam } from "@/lib/public-paths";
 import { SITE_URL } from "@/lib/seo/jsonld";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -92,19 +94,36 @@ export async function fetchPublicTraining(id) {
 }
 
 /** Centre vérifié (la RLS ne laisse voir que ceux-là aux visiteurs). */
-export async function fetchPublicCenter(id) {
-  if (!isUuid(id)) return null;
-  const { data, error } = await supabase
-    .from("training_centers")
-    .select(CENTER_SELECT)
-    .eq("id", id)
-    .eq("status", "verified")
-    .maybeSingle();
+/**
+ * Centre vérifié depuis le paramètre d'URL : slug lisible (/centres/<nom>-<8 car.>)
+ * ou ancien uuid. → { center, path } ; `path` = URL canonique (redirection si
+ * elle diffère de l'URL demandée). Voir src/lib/public-paths.js.
+ */
+export async function fetchPublicCenter(param) {
+  const parsed = parseEntityParam(param);
+  if (!parsed) return null;
+  let query = supabase.from("training_centers").select(CENTER_SELECT).eq("status", "verified");
+  query = parsed.uuid
+    ? query.eq("id", parsed.uuid)
+    : query.gte("id", idRange(parsed.short)[0]).lte("id", idRange(parsed.short)[1]);
+  const { data, error } = await query.limit(5);
   if (error) {
     console.error("[centres] fiche :", error.message);
     return null;
   }
-  return data;
+  const center = (data ?? []).find((c) => centerPath(c) === `/centres/${param}`) ?? data?.[0];
+  return center ? { center, path: centerPath(center) } : null;
+}
+
+/** Centres vérifiés (annuaire /centres, sitemap). */
+export async function fetchPublicCenters() {
+  const { data, error } = await supabase
+    .from("training_centers")
+    .select(`${CENTER_SELECT}, created_at`)
+    .eq("status", "verified")
+    .order("name");
+  if (error) console.error("[centres] annuaire :", error.message);
+  return data ?? [];
 }
 
 /** Catégories actives, triées comme dans l'app. */

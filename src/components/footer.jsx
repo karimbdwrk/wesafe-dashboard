@@ -11,6 +11,8 @@ const SECTIONS = [
     links: [
       { label: "Offres d'emploi", href: "/jobs" },
       { label: "Formations", href: "/formations" },
+      { label: "Entreprises qui recrutent", href: "/entreprises" },
+      { label: "Centres de formation", href: "/centres" },
       { label: "Créer un compte", href: "/auth/register?role=candidate" },
     ],
   },

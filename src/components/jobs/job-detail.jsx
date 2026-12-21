@@ -26,6 +26,7 @@ import { languages as LANGUAGES } from "@/constants/languages";
 import { formatSalaryFr } from "@/constants/salary";
 import { hasVerifiedBadge } from "@/lib/company-plans";
 import { jobFiltersToQuery } from "@/lib/job-filters";
+import { companyPath, isPublicCompany } from "@/lib/public-paths";
 import { cn } from "@/lib/utils";
 
 /*
@@ -194,9 +195,10 @@ export function JobDetail({ job, expired = false, titleAs: Title = "h1", classNa
           <CompanyLogo company={company} size="lg" />
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 font-medium text-[0.9375rem] text-muted-foreground">
-              {job.company_id ? (
+              {/* Lien vers la fiche : entreprises validées seulement (les autres n'ont pas de page) */}
+              {job.company_id && isPublicCompany(company) ? (
                 <Link
-                  href={`/entreprises/${job.company_id}`}
+                  href={companyPath({ id: job.company_id, name: company.name })}
                   className="truncate underline-offset-2 transition-colors hover:text-foreground hover:underline"
                 >
                   {company?.name ?? "Entreprise"}

@@ -8,6 +8,7 @@ import { BadgeCheck, Building2, ChevronRight, Globe, Mail, MapPin, Phone } from 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
+import { centerPath } from "@/lib/public-paths";
 import { pageMetadata } from "@/lib/seo";
 import { hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { FUNDING_OPTIONS, formatPrice, formatSessionDates, locationLabel } from "@/lib/training/catalog";
@@ -68,7 +69,7 @@ function courseJsonLd(training) {
   const provider = {
     "@type": "EducationalOrganization",
     name: center?.name,
-    url: `${PUBLIC_SITE_URL}/centres/${training.center_id}`,
+    url: `${PUBLIC_SITE_URL}${centerPath({ id: training.center_id, name: training.training_centers?.name })}`,
   };
   const location =
     training.location_type === "remote"
@@ -168,7 +169,7 @@ export default async function FormationPage({ params }) {
               </h1>
               {center && (
                 <Link
-                  href={`/centres/${training.center_id}`}
+                  href={centerPath({ id: training.center_id, name: training.training_centers?.name })}
                   className="mt-3 inline-flex items-center gap-1.5 text-[0.9375rem] text-muted-foreground transition-colors hover:text-foreground"
                 >
                   {center.name}
@@ -277,7 +278,7 @@ export default async function FormationPage({ params }) {
             {center && (
               <div className="overflow-hidden rounded-[24px] border border-border/70 bg-card">
                 <Link
-                  href={`/centres/${training.center_id}`}
+                  href={centerPath({ id: training.center_id, name: training.training_centers?.name })}
                   className="group flex items-center gap-3 p-5 transition-colors hover:bg-muted/40"
                 >
                   {center.logo_url ? (

@@ -8,6 +8,7 @@
  * seule ne suffit pas, d'où la présence de l'objet complet sur chaque page.
  */
 import { APPSTORE_URL, PLAYSTORE_URL } from "@/lib/app-links";
+import { companyPath, isPublicCompany } from "@/lib/public-paths";
 import { PUBLISHER } from "@/lib/publisher";
 
 export const SITE_URL = "https://wesafeapp.fr";
@@ -200,7 +201,11 @@ export function jobPosting(job: JobRow, validThrough: string | null): Node {
       "@type": "Organization",
       name: company?.name ?? "WeSafe",
       logo: company?.logo_url ?? undefined,
-      sameAs: job.company_id ? `${SITE_URL}/entreprises/${job.company_id}` : undefined,
+      // Fiche publique : entreprises validées seulement
+      sameAs:
+        job.company_id && isPublicCompany(company)
+          ? `${SITE_URL}${companyPath({ id: job.company_id, name: company.name })}`
+          : undefined,
     },
     jobLocation: hasPlace
       ? {
@@ -264,6 +269,21 @@ export function blogArticle(article: Record<string, any>): Node {
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     articleSection: article.category ?? undefined,
     inLanguage: "fr-FR",
+  };
+}
+
+/** Liste de fiches (offres d'une entreprise, annuaire, page d'atterrissage) : URL + nom. */
+export function itemList(items: readonly { path: string; name: string }[], name?: string): Node {
+  return {
+    "@type": "ItemList",
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: `${SITE_URL}${item.path}`,
+      name: item.name,
+    })),
   };
 }
 

@@ -1,15 +1,15 @@
-import { cache } from "react";
-
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { BadgeCheck, Briefcase, Building2, MapPin } from "lucide-react";
 
 import { AppStoreBadges } from "@/components/app-store-badges";
 import { Breadcrumbs } from "@/components/seo/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
+import { getPublicCompany } from "@/lib/companies-server";
 import { hasVerifiedBadge } from "@/lib/company-plans";
 import { isJobExpired } from "@/lib/job-validity";
 import { pageMetadata } from "@/lib/seo";
+import { itemList } from "@/lib/seo/jsonld";
 import { excerpt, hasRealDescription, seoDescription } from "@/lib/seo/text";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { PUBLIC_SITE_URL } from "@/lib/training/public";
@@ -17,34 +17,17 @@ import { PUBLIC_SITE_URL } from "@/lib/training/public";
 import { CompanyJobs } from "./_components/company-jobs";
 
 /*
- * Page publique d'une entreprise (/entreprises/<id>) : présentation et offres
- * publiées. Pendant de l'écran companyprofile de l'app. Lecture avec la clé
+ * Page publique d'une entreprise validée (/entreprises/<nom>-<8 car. de l'id>,
+ * src/lib/public-paths.js) : présentation et offres publiées. Ancienne URL
+ * /entreprises/<uuid> ou nom modifié : redirection permanente. Pendant de l'écran companyprofile de l'app. Lecture avec la clé
  * anon : les offres d'une entreprise bloquée ou supprimée sont déjà masquées
  * en base (migration 20270103090000 de wesafe-app), la démo aussi.
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const HIDDEN_STATUSES = ["suspended", "deleted", "rejected"];
-
-const getCompany = cache(async (id) => {
-  if (!UUID.test(id ?? "")) return null;
-  const { data, error } = await supabase
-    .from("companies")
-    .select("id, name, description, logo_url, city, postcode, subscription_status, company_status")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) {
-    console.error("[entreprises] fiche :", error.message);
-    return null;
-  }
-  if (!data || HIDDEN_STATUSES.includes(data.company_status)) return null;
-  return data;
-});
-
 async function getJobs(id) {
   const { data, error } = await supabase
     .from("jobs")
-    .select("*, companies(name, logo_url, subscription_status)")
+    .select("*, companies(name, logo_url, subscription_status, company_status)")
     .eq("company_id", id)
     .eq("status", "published")
     // Sans les Last Minute périmées (règle en base, migration 20270115090000 de l'app)
@@ -61,8 +44,9 @@ async function getJobs(id) {
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const company = await getCompany(id);
-  if (!company) return { title: "Entreprise introuvable", robots: { index: false } };
+  const found = await getPublicCompany(id);
+  if (!found) return { title: "Entreprise introuvable", robots: { index: false } };
+  const { company, path } = found;
 
   const title = `${company.name}${company.city ? ` — entreprise de sécurité à ${company.city}` : " — entreprise de sécurité"}`;
   const description = seoDescription(
@@ -73,7 +57,7 @@ export async function generateMetadata({ params }) {
   return pageMetadata({
     title,
     description,
-    path: `/entreprises/${id}`,
+    path,
     image: company.logo_url,
     squareImage: true,
     // Fiche sans vraie présentation (vide, lorem ipsum…) : pas d'indexation tant qu'elle n'est pas complétée
@@ -83,17 +67,19 @@ export async function generateMetadata({ params }) {
 
 export default async function EntreprisePage({ params }) {
   const { id } = await params;
-  const company = await getCompany(id);
-  if (!company) notFound();
+  const found = await getPublicCompany(id);
+  if (!found) notFound();
+  const { company, path } = found;
+  if (path !== `/entreprises/${id}`) permanentRedirect(path);
 
-  const jobs = await getJobs(id);
+  const jobs = await getJobs(company.id);
   const place = [company.postcode, company.city].filter(Boolean).join(" ");
 
   const jsonLd = {
     "@type": "Organization",
     name: company.name,
     description: hasRealDescription(company.description) ? excerpt(company.description, 500) : undefined,
-    url: `${PUBLIC_SITE_URL}/entreprises/${id}`,
+    url: `${PUBLIC_SITE_URL}${path}`,
     logo: company.logo_url ?? undefined,
     address: company.city
       ? {
@@ -107,15 +93,27 @@ export default async function EntreprisePage({ params }) {
 
   return (
     <div className="mt-16 min-h-screen bg-background">
-      <JsonLd data={jsonLd} />
+      <JsonLd
+        data={
+          jobs.length
+            ? [
+                jsonLd,
+                itemList(
+                  jobs.map((j) => ({ path: `/jobs/${j.id}`, name: String(j.title).trim() })),
+                  `Offres d'emploi de ${company.name}`,
+                ),
+              ]
+            : jsonLd
+        }
+      />
 
       <div className="mx-auto max-w-5xl px-6 py-10">
         <Breadcrumbs
           className="mb-6"
           items={[
             { name: "Accueil", path: "/" },
-            { name: "Offres", path: "/jobs" },
-            { name: company.name.trim(), path: `/entreprises/${id}` },
+            { name: "Entreprises", path: "/entreprises" },
+            { name: company.name.trim(), path },
           ]}
         />
 

@@ -11,7 +11,7 @@ import { supabase } from "@/lib/supabase/supabaseClient";
  */
 
 // is_listed : champ calculé en base (Last Minute périmées), à demander explicitement
-const JOB_SELECT = "*, is_listed, companies(name, logo_url, subscription_status)";
+const JOB_SELECT = "*, is_listed, companies(name, logo_url, subscription_status, company_status)";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

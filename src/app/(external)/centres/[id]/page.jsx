@@ -1,6 +1,6 @@
 import { cache } from "react";
 
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { BadgeCheck, Building2, Globe, GraduationCap, Mail, MapPin, Phone } from "lucide-react";
 
@@ -25,8 +25,9 @@ const getCenter = cache(fetchPublicCenter);
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const center = await getCenter(id);
-  if (!center) return { title: "Centre introuvable", robots: { index: false } };
+  const found = await getCenter(id);
+  if (!found) return { title: "Centre introuvable", robots: { index: false } };
+  const { center, path } = found;
 
   const title = `${center.name}${center.city ? ` — centre de formation à ${center.city}` : " — centre de formation"}`;
   const description = seoDescription(
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }) {
   return pageMetadata({
     title,
     description,
-    path: `/centres/${id}`,
+    path,
     image: center.logo_url,
     squareImage: true,
     // Fiche sans vraie présentation (vide, lorem ipsum…) : pas d'indexation tant qu'elle n'est pas complétée
@@ -47,10 +48,15 @@ export async function generateMetadata({ params }) {
 
 export default async function CentrePage({ params }) {
   const { id } = await params;
-  const center = await getCenter(id);
-  if (!center) notFound();
+  const found = await getCenter(id);
+  if (!found) notFound();
+  const { center, path } = found;
+  if (path !== `/centres/${id}`) permanentRedirect(path);
 
-  const [trainings, categories] = await Promise.all([fetchPublicTrainings({ centerId: id }), fetchPublicCategories()]);
+  const [trainings, categories] = await Promise.all([
+    fetchPublicTrainings({ centerId: center.id }),
+    fetchPublicCategories(),
+  ]);
   const labelOf = Object.fromEntries(categories.map((c) => [c.code, c.label]));
   const address = formatAddress(center);
 
@@ -58,7 +64,7 @@ export default async function CentrePage({ params }) {
     "@type": "EducationalOrganization",
     name: center.name,
     description: hasRealDescription(center.description) ? excerpt(center.description, 500) : undefined,
-    url: `${PUBLIC_SITE_URL}/centres/${id}`,
+    url: `${PUBLIC_SITE_URL}${path}`,
     sameAs: center.website ? [websiteHref(center.website)] : undefined,
     logo: center.logo_url ?? undefined,
     // Contacts vérifiables seulement : numéro français valide, e-mail du domaine du site web
@@ -84,8 +90,8 @@ export default async function CentrePage({ params }) {
           className="mb-6"
           items={[
             { name: "Accueil", path: "/" },
-            { name: "Formations", path: "/formations" },
-            { name: center.name.trim(), path: `/centres/${id}` },
+            { name: "Centres de formation", path: "/centres" },
+            { name: center.name.trim(), path },
           ]}
         />
 
