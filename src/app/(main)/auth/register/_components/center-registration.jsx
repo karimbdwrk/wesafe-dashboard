@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AddressField } from "@/app/(main)/dashboard/centre/_components/address-field";
+import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -176,13 +177,12 @@ export function CenterRegistration({ onBack }) {
               <Label htmlFor="phone">
                 Téléphone <span className="font-normal text-muted-foreground">(facultatif)</span>
               </Label>
-              <Input
+              <PhoneInput
                 id="phone"
-                type="tel"
                 autoComplete="tel"
                 placeholder="01 23 45 67 89"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={setPhone}
               />
             </div>
 

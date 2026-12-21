@@ -13,10 +13,12 @@ import {
   PageSkeleton,
   StatusPill,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { formatPhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { fetchMyCenter, formatNda, formatSiret } from "@/lib/training/center";
 import { CENTER_STATUS, errorMessage } from "@/lib/training/training";
@@ -38,7 +40,7 @@ export default function CenterProfilePage() {
         name: center?.name ?? "",
         description: center?.description ?? "",
         email: center?.email ?? "",
-        phone: center?.phone ?? "",
+        phone: formatPhone(center?.phone ?? ""),
         website: center?.website ?? "",
         siret: center?.siret ?? "",
         nda_number: center?.nda_number ?? "",
@@ -149,7 +151,7 @@ export default function CenterProfilePage() {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="phone">Téléphone</Label>
-              <Input id="phone" type="tel" value={form.phone} onChange={set("phone")} />
+              <PhoneInput id="phone" value={form.phone} onChange={(phone) => setForm((f) => ({ ...f, phone }))} />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
