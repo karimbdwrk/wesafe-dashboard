@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { getWithAuth, postWithAuth } from "@/lib/supabase/auth-fetch";
 import { cn } from "@/lib/utils";
 
+import { useNow } from "./live-clock";
+
 /**
  * Dossier d'inscription d'un compte en attente (candidat, entreprise, centre) :
  * ce qui manque, relances déjà envoyées et bouton « Relancer » (notification
@@ -26,6 +28,8 @@ import { cn } from "@/lib/utils";
  * automatiques partent à J+2, J+7 et J+21 (cron en base, migration
  * 20270119090000_onboarding_reminders de l'app). Rien ne s'affiche si le compte
  * n'est pas en attente ou si la migration n'est pas appliquée.
+ * Une heure minimum entre deux relances d'un même compte (vérifiée aussi en
+ * base, migration 20270119090300) : le bouton est grisé en attendant.
  */
 
 const STATE = {
@@ -36,6 +40,10 @@ const STATE = {
 
 const STEP_LABEL = { 0: "Manuelle", 1: "J+2", 2: "J+7", 3: "J+21" };
 
+const MANUAL_DELAY_MS = 60 * 60 * 1000;
+
+const time = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
 const shortDate = (iso) =>
   new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
@@ -44,6 +52,7 @@ export function OnboardingReminder({ type, id, status, canSend, className }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = status === "pending";
+  const now = useNow();
 
   const load = useCallback(async () => {
     const res = await getWithAuth(`/api/admin/reminders?type=${type}&id=${encodeURIComponent(id)}`);
@@ -60,6 +69,9 @@ export function OnboardingReminder({ type, id, status, canSend, className }) {
 
   const items = data.items ?? [];
   const log = data.log ?? [];
+  const lastSent = log.length ? Math.max(...log.map((l) => new Date(l.sent_at).getTime())) : 0;
+  const nextAllowed = lastSent + MANUAL_DELAY_MS;
+  const tooSoon = lastSent > 0 && (now ? now.getTime() : Date.now()) < nextAllowed;
 
   async function send() {
     setBusy(true);
@@ -109,10 +121,17 @@ export function OnboardingReminder({ type, id, status, canSend, className }) {
       </p>
 
       {canSend && items.length > 0 && (
-        <Button variant="outline" size="sm" onClick={() => setConfirm(true)} disabled={busy}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <BellRing className="size-4" />}
-          Relancer maintenant
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Button variant="outline" size="sm" onClick={() => setConfirm(true)} disabled={busy || tooSoon}>
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <BellRing className="size-4" />}
+            Relancer maintenant
+          </Button>
+          {tooSoon && (
+            <span className="text-muted-foreground text-xs">
+              Relance envoyée à {time(lastSent)} : prochaine possible à {time(nextAllowed)}.
+            </span>
+          )}
+        </div>
       )}
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
