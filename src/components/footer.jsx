@@ -77,7 +77,7 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="mt-8 flex flex-col gap-4 text-[0.75rem] md:mt-14 md:border-foreground/10 md:border-t md:pt-5 lg:flex-row-reverse lg:items-center lg:justify-between">
+        <div className="mt-8 flex flex-col gap-4 text-[0.75rem] md:mt-14 md:border-foreground/10 md:border-t md:pt-5 xl:flex-row-reverse xl:items-center xl:justify-between">
           <nav aria-label="Informations légales">
             <ul className="flex flex-wrap gap-x-5 md:gap-x-6">
               {LEGAL_LINKS.map((link) => (
@@ -87,10 +87,23 @@ export function Footer() {
               ))}
             </ul>
           </nav>
-          <p className="text-foreground/65">
-            © {new Date().getFullYear()} WeSafe Recruitment. Tous droits réservés.
-            <span className="ml-2 tabular-nums">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 text-foreground/65">
+            <p>
+              © {new Date().getFullYear()} WeSafe Recruitment. Tous droits réservés.
+              <span className="ml-2 tabular-nums">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+            </p>
+            <p>
+              Conception{" "}
+              <a
+                href="https://badwork.fr"
+                target="_blank"
+                rel="noopener"
+                className="inline-flex min-h-10 touch-manipulation items-center whitespace-nowrap rounded-sm font-medium text-foreground/80 outline-none transition-[color,opacity] duration-150 [-webkit-tap-highlight-color:transparent] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:opacity-60 active:duration-0 md:min-h-8"
+              >
+                badwork | digital
+              </a>
+            </p>
+          </div>
         </div>
       </div>
     </footer>
