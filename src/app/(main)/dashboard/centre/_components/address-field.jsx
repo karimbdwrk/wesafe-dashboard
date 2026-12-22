@@ -107,3 +107,26 @@ export function AddressField({ value, onChange, complement, onComplementChange }
     </>
   );
 }
+
+/** Adresse au format du champ à partir des colonnes street/postcode/city… d'une ligne. */
+export const addressFromRow = (row) =>
+  row?.street || row?.city
+    ? {
+        street: row.street,
+        postcode: row.postcode,
+        city: row.city,
+        department_code: row.department_code,
+        latitude: row.latitude,
+        longitude: row.longitude,
+      }
+    : null;
+
+/** Colonnes d'adresse à enregistrer (toutes nulles si `address` est null). */
+export const addressColumns = (address) => ({
+  street: address?.street ?? null,
+  postcode: address?.postcode ?? null,
+  city: address?.city ?? null,
+  department_code: address?.department_code ?? null,
+  latitude: address?.latitude ?? null,
+  longitude: address?.longitude ?? null,
+});
