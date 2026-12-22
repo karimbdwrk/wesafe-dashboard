@@ -12,6 +12,7 @@ import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
 import { createMyCenter, formatNda, formatSiret } from "@/lib/training/center";
@@ -44,6 +45,8 @@ export function CenterRegistration({ onBack }) {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState(null);
   const [complement, setComplement] = useState("");
+  const [website, setWebsite] = useState("");
+  const [description, setDescription] = useState("");
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -84,7 +87,18 @@ export function CenterRegistration({ onBack }) {
         setUserId(id);
       }
 
-      await createMyCenter({ userId: id, email: signup.email, name, phone, siret, nda, address, complement });
+      await createMyCenter({
+        userId: id,
+        email: signup.email,
+        name,
+        phone,
+        website,
+        description,
+        siret,
+        nda,
+        address,
+        complement,
+      });
 
       setUserRoleCookie("center");
       toast.success("Centre créé !", { description: "Ajoutez maintenant vos documents légaux pour être vérifié." });
@@ -190,6 +204,38 @@ export function CenterRegistration({ onBack }) {
                 value={phone}
                 onChange={setPhone}
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="website">
+                Site web <span className="font-normal text-muted-foreground">(facultatif)</span>
+              </Label>
+              <Input
+                id="website"
+                type="url"
+                inputMode="url"
+                autoComplete="url"
+                placeholder="https://www.votre-centre.fr"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="center-description">
+                Présentation <span className="font-normal text-muted-foreground">(facultatif)</span>
+              </Label>
+              <Textarea
+                id="center-description"
+                placeholder="Présentez votre centre en quelques lignes"
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                aria-describedby="center-description-hint"
+              />
+              <p id="center-description-hint" className="text-muted-foreground text-xs">
+                Spécialités, agréments, installations… Visible par les candidats.
+              </p>
             </div>
 
             <Button type="submit" className="w-full">

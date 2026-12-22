@@ -3,40 +3,18 @@
 import { Suspense, useState } from "react";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
-import {
-  Briefcase,
-  ChevronRight,
-  GraduationCap,
-  Loader2,
-  Shield,
-  Smartphone,
-  Star,
-  TrendingUp,
-  Users,
-} from "lucide-react";
+import { Briefcase, ChevronRight, GraduationCap, Shield, Smartphone, Star, TrendingUp, Users } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { toast } from "sonner";
 
 import { spring } from "@/components/landing/motion/springs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { supabase } from "@/lib/supabase/supabaseClient";
 
 import { AuthHeading, AuthShell } from "../_components/auth-shell";
 import { CenterRegistration } from "./_components/center-registration";
-import {
-  BackButton,
-  EmailStep,
-  LoginHint,
-  OtpStep,
-  PasswordFields,
-  passwordError,
-  StepHeader,
-  useSignupOtp,
-} from "./_components/signup-steps";
+import { ProRegistration } from "./_components/pro-registration";
+import { BackButton, LoginHint } from "./_components/signup-steps";
 
 const APPSTORE_URL = "https://apps.apple.com/fr/app/wesafe-recruitment/id6737527469";
 const PLAYSTORE_URL = "https://play.google.com/store/apps/details?id=com.aizensecu.wesafe";
@@ -84,109 +62,6 @@ function RoleSelection({ onSelect }) {
 }
 
 // ─── Inscription Pro (3 étapes) ───────────────────────────────────────────────
-
-function ProRegistration({ onBack }) {
-  const router = useRouter();
-  const signup = useSignupOtp();
-  const [step, setStep] = useState(1);
-  const [companyName, setCompanyName] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function handleCreateAccount(e) {
-    e.preventDefault();
-    const pwdError = passwordError(password, confirmPassword);
-    if (pwdError) {
-      toast.error(pwdError);
-      return;
-    }
-    setLoading(true);
-    try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: signup.email,
-        password,
-        options: {
-          data: { company_name: companyName, role: "company" },
-        },
-      });
-      if (authError) throw authError;
-
-      const userId = authData.user?.id;
-      if (userId) {
-        const { error: companyError } = await supabase.from("companies").insert({
-          id: userId,
-          name: companyName,
-          email: signup.email,
-          updated_at: new Date().toISOString(),
-          subscription_status: "standard",
-          company_status: "pending",
-          last_minute_credits: 0,
-        });
-        if (companyError) throw companyError;
-      }
-
-      toast.success("Compte créé avec succès !");
-      router.push("/dashboard");
-    } catch (err) {
-      toast.error(err?.message ?? "Erreur lors de la création du compte.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="space-y-6">
-      <BackButton onClick={step === 1 ? onBack : () => setStep((s) => s - 1)} />
-
-      {/* Étape 1 — Email */}
-      {step === 1 && (
-        <EmailStep
-          signup={signup}
-          label="E-mail professionnel"
-          placeholder="contact@votre-entreprise.fr"
-          onDone={() => setStep(2)}
-        />
-      )}
-
-      {/* Étape 2 — OTP */}
-      {step === 2 && <OtpStep signup={signup} onDone={() => setStep(3)} onResend={() => setStep(1)} />}
-
-      {/* Étape 3 — Mot de passe */}
-      {step === 3 && (
-        <>
-          <StepHeader title="Créer votre compte">Plus qu'une étape pour rejoindre WeSafe.</StepHeader>
-
-          <form onSubmit={handleCreateAccount} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="company">Nom de l'entreprise</Label>
-              <Input
-                id="company"
-                type="text"
-                placeholder="Sécurité Pro SAS"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                required
-              />
-            </div>
-
-            <PasswordFields
-              password={password}
-              setPassword={setPassword}
-              confirm={confirmPassword}
-              setConfirm={setConfirmPassword}
-            />
-
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Créer mon compte
-            </Button>
-          </form>
-        </>
-      )}
-    </div>
-  );
-}
 
 // ─── Message candidat ─────────────────────────────────────────────────────────
 
