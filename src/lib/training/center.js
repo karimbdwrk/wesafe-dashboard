@@ -301,11 +301,7 @@ export async function createMyCenter({
       entity_id: userId,
     })
     .then(({ error: notifError }) => notifError && console.warn("Notification admin non envoyée :", notifError));
-
-  // Email de bienvenue (non bloquant) : la fonction lit le centre de la session, rien n'est envoyé dans le corps
-  supabase.functions
-    .invoke("send-center-welcome-email")
-    .then(({ error: mailError }) => mailError && console.warn("Email de bienvenue non envoyé :", mailError));
+  // L'email de bienvenue part de la base à l'insertion de cette notification (send-training-email)
 }
 
 export const formatSiret = (s = "") =>
