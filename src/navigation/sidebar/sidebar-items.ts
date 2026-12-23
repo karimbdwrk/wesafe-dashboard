@@ -20,6 +20,7 @@ import {
   Newspaper,
   Presentation,
   ReceiptText,
+  Settings,
   ShieldCheck,
   TestTubeDiagonal,
   UserCheck,
@@ -90,6 +91,11 @@ export const companySidebarItems: NavGroup[] = [
         title: "Facturation",
         url: "/dashboard/billing",
         icon: CreditCard,
+      },
+      {
+        title: "Réglages",
+        url: "/dashboard/reglages",
+        icon: Settings,
       },
     ],
   },
@@ -173,6 +179,11 @@ export const centerSidebarItems: NavGroup[] = [
         url: "/dashboard/abonnement-centre",
         icon: CreditCard,
       },
+      {
+        title: "Réglages",
+        url: "/dashboard/reglages",
+        icon: Settings,
+      },
     ],
   },
 ];
@@ -210,6 +221,11 @@ export const candidateSidebarItems: NavGroup[] = [
         title: "Mon profil",
         url: "/dashboard/candidat/profil",
         icon: UserCircle,
+      },
+      {
+        title: "Réglages",
+        url: "/dashboard/reglages",
+        icon: Settings,
       },
     ],
   },

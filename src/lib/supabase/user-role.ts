@@ -13,13 +13,13 @@ export async function detectUserRole(userId: string): Promise<UserRole | "delete
     supabase.from("profiles").select("id, profile_status").eq("id", userId).maybeSingle(),
     supabase.from("admins").select("role").eq("id", userId).maybeSingle(),
     supabase.from("companies").select("id, company_status").eq("id", userId).maybeSingle(),
-    supabase.from("training_centers").select("id").eq("id", userId).maybeSingle(),
+    supabase.from("training_centers").select("id, status").eq("id", userId).maybeSingle(),
   ]);
 
   if (profile) return profile.profile_status === "deleted" ? "deleted" : "candidate";
   if (admin?.role === "super_admin") return "super_admin";
   if (company) return company.company_status === "deleted" ? "deleted" : "company";
-  if (center) return "center";
+  if (center) return center.status === "deleted" ? "deleted" : "center";
   if (admin?.role === "admin") return "admin";
   return null;
 }

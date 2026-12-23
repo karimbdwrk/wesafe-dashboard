@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ChevronsUpDown, Globe, LogOut } from "lucide-react";
+import { ChevronsUpDown, Globe, LogOut, Settings } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -93,6 +93,12 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator /> */}
+            <DropdownMenuItem asChild className="rounded-lg">
+              <Link href="/dashboard/reglages">
+                <Settings />
+                Réglages
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem asChild className="rounded-lg">
               <Link href="/">
                 <Globe />

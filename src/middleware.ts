@@ -21,12 +21,17 @@ const CANDIDATE_ROUTES = ["/dashboard/candidat"];
 // Espace centre de formation. Un centre n'a accès qu'à ces routes.
 const CENTER_ROUTES = ["/dashboard/centre", "/dashboard/abonnement-centre"];
 
+// Pages ouvertes à tous les rôles (dont les centres)
+const SHARED_ROUTES = ["/dashboard/reglages"];
+
 const matches = (pathname: string, routes: string[]) =>
   routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const userRole = request.cookies.get("user_role")?.value;
+
+  if (matches(pathname, SHARED_ROUTES)) return NextResponse.next();
 
   if (userRole === "center") {
     if (!matches(pathname, CENTER_ROUTES)) {

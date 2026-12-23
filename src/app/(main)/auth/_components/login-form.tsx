@@ -121,8 +121,20 @@ export function LoginForm() {
     }
 
     // 4. Centre de formation → table training_centers
-    const { data: centerData } = await supabase.from("training_centers").select("id").eq("id", userId).maybeSingle();
+    const { data: centerData } = await supabase
+      .from("training_centers")
+      .select("id, status")
+      .eq("id", userId)
+      .maybeSingle();
     if (centerData) {
+      if (centerData.status === "deleted") {
+        await supabase.auth.signOut();
+        toast.error("Compte supprimé", {
+          description:
+            "Ce compte a été supprimé et n'est plus accessible. Besoin d'aide ? Contactez support@wesafeapp.fr.",
+        });
+        return;
+      }
       document.cookie = `user_role=center; ${cookieOptions}`;
       logActivity(userId, "login", { role: "center" });
       toast.success("Connexion réussie", { description: "Bienvenue !" });
