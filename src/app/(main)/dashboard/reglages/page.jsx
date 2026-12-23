@@ -69,6 +69,8 @@ export default function SettingsPage() {
   const [prefs, setPrefs] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState(null);
+  // null = indisponible (compte de démo, RPC absente) : la section est masquée
+  const [newsletter, setNewsletter] = useState(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -112,6 +114,9 @@ export default function SettingsPage() {
         }
         setPrefs(next);
       }
+      // Newsletter : adresse du compte (RPC, la table n'est lisible que par les admins)
+      const { data: subscribed, error: newsletterError } = await supabase.rpc("my_newsletter_subscription");
+      setNewsletter(newsletterError || subscribed === null ? null : !!subscribed);
       setLoading(false);
     }
     init();
@@ -136,6 +141,18 @@ export default function SettingsPage() {
       return toast.error("Réglage non enregistré", { description: error.message });
     }
     toast.success("Réglage enregistré.");
+  }
+
+  async function toggleNewsletter(value) {
+    setNewsletter(value);
+    setSavingKey("newsletter");
+    const { error } = await supabase.rpc("set_newsletter_subscription", { p_subscribed: value });
+    setSavingKey(null);
+    if (error) {
+      setNewsletter(!value);
+      return toast.error("Réglage non enregistré", { description: error.message });
+    }
+    toast.success(value ? "Vous êtes inscrit à la newsletter." : "Vous êtes désinscrit de la newsletter.");
   }
 
   function changeTheme(mode) {
@@ -290,6 +307,19 @@ export default function SettingsPage() {
               checked={prefs.recycling_alerts}
               onChange={(v) => updatePref("recycling_alerts", v)}
               disabled={savingKey === "recycling_alerts"}
+            />
+          </FormSection>
+        )}
+
+        {newsletter !== null && (
+          <FormSection title="Newsletter">
+            <SwitchRow
+              id="newsletter"
+              label="Recevoir la newsletter"
+              description="Les actualités de WeSafe par e-mail. Désinscription possible à tout moment, ici ou depuis chaque e-mail."
+              checked={newsletter}
+              onChange={toggleNewsletter}
+              disabled={savingKey === "newsletter"}
             />
           </FormSection>
         )}
