@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { LEGAL_FORMS, mobileForDb } from "@/lib/company-info";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
 import { formatSiret } from "@/lib/training/center";
@@ -28,28 +29,9 @@ import {
   useSignupOtp,
 } from "./signup-steps";
 
-// Miroir de wesafe-app/app/createcompany.jsx : mêmes informations demandées dans l'app et sur le site.
-const LEGAL_FORMS = [
-  { label: "SASU — SAS Unipersonnelle", value: "SASU" },
-  { label: "SAS — Société par Actions Simplifiée", value: "SAS" },
-  { label: "EURL — SARL Unipersonnelle", value: "EURL" },
-  { label: "SARL — Société à Responsabilité Limitée", value: "SARL" },
-  { label: "ME — Micro-entreprise", value: "ME" },
-  { label: "EI — Entreprise Individuelle", value: "EI" },
-  { label: "SA — Société Anonyme", value: "SA" },
-];
-
 const KBIS_MAX_SIZE = 10 * 1024 * 1024;
 
 const digits = (value, max) => value.replace(/\D/g, "").slice(0, max);
-
-/** Mobile saisi « 06 12 34 56 78 » → « +33612345678 » (format de l'app), null si vide. */
-function mobileForDb(phone) {
-  const d = phone.replace(/\D/g, "");
-  if (d.startsWith("33") && d.length === 11) return `+${d}`;
-  if (d.length === 10 && d.startsWith("0")) return `+33${d.slice(1)}`;
-  return null;
-}
 
 function Optional() {
   return <span className="font-normal text-muted-foreground">(facultatif)</span>;

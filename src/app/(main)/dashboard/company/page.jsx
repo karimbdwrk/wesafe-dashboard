@@ -27,10 +27,15 @@ import {
   StatusBanner,
   StatusPill,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { AddressField, addressLabel } from "@/app/(main)/dashboard/centre/_components/address-field";
+import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { isFrenchMobile, LEGAL_FORMS, mobileForDb, mobileFromDb } from "@/lib/company-info";
+import { formatPhone } from "@/lib/phone";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -261,6 +266,28 @@ function AppOnlyRow({ title, description, status }) {
   );
 }
 
+function Optional() {
+  return <span className="font-normal text-muted-foreground">(facultatif)</span>;
+}
+
+/** Champs du formulaire à partir de la ligne companies. */
+function formFromCompany(c) {
+  return {
+    name: c.name ?? "",
+    email: c.email ?? "",
+    description: c.description ?? "",
+    phone: formatPhone(mobileFromDb(c.phone)),
+    legal_form: c.legal_form ?? "",
+    legal_representative_lastname: c.legal_representative_lastname ?? "",
+    legal_representative_firstname: c.legal_representative_firstname ?? "",
+    address_complement: c.address_complement ?? "",
+  };
+}
+
+/** Siège au format du champ adresse (companies n'a que rue, code postal et ville). */
+const addressFromCompany = (c) =>
+  c.street || c.city ? { street: c.street, postcode: c.postcode, city: c.city } : null;
+
 function AccountItem({ label, children }) {
   return (
     <div className="flex flex-col gap-1">
@@ -274,7 +301,9 @@ export default function CompanyPage() {
   const [company, setCompany] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", description: "" });
+  const [form, setForm] = useState(null);
+  const [address, setAddress] = useState(null);
+  const [addressQuery, setAddressQuery] = useState("");
 
   useEffect(() => {
     async function init() {
@@ -286,7 +315,9 @@ export default function CompanyPage() {
       const { data } = await supabase.from("companies").select("*").eq("id", user.id).maybeSingle();
       if (data) {
         setCompany(data);
-        setForm({ name: data.name ?? "", email: data.email ?? "", description: data.description ?? "" });
+        setForm(formFromCompany(data));
+        setAddress(addressFromCompany(data));
+        setAddressQuery(addressLabel(addressFromCompany(data)));
       }
       setLoading(false);
     }
@@ -295,28 +326,51 @@ export default function CompanyPage() {
 
   if (loading) return <PageSkeleton />;
 
-  if (!company) {
+  if (!company || !form) {
     return <EmptyState icon={Building2} title="Entreprise introuvable" />;
   }
 
+  const savedAddress = addressFromCompany(company);
   const dirty =
-    form.name !== (company.name ?? "") ||
-    form.email !== (company.email ?? "") ||
-    form.description !== (company.description ?? "");
+    JSON.stringify(form) !== JSON.stringify(formFromCompany(company)) ||
+    addressLabel(address) !== addressLabel(savedAddress) ||
+    (!address && addressQuery.trim() !== "" && !savedAddress);
   const banner = companyBanner(company);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   async function handleSaveInfo(e) {
     e.preventDefault();
     if (!form.name.trim()) return toast.error("Le nom de l'entreprise est obligatoire.");
+    const phoneDigits = form.phone.replace(/\D/g, "");
+    // Un numéro déjà enregistré (ancien compte) reste accepté tel quel ; un nouveau doit être un mobile
+    const phoneChanged = phoneDigits !== mobileFromDb(company.phone);
+    if (phoneDigits && phoneChanged && !isFrenchMobile(phoneDigits)) {
+      return toast.error("Saisissez un numéro de mobile (06 ou 07).");
+    }
+    if (!address && addressQuery.trim()) return toast.error("Choisissez l'adresse du siège dans la liste.");
     setSaving(true);
-    const payload = { name: form.name.trim(), email: form.email.trim(), description: form.description.trim() };
+    // companies n'a ni département, ni région, ni coordonnées : une colonne inconnue ferait échouer l'enregistrement
+    const payload = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      description: form.description.trim(),
+      phone: phoneDigits ? (phoneChanged ? mobileForDb(phoneDigits) : company.phone) : null,
+      legal_form: form.legal_form || null,
+      legal_representative_lastname: form.legal_representative_lastname.trim() || null,
+      legal_representative_firstname: form.legal_representative_firstname.trim() || null,
+      street: address?.street ?? null,
+      postcode: address?.postcode ?? null,
+      city: address?.city ?? null,
+      address_complement: address ? form.address_complement.trim() || null : null,
+      updated_at: new Date().toISOString(),
+    };
     const { error } = await supabase.from("companies").update(payload).eq("id", company.id);
     setSaving(false);
     if (error) return toast.error("Erreur lors de l'enregistrement", { description: error.message });
     toast.success("Informations enregistrées.");
-    setCompany((prev) => ({ ...prev, ...payload }));
-    setForm(payload);
+    const next = { ...company, ...payload };
+    setCompany(next);
+    setForm(formFromCompany(next));
     logActivity(company.id, "company_profile_update");
   }
 
@@ -370,6 +424,71 @@ export default function CompanyPage() {
               placeholder="Décrivez votre entreprise, vos activités, votre secteur…"
             />
           </div>
+        </FormSection>
+
+        <FormSection
+          title="Contact et représentant légal"
+          description="Utilisés pour vos contrats et par notre équipe."
+        >
+          <div className="flex flex-col gap-1.5 sm:max-w-xs">
+            <Label htmlFor="phone">
+              Mobile <Optional />
+            </Label>
+            <PhoneInput
+              id="phone"
+              autoComplete="tel"
+              placeholder="06 12 34 56 78"
+              value={form.phone}
+              onChange={(v) => setForm((f) => ({ ...f, phone: v }))}
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="legal-lastname">Nom du représentant légal</Label>
+              <Input
+                id="legal-lastname"
+                autoComplete="family-name"
+                value={form.legal_representative_lastname}
+                onChange={set("legal_representative_lastname")}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="legal-firstname">Prénom</Label>
+              <Input
+                id="legal-firstname"
+                autoComplete="given-name"
+                value={form.legal_representative_firstname}
+                onChange={set("legal_representative_firstname")}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5 sm:max-w-xs">
+            <Label htmlFor="legal-form">
+              Forme juridique <Optional />
+            </Label>
+            <Select value={form.legal_form} onValueChange={(v) => setForm((f) => ({ ...f, legal_form: v }))}>
+              <SelectTrigger id="legal-form" className="w-full">
+                <SelectValue placeholder="Choisir">{form.legal_form || undefined}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {LEGAL_FORMS.map((f) => (
+                  <SelectItem key={f.value} value={f.value}>
+                    {f.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </FormSection>
+
+        <FormSection title="Siège social" description="Facultatif. Videz le champ pour retirer l'adresse.">
+          <AddressField
+            value={address}
+            onChange={setAddress}
+            onQueryChange={setAddressQuery}
+            complement={form.address_complement}
+            onComplementChange={(v) => setForm((f) => ({ ...f, address_complement: v }))}
+          />
         </FormSection>
 
         <FormSection

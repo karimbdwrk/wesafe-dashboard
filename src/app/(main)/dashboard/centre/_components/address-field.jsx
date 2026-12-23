@@ -14,8 +14,10 @@ export const addressLabel = (a) =>
  * Adresse avec suggestions (api-adresse.data.gouv.fr), comme le champ de l'app :
  * renseigne aussi le département et les coordonnées (recherche par lieu).
  * Avec `onComplementChange`, ajoute le champ « Complément d'adresse » (bâtiment, étage…).
+ * `onQueryChange` reçoit le texte saisi : distingue un champ vidé (adresse retirée)
+ * d'une saisie sans suggestion choisie (`value` vaut null dans les deux cas).
  */
-export function AddressField({ value, onChange, complement, onComplementChange }) {
+export function AddressField({ value, onChange, complement, onComplementChange, onQueryChange }) {
   const [query, setQuery] = useState(addressLabel(value));
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -23,6 +25,7 @@ export function AddressField({ value, onChange, complement, onComplementChange }
 
   function search(text) {
     setQuery(text);
+    onQueryChange?.(text);
     onChange(null); // tant qu'aucune suggestion n'est choisie
     clearTimeout(timer.current);
     if (text.trim().length < 4) return setSuggestions([]);
@@ -74,6 +77,7 @@ export function AddressField({ value, onChange, complement, onComplementChange }
                 onClick={() => {
                   onChange(s);
                   setQuery(s.label);
+                  onQueryChange?.(s.label);
                   setOpen(false);
                 }}
               >
