@@ -23,12 +23,30 @@ const emit = (next) => {
  */
 export function previewDocument({ url, load, title }) {
   const id = Date.now();
-  emit({ id, title: title || "Document", url: url ?? null, loading: !url, error: false });
-  if (url || !load) return;
+  emit({ id, title: title || "Document", url: null, kind: null, loading: true, error: false });
   Promise.resolve()
-    .then(load)
-    .then((u) => state?.id === id && emit({ ...state, url: u || null, loading: false, error: !u }))
+    .then(() => url ?? load?.())
+    .then(async (u) => {
+      if (!u) throw new Error("introuvable");
+      const kind = await resolveKind(u);
+      if (state?.id === id) emit({ ...state, url: u, kind, loading: false });
+    })
     .catch(() => state?.id === id && emit({ ...state, loading: false, error: true }));
+}
+
+/** Type d'après l'extension, sinon d'après l'en-tête Content-Type du fichier. */
+async function resolveKind(url) {
+  const kind = documentKind(url);
+  if (kind !== "other") return kind;
+  try {
+    const res = await fetch(url, { method: "HEAD" });
+    const type = res.headers.get("content-type") ?? "";
+    if (type.includes("pdf")) return "pdf";
+    if (type.startsWith("image/")) return "image";
+  } catch {
+    // Type inconnu : proposé au téléchargement
+  }
+  return "other";
 }
 
 export const closeDocumentPreview = () => emit(null);

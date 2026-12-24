@@ -273,8 +273,7 @@ export default function CandidateDocumentsPage() {
             title="Sécurité sociale"
             subtitle={SOCIAL_DOC_TYPES[profile.social_security_doc_type] ?? "Non envoyée"}
             trailing={
-              <span className="flex items-center gap-1">
-                <ViewButton url={profile.social_security_document_url} label="le justificatif de sécurité sociale" />
+              <span className="flex items-center gap-1.5">
                 {profile.social_security_verification_status !== "verified" && (
                   <SendButton
                     hasFile={!!profile.social_security_document_url}
@@ -289,6 +288,20 @@ export default function CandidateDocumentsPage() {
               </span>
             }
           />
+          {/* Fichier envoyé, sur sa propre ligne comme ceux de la pièce d'identité */}
+          {profile.social_security_document_url && (
+            <ListRow
+              icon={FileText}
+              iconTone="bg-muted text-muted-foreground"
+              title={SOCIAL_DOC_TYPES[profile.social_security_doc_type] ?? "Justificatif de sécurité sociale"}
+              trailing={
+                <ViewButton
+                  url={profile.social_security_document_url}
+                  label={SOCIAL_DOC_TYPES[profile.social_security_doc_type] ?? "Justificatif de sécurité sociale"}
+                />
+              }
+            />
+          )}
         </ListGroup>
       </section>
 

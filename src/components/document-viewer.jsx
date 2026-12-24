@@ -7,7 +7,9 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { closeDocumentPreview, documentKind, useDocumentPreview } from "@/lib/document-viewer";
+import { closeDocumentPreview, useDocumentPreview } from "@/lib/document-viewer";
+
+import { PdfPages } from "./pdf-pages";
 
 /**
  * Fenêtre d'aperçu des documents (voir lib/document-viewer.js) : image ou PDF
@@ -16,7 +18,7 @@ import { closeDocumentPreview, documentKind, useDocumentPreview } from "@/lib/do
 export function DocumentViewerHost() {
   const doc = useDocumentPreview();
   const [downloading, setDownloading] = useState(false);
-  const kind = documentKind(doc?.url);
+  const kind = doc?.kind;
 
   // Téléchargement via un blob : le fichier s'enregistre sans ouvrir l'adresse de stockage
   async function download() {
@@ -55,7 +57,7 @@ export function DocumentViewerHost() {
           ) : doc?.error || !doc?.url ? (
             <p className="my-24 px-6 text-center text-muted-foreground text-sm">Impossible d'afficher le document.</p>
           ) : kind === "pdf" ? (
-            <iframe src={doc.url} title={doc.title} className="h-[72dvh] w-full bg-white" />
+            <PdfPages url={doc.url} title={doc.title} />
           ) : kind === "image" ? (
             // biome-ignore lint/performance/noImgElement: fichier privé servi par une URL signée
             <img src={doc.url} alt={doc.title} className="max-h-[72dvh] w-auto max-w-full object-contain" />
