@@ -31,7 +31,7 @@ import { centerLockMessage, isCenterPathLocked } from "@/lib/training/center";
 import type { NavGroup, NavMainItem } from "@/navigation/sidebar/sidebar-items";
 
 import { useNotifications } from "../notification-context";
-import { useCandidateNavCounts } from "./candidate-nav-counts";
+import { useNavCounts } from "./nav-counts";
 
 interface NavMainProps {
   readonly items: readonly NavGroup[];
@@ -211,9 +211,9 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
   const router = useRouter();
   const { state, isMobile } = useSidebar();
   const { unreadMessages } = useNotifications();
-  const candidateCounts = useCandidateNavCounts(role === "candidate");
-  // Pastille par URL de menu : messages de support (super admin), messages et contrats (candidat)
-  const counts: Record<string, number> = { "/dashboard/messages": unreadMessages, ...candidateCounts };
+  const roleCounts = useNavCounts(role);
+  // Pastille par URL de menu : messages de support (super admin), compteurs du candidat ou de l'entreprise
+  const counts: Record<string, number> = { "/dashboard/messages": unreadMessages, ...roleCounts };
   const badgeFor = (url: string) => (counts[url] > 0 ? <CountBadge count={counts[url]} /> : undefined);
 
   function handleNewOffer() {

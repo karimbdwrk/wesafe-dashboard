@@ -891,6 +891,7 @@ export default function MyApplicationsPage() {
       if (target.id === wanted) {
         setMobileOpen(true);
         window.history.replaceState(null, "", window.location.pathname);
+        markSeen(target);
       }
       await loadStatusEvents(target.id);
     }
@@ -906,9 +907,17 @@ export default function MyApplicationsPage() {
     setStatusEvents(data ?? []);
   }
 
+  /** Candidature consultée : plus de pastille « nouveau » (company_notification, comme dans l'app). */
+  async function markSeen(app) {
+    if (!app?.company_notification) return;
+    setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, company_notification: false } : a)));
+    await supabase.from("applications").update({ company_notification: false }).eq("id", app.id);
+  }
+
   async function handleSelectApp(app) {
     setSelectedApp(app);
     setMobileOpen(true);
+    markSeen(app);
     await loadStatusEvents(app.id);
   }
 
@@ -1131,7 +1140,12 @@ export default function MyApplicationsPage() {
                         }
                         title={name || "Candidat"}
                         trailing={
-                          <span className="shrink-0 pt-0.5 text-muted-foreground text-xs">
+                          <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-muted-foreground text-xs">
+                            {app.company_notification && (
+                              <span className="size-2 rounded-full bg-primary">
+                                <span className="sr-only">Nouveau</span>
+                              </span>
+                            )}
                             {formatDate(app.created_at)}
                           </span>
                         }

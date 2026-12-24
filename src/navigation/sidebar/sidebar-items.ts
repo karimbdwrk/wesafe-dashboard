@@ -56,17 +56,33 @@ export interface NavGroup {
   items: NavMainItem[];
 }
 
+/*
+ * Menu entreprise, rangé par usage comme celui du candidat : accès rapide,
+ * puis Recrutement, Suivi, et le compte en dernier. Pastilles (messages non
+ * lus, candidatures nouvelles ou mises à jour) : useNavCounts dans nav-main.
+ */
 export const companySidebarItems: NavGroup[] = [
   {
     id: 1,
     items: [
       {
-        title: "Mon entreprise",
-        url: "/dashboard/company",
-        icon: Building2,
+        title: "Accueil",
+        url: "/dashboard/default",
+        icon: House,
       },
       {
-        title: "Offres d'emploi",
+        title: "Messagerie",
+        url: "/dashboard/messagerie",
+        icon: MessageSquare,
+      },
+    ],
+  },
+  {
+    id: 2,
+    label: "Recrutement",
+    items: [
+      {
+        title: "Mes offres",
         url: "/dashboard/my-jobs",
         icon: Briefcase,
       },
@@ -76,24 +92,41 @@ export const companySidebarItems: NavGroup[] = [
         icon: ClipboardList,
       },
       {
-        title: "Messagerie",
-        url: "/dashboard/messagerie",
-        icon: MessageSquare,
-      },
-      {
         title: "Mes contacts",
         url: "/dashboard/contacts",
         icon: BookUser,
       },
+    ],
+  },
+  {
+    id: 3,
+    label: "Suivi",
+    items: [
       {
         title: "Statistiques",
         url: "/dashboard/analytics",
         icon: ChartColumn,
       },
       {
-        title: "Facturation",
+        title: "Abonnement et factures",
         url: "/dashboard/billing",
         icon: CreditCard,
+      },
+    ],
+  },
+  {
+    id: 4,
+    label: "Mon compte",
+    items: [
+      {
+        title: "Mon entreprise",
+        url: "/dashboard/company",
+        icon: Building2,
+      },
+      {
+        title: "Mes documents",
+        url: "/dashboard/company/documents",
+        icon: FileText,
       },
       {
         title: "Réglages",
@@ -132,6 +165,14 @@ export const trainingAdminSidebarGroup: NavGroup = {
   ],
 };
 
+/*
+ * Menu centre de formation, rangé par usage comme ceux du candidat et de
+ * l'entreprise : accueil, Formations (catalogue, inscrits), Équipe
+ * pédagogique (formateurs, recrutement), puis le compte. Pastilles
+ * (réservations en attente et messages non lus, candidatures de formateurs à
+ * examiner) : useNavCounts dans nav-main. Centre non validé : rubriques
+ * grisées par isCenterPathLocked.
+ */
 export const centerSidebarItems: NavGroup[] = [
   {
     id: 1,
@@ -141,6 +182,44 @@ export const centerSidebarItems: NavGroup[] = [
         url: "/dashboard/centre",
         icon: House,
       },
+    ],
+  },
+  {
+    id: 2,
+    label: "Formations",
+    items: [
+      {
+        title: "Mes formations",
+        url: "/dashboard/centre/formations",
+        icon: BookOpen,
+      },
+      {
+        title: "Réservations",
+        url: "/dashboard/centre/reservations",
+        icon: Inbox,
+      },
+    ],
+  },
+  {
+    id: 3,
+    label: "Équipe pédagogique",
+    items: [
+      {
+        title: "Mes formateurs",
+        url: "/dashboard/centre/formateurs",
+        icon: Users,
+      },
+      {
+        title: "Recrutement",
+        url: "/dashboard/centre/recrutement",
+        icon: Briefcase,
+      },
+    ],
+  },
+  {
+    id: 4,
+    label: "Mon compte",
+    items: [
       {
         title: "Mon centre",
         url: "/dashboard/centre/profil",
@@ -151,34 +230,8 @@ export const centerSidebarItems: NavGroup[] = [
         url: "/dashboard/centre/documents",
         icon: FileText,
       },
-    ],
-  },
-  {
-    id: 2,
-    label: "Activité",
-    items: [
       {
-        title: "Formations",
-        url: "/dashboard/centre/formations",
-        icon: BookOpen,
-      },
-      {
-        title: "Réservations",
-        url: "/dashboard/centre/reservations",
-        icon: Inbox,
-      },
-      {
-        title: "Formateurs",
-        url: "/dashboard/centre/formateurs",
-        icon: Users,
-      },
-      {
-        title: "Recrutement",
-        url: "/dashboard/centre/recrutement",
-        icon: Briefcase,
-      },
-      {
-        title: "Abonnement",
+        title: "Abonnement et factures",
         url: "/dashboard/abonnement-centre",
         icon: CreditCard,
       },
@@ -194,7 +247,7 @@ export const centerSidebarItems: NavGroup[] = [
 /*
  * Menu candidat, rangé par usage (comme les onglets de l'app) : accès rapide,
  * puis Emploi, Formation, et le compte en dernier. Pastilles (messages non lus,
- * contrats à signer) : useCandidateNavCounts dans nav-main.
+ * contrats à signer) : useNavCounts dans nav-main.
  */
 export const candidateSidebarItems: NavGroup[] = [
   {

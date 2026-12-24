@@ -13,12 +13,10 @@ import {
   ClipboardList,
   FileText,
   MessageSquare,
-  Plus,
   ShieldCheck,
   UserCircle,
   Users,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,34 +26,10 @@ import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
 
 import { LiveDateTime, useNow } from "../_components/live-clock";
-import { TodoList } from "../_components/todo-list";
 import { AdminHome } from "./_components/admin-home";
+import { CompanyHome } from "./_components/company-home";
 
 // ─── Quick links par rôle ─────────────────────────────────────────────────────
-
-const COMPANY_LINKS = [
-  {
-    label: "Mes offres d'emploi",
-    description: "Gérez et suivez toutes vos offres",
-    href: "/dashboard/my-jobs",
-    icon: Briefcase,
-    color: "bg-blue-500/10 text-blue-500",
-  },
-  {
-    label: "Voir les candidatures",
-    description: "Consultez les candidatures reçues",
-    href: "/dashboard/my-applications",
-    icon: ClipboardList,
-    color: "bg-emerald-500/10 text-emerald-500",
-  },
-  {
-    label: "Messagerie",
-    description: "Vos échanges avec les candidats",
-    href: "/dashboard/messagerie",
-    icon: MessageSquare,
-    color: "bg-violet-500/10 text-violet-500",
-  },
-];
 
 const ADMIN_LINKS = [
   {
@@ -169,7 +143,6 @@ export default function DefaultPage() {
   const router = useRouter();
   const [role, setRole] = useState(null); // "company" | "admin" | "super_admin" | "candidate"
   const [userName, setUserName] = useState(null);
-  const [companyStatus, setCompanyStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authUser, setAuthUser] = useState(null);
   const now = useNow();
@@ -192,7 +165,6 @@ export default function DefaultPage() {
 
       if (company) {
         setUserName(company.name || null);
-        setCompanyStatus(company.company_status ?? null);
         setRole("company");
         setLoading(false);
         return;
@@ -239,10 +211,12 @@ export default function DefaultPage() {
 
   // Back-office : accueil dédié (tâches à traiter, chiffres clés, raccourcis)
   if (authUser && (role === "admin" || role === "super_admin")) return <AdminHome user={authUser} role={role} />;
+  // Entreprise : accueil dédié (à faire, chiffres, candidatures, offres, abonnement, pense-bête)
+  if (role === "company") return <CompanyHome />;
 
   const isCompany = role === "company";
   const isCandidate = role === "candidate";
-  const links = isCompany ? COMPANY_LINKS : isCandidate ? CANDIDATE_LINKS : ADMIN_LINKS;
+  const links = isCandidate ? CANDIDATE_LINKS : ADMIN_LINKS;
 
   // Recalculée à chaque minute : passe à « Bonsoir » sans recharger la page
   const greeting = greetingFor(now ?? new Date());
@@ -316,41 +290,6 @@ export default function DefaultPage() {
               : links.map((link) => <QuickLinkCard key={link.href} {...link} />)}
           </div>
         </section>
-
-        {/* CTA company */}
-        {!loading && isCompany && (
-          <section>
-            <Card className="border-dashed bg-muted/30">
-              <CardContent className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
-                <div>
-                  <p className="font-medium">Prêt à recruter ?</p>
-                  <p className="mt-0.5 text-muted-foreground text-sm">
-                    Publiez une offre en quelques minutes et trouvez le bon profil.
-                  </p>
-                </div>
-                <Button
-                  className={`shrink-0${companyStatus !== "active" ? " opacity-60" : ""}`}
-                  onClick={() => {
-                    if (companyStatus !== "active") {
-                      toast.error("Compte en attente de validation", {
-                        description:
-                          "Votre compte est en cours de vérification par notre équipe. Vous pourrez publier des offres dès son activation.",
-                      });
-                      return;
-                    }
-                    router.push("/dashboard/my-jobs?new=true");
-                  }}
-                >
-                  <Plus className="mr-2 size-4" />
-                  Nouvelle offre
-                </Button>
-              </CardContent>
-            </Card>
-          </section>
-        )}
-
-        {/* Pense-bête de l'entreprise */}
-        {!loading && isCompany && <TodoList />}
 
         {/* CTA admin */}
         {!loading && !isCompany && !isCandidate && (

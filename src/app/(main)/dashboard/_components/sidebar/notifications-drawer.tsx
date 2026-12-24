@@ -136,7 +136,7 @@ function routeFor(n: Notification, role: UserRole | null): string | null {
   }
   if (role === "company") {
     if (["message", "new_message"].includes(type) || entity === "message") return "/dashboard/messagerie";
-    if (type === "kbis_status_update" || type === "document_status_update") return "/dashboard/company";
+    if (type === "kbis_status_update" || type === "document_status_update") return "/dashboard/company/documents";
     if (type.includes("payment") || type.includes("credit")) return "/dashboard/billing";
     if (type.startsWith("application") || type.startsWith("contract_") || entity === "application")
       return "/dashboard/my-applications";

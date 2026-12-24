@@ -84,8 +84,13 @@ export const countPendingCenterDocuments = (documents = []) =>
 
 // ─── Accès tant que le centre n'est pas validé ──────────────────────────────
 
-/** Pages ouvertes avant validation : celles qui servent à faire valider le centre, et l'abonnement. */
-const CENTER_OPEN_PATHS = ["/dashboard/centre/profil", "/dashboard/centre/documents", "/dashboard/abonnement-centre"];
+/** Pages ouvertes avant validation : celles qui servent à faire valider le centre, l'abonnement et les réglages du compte. */
+const CENTER_OPEN_PATHS = [
+  "/dashboard/centre/profil",
+  "/dashboard/centre/documents",
+  "/dashboard/abonnement-centre",
+  "/dashboard/reglages",
+];
 
 export const isCenterVerified = (center) => center?.status === "verified";
 

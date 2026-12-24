@@ -1,28 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import {
-  AlertCircle,
-  Building2,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Loader2,
-  Smartphone,
-  Upload,
-  XCircle,
-} from "lucide-react";
+import { BadgeCheck, Building2, Check, Clock, ExternalLink, Loader2, Mail, MapPin, Phone, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { LogoUploader } from "@/app/(main)/dashboard/_components/logo-uploader";
 import {
   EmptyState,
   FormActions,
-  FormSection,
-  PageHeader,
   PageSkeleton,
   StatusBanner,
   StatusPill,
@@ -35,240 +23,25 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { isFrenchMobile, LEGAL_FORMS, mobileForDb, mobileFromDb } from "@/lib/company-info";
+import { hasVerifiedBadge } from "@/lib/company-plans";
 import { formatPhone } from "@/lib/phone";
-import { openStorageFile } from "@/lib/storage/signed-url";
+import { companyPath, isPublicCompany } from "@/lib/public-paths";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
-const COMPANY_STATUS = {
-  active: { label: "Active", className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
-  pending: { label: "En attente de validation", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-  rejected: { label: "Refusée", className: "bg-red-500/10 text-red-700 dark:text-red-300" },
-  suspended: { label: "Suspendue", className: "bg-muted text-muted-foreground" },
-};
+import {
+  COMPANY_STATUS,
+  companyBanner,
+  companyDocuments,
+  DOC_STATUS,
+  formatSiret,
+  PLAN_LABEL,
+} from "./_components/company-docs";
 
-const DOC_STATUS = {
-  verified: { label: "Vérifié", className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
-  pending: { label: "En attente", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-  rejected: { label: "Refusé", className: "bg-red-500/10 text-red-700 dark:text-red-300" },
-  missing: { label: "Non envoyé", className: "bg-muted text-muted-foreground" },
-};
-
-const DOC_ICON = {
-  verified: { icon: CheckCircle2, className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
-  pending: { icon: Clock, className: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
-  rejected: { icon: XCircle, className: "bg-destructive/10 text-destructive" },
-  missing: { icon: AlertCircle, className: "bg-primary/10 text-primary" },
-};
-
-const PLAN_LABEL = { standard: "Standard", standard_plus: "Standard+", premium: "Premium" };
-
-/** Bandeau d'état du compte entreprise (rien quand le compte est actif). */
-function companyBanner(company) {
-  switch (company.company_status) {
-    case "pending":
-      return company.kbis_url
-        ? {
-            tone: "warning",
-            title: "Compte en cours de vérification",
-            message:
-              "Notre équipe vérifie votre KBIS. Vous pourrez publier des offres dès l'activation de votre compte.",
-          }
-        : {
-            tone: "info",
-            title: "Envoyez votre KBIS",
-            message: "Notre équipe en a besoin pour activer votre compte et vous permettre de publier des offres.",
-          };
-    case "rejected":
-      return {
-        tone: "danger",
-        title: "Compte refusé",
-        message: company.reject_message || "Votre compte n'a pas été validé. Contactez le support pour en savoir plus.",
-      };
-    case "suspended":
-      return {
-        tone: "muted",
-        title: "Compte suspendu",
-        message: "Vos offres ne sont plus visibles. Contactez le support.",
-      };
-    default:
-      return null;
-  }
-}
-
-function formatSiret(value) {
-  const digits = (value ?? "").replace(/\D/g, "").slice(0, 14);
-  return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,5})$/, (_, a, b, c, d) => [a, b, c, d].filter(Boolean).join(" "));
-}
-
-/** Ligne de document : pastille d'état, titre, statut, contenu propre au document. */
-function DocumentRow({ title, description, status, children }) {
-  const key = status ?? "missing";
-  const { icon: Icon, className } = DOC_ICON[key] ?? DOC_ICON.missing;
-  return (
-    <li className="flex items-start gap-3.5 py-4 first:pt-0 last:pb-0">
-      <span
-        className={`flex size-10 shrink-0 items-center justify-center rounded-full ${className}`}
-        aria-hidden="true"
-      >
-        <Icon className="size-[1.125rem]" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="font-medium text-[0.9375rem] tracking-[-0.005em]">{title}</h3>
-            <StatusPill map={DOC_STATUS} status={key} />
-          </div>
-          <p className="text-muted-foreground text-sm">{description}</p>
-        </div>
-        {children}
-      </div>
-    </li>
-  );
-}
-
-/** KBIS + SIRET : envoyé depuis le site (bucket pro-documents), vérifié par l'équipe. */
-function KbisRow({ company, onUpdate }) {
-  const [uploading, setUploading] = useState(false);
-  const [siret, setSiret] = useState(formatSiret(company?.siret));
-  const inputRef = useRef(null);
-
-  const status = company?.kbis_verification_status;
-  const url = company?.kbis_url;
-  const isVerified = status === "verified";
-
-  useEffect(() => {
-    setSiret(formatSiret(company?.siret));
-  }, [company?.siret]);
-
-  async function handleFileChange(e) {
-    const file = e.target.files?.[0];
-    if (!file || !company?.id) return;
-    e.target.value = "";
-
-    const rawSiret = siret.replace(/\D/g, "");
-    if (rawSiret.length > 0 && rawSiret.length !== 14) {
-      toast.error("Le numéro SIRET doit comporter 14 chiffres.");
-      return;
-    }
-
-    setUploading(true);
-    const ext = file.name.split(".").pop();
-    const path = `${company.id}/kbis-${Date.now()}.${ext}`;
-
-    const { error: uploadError } = await supabase.storage.from("pro-documents").upload(path, file, { upsert: true });
-    if (uploadError) {
-      toast.error("Envoi impossible", { description: uploadError.message });
-      setUploading(false);
-      return;
-    }
-
-    const { data: urlData } = supabase.storage.from("pro-documents").getPublicUrl(path);
-    const payload = {
-      kbis_url: urlData.publicUrl,
-      kbis_verification_status: "pending",
-      ...(rawSiret.length === 14 ? { siret: rawSiret } : {}),
-    };
-    const { error: updateError } = await supabase.from("companies").update(payload).eq("id", company.id);
-    if (updateError) {
-      toast.error("Erreur lors de la mise à jour", { description: updateError.message });
-    } else {
-      toast.success("KBIS envoyé", { description: "Il sera vérifié par notre équipe." });
-      onUpdate(payload);
-    }
-    setUploading(false);
-  }
-
-  return (
-    <DocumentRow
-      title="Extrait KBIS"
-      description="Atteste l'existence de votre entreprise. PDF ou image, de moins de 3 mois."
-      status={status}
-    >
-      {status === "rejected" && company?.reject_message && (
-        <p className="rounded-xl bg-destructive/8 p-3 text-destructive text-sm">
-          <span className="font-medium">Motif du refus : </span>
-          {company.reject_message}
-        </p>
-      )}
-      <div className="flex flex-col gap-1.5 sm:max-w-xs">
-        <Label htmlFor="siret">Numéro SIRET</Label>
-        <Input
-          id="siret"
-          value={siret}
-          onChange={(e) => setSiret(formatSiret(e.target.value))}
-          placeholder="000 000 000 00000"
-          disabled={isVerified}
-          inputMode="numeric"
-          className="tabular-nums"
-          maxLength={17}
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {url && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-full"
-            onClick={() => openStorageFile(url, "Extrait K-BIS")}
-          >
-            <FileText className="mr-1.5 size-3.5" aria-hidden="true" />
-            Voir le document
-          </Button>
-        )}
-        {!isVerified && (
-          <>
-            <input
-              type="file"
-              accept="application/pdf,image/*"
-              ref={inputRef}
-              className="sr-only"
-              tabIndex={-1}
-              onChange={handleFileChange}
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant={url ? "outline" : "default"}
-              className="rounded-full"
-              disabled={uploading}
-              onClick={() => inputRef.current?.click()}
-            >
-              {uploading ? (
-                <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Upload className="mr-1.5 size-3.5" aria-hidden="true" />
-              )}
-              {uploading ? "Envoi…" : url ? "Remplacer" : "Envoyer le KBIS"}
-            </Button>
-          </>
-        )}
-      </div>
-      {isVerified && (
-        <p className="text-muted-foreground text-xs">
-          Document et SIRET validés : contactez le support pour les modifier.
-        </p>
-      )}
-    </DocumentRow>
-  );
-}
-
-/** Signature et tampon : déposés depuis l'app mobile uniquement. */
-function AppOnlyRow({ title, description, status }) {
-  return (
-    <DocumentRow title={title} description={description} status={status}>
-      {status !== "verified" && (
-        <p className="flex items-start gap-2 text-muted-foreground text-sm">
-          <Smartphone className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>
-            À déposer depuis l&apos;app WeSafe :{" "}
-            <span className="font-medium text-foreground">Mon profil → Documents</span>.
-          </span>
-        </p>
-      )}
-    </DocumentRow>
-  );
-}
+/*
+ * « Mon entreprise » : identité et informations modifiables (les justificatifs
+ * sont dans « Mes documents », /dashboard/company/documents).
+ */
 
 function Optional() {
   return <span className="font-normal text-muted-foreground">(facultatif)</span>;
@@ -292,14 +65,25 @@ function formFromCompany(c) {
 const addressFromCompany = (c) =>
   c.street || c.city ? { street: c.street, postcode: c.postcode, city: c.city } : null;
 
-function AccountItem({ label, children }) {
+/** Carte de formulaire : titre et description en tête, champs dessous. */
+function Card({ title, description, children }) {
   return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className="font-medium text-sm">{children}</dd>
-    </div>
+    <section className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs">
+      <div>
+        <h2 className="font-semibold tracking-[-0.01em]">{title}</h2>
+        {description && <p className="mt-0.5 text-muted-foreground text-sm">{description}</p>}
+      </div>
+      {children}
+    </section>
   );
 }
+
+const DOC_MARK = {
+  verified: { icon: Check, className: "bg-emerald-500 text-white" },
+  pending: { icon: Clock, className: "bg-amber-500 text-white" },
+  rejected: { icon: X, className: "bg-red-500 text-white" },
+  missing: { icon: null, className: "border-2 border-muted-foreground/30 border-dashed" },
+};
 
 export default function CompanyPage() {
   const [company, setCompany] = useState(null);
@@ -340,6 +124,10 @@ export default function CompanyPage() {
     addressLabel(address) !== addressLabel(savedAddress) ||
     (!address && addressQuery.trim() !== "" && !savedAddress);
   const banner = companyBanner(company);
+  const docs = companyDocuments(company);
+  const docsToDo = docs.filter((d) => d.status === "missing" || d.status === "rejected").length;
+  const plan = company.subscription_status ?? "standard";
+  const contact = [company.email, company.phone, company.city].filter(Boolean);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   async function handleSaveInfo(e) {
@@ -379,18 +167,14 @@ export default function CompanyPage() {
   }
 
   return (
-    <form onSubmit={handleSaveInfo} className="flex flex-col gap-8">
-      <PageHeader
-        title="Mon entreprise"
-        description="Ces informations apparaissent sur vos offres et vos contrats."
-        meta={<StatusPill map={COMPANY_STATUS} status={company.company_status ?? "pending"} />}
-      />
-
-      {banner && <StatusBanner banner={banner} />}
-
-      <div className="flex flex-col gap-8">
-        <FormSection title="Logo" description="Affiché sur vos offres et vos contrats.">
-          <div className="flex items-center gap-5">
+    <form onSubmit={handleSaveInfo} className="flex flex-col gap-6">
+      <header className="relative overflow-hidden rounded-3xl border border-border/60 bg-card shadow-xs">
+        <div
+          className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-primary/15 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:p-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-end">
             <LogoUploader
               table="companies"
               owner={company}
@@ -401,140 +185,238 @@ export default function CompanyPage() {
                 logActivity(company.id, "company_logo_upload");
               }}
             />
-            <p className="max-w-xs text-muted-foreground text-sm leading-relaxed">
-              Image nette, de préférence sur fond blanc. Cliquez sur le logo pour le changer.
-            </p>
-          </div>
-        </FormSection>
-
-        <FormSection title="Informations" description="Le nom et le texte que voient les candidats.">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="name">Nom de l&apos;entreprise</Label>
-              <Input id="name" value={form.name} onChange={set("name")} required />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email de contact</Label>
-              <Input id="email" type="email" value={form.email} onChange={set("email")} />
-            </div>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              rows={5}
-              value={form.description}
-              onChange={set("description")}
-              placeholder="Décrivez votre entreprise, vos activités, votre secteur…"
-            />
-          </div>
-        </FormSection>
-
-        <FormSection
-          title="Contact et représentant légal"
-          description="Utilisés pour vos contrats et par notre équipe."
-        >
-          <div className="flex flex-col gap-1.5 sm:max-w-xs">
-            <Label htmlFor="phone">
-              Mobile <Optional />
-            </Label>
-            <PhoneInput
-              id="phone"
-              autoComplete="tel"
-              placeholder="06 12 34 56 78"
-              value={form.phone}
-              onChange={(v) => setForm((f) => ({ ...f, phone: v }))}
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="legal-lastname">Nom du représentant légal</Label>
-              <Input
-                id="legal-lastname"
-                autoComplete="family-name"
-                value={form.legal_representative_lastname}
-                onChange={set("legal_representative_lastname")}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="legal-firstname">Prénom</Label>
-              <Input
-                id="legal-firstname"
-                autoComplete="given-name"
-                value={form.legal_representative_firstname}
-                onChange={set("legal_representative_firstname")}
-              />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-semibold text-[1.75rem] leading-tight tracking-[-0.02em]">{company.name}</h1>
+                {hasVerifiedBadge(plan) && company.company_status === "active" && (
+                  <BadgeCheck className="size-5 text-primary" aria-label="Entreprise vérifiée" />
+                )}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <StatusPill map={COMPANY_STATUS} status={company.company_status ?? "pending"} />
+                <Link
+                  href="/dashboard/billing"
+                  className="rounded-full bg-primary/10 px-2.5 py-0.5 font-medium text-primary text-xs transition-opacity hover:opacity-80"
+                >
+                  Formule {PLAN_LABEL[plan] ?? "Standard"}
+                </Link>
+              </div>
+              {contact.length > 0 && (
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-sm">
+                  {company.email && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Mail className="size-3.5" aria-hidden="true" />
+                      {company.email}
+                    </span>
+                  )}
+                  {company.phone && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Phone className="size-3.5" aria-hidden="true" />
+                      {formatPhone(mobileFromDb(company.phone))}
+                    </span>
+                  )}
+                  {company.city && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPin className="size-3.5" aria-hidden="true" />
+                      {[company.postcode, company.city].filter(Boolean).join(" ")}
+                    </span>
+                  )}
+                </p>
+              )}
             </div>
           </div>
-          <div className="flex flex-col gap-1.5 sm:max-w-xs">
-            <Label htmlFor="legal-form">
-              Forme juridique <Optional />
-            </Label>
-            <Select value={form.legal_form} onValueChange={(v) => setForm((f) => ({ ...f, legal_form: v }))}>
-              <SelectTrigger id="legal-form" className="w-full">
-                <SelectValue placeholder="Choisir">{form.legal_form || undefined}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {LEGAL_FORMS.map((f) => (
-                  <SelectItem key={f.value} value={f.value}>
-                    {f.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </FormSection>
-
-        <FormSection title="Siège social" description="Facultatif. Videz le champ pour retirer l'adresse.">
-          <AddressField
-            value={address}
-            onChange={setAddress}
-            onQueryChange={setAddressQuery}
-            complement={form.address_complement}
-            onComplementChange={(v) => setForm((f) => ({ ...f, address_complement: v }))}
-          />
-        </FormSection>
-
-        <FormSection
-          title="Documents officiels"
-          description="Vérifiés par notre équipe avant la validation de votre compte."
-        >
-          <ul className="flex flex-col divide-y divide-border/60">
-            <KbisRow company={company} onUpdate={(payload) => setCompany((prev) => ({ ...prev, ...payload }))} />
-            <AppOnlyRow
-              title="Signature"
-              description="Signature manuscrite du représentant légal."
-              status={company.signature_status}
-            />
-            <AppOnlyRow
-              title="Tampon de l'entreprise"
-              description="Apposé sur vos documents contractuels."
-              status={company.stamp_status}
-            />
-          </ul>
-        </FormSection>
-
-        <FormSection title="Compte">
-          <dl className="grid grid-cols-2 gap-5 sm:grid-cols-3">
-            <AccountItem label="Abonnement">
-              <Link href="/dashboard/billing" className="text-primary underline-offset-4 hover:underline">
-                {PLAN_LABEL[company.subscription_status] ?? "Standard"}
+          {isPublicCompany(company) && (
+            <Button asChild variant="outline" className="shrink-0 rounded-full">
+              <Link href={companyPath(company)} target="_blank">
+                <ExternalLink className="mr-1.5 size-4" aria-hidden="true" />
+                Ma page publique
               </Link>
-            </AccountItem>
-            <AccountItem label="Crédits Last Minute">
-              <span className="tabular-nums">{company.last_minute_credits ?? 0}</span>
-            </AccountItem>
-            {company.created_at && (
-              <AccountItem label="Membre depuis">
-                {new Date(company.created_at).toLocaleDateString("fr-FR", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </AccountItem>
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {banner && (
+        <StatusBanner
+          banner={banner}
+          action={
+            company.company_status === "pending" && (
+              <Button asChild size="sm" className="shrink-0 rounded-full">
+                <Link href="/dashboard/company/documents">
+                  {company.kbis_url ? "Mes documents" : "Envoyer le K-BIS"}
+                </Link>
+              </Button>
+            )
+          }
+        />
+      )}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card
+            title="Présentation"
+            description="Le nom et le texte que voient les candidats sur vos offres et votre page."
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="name">Nom de l&apos;entreprise</Label>
+                <Input id="name" value={form.name} onChange={set("name")} required />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="email">Email de contact</Label>
+                <Input id="email" type="email" value={form.email} onChange={set("email")} />
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <Label htmlFor="description">Description</Label>
+                <span className="text-muted-foreground text-xs tabular-nums">{form.description.length} caractères</span>
+              </div>
+              <Textarea
+                id="description"
+                rows={5}
+                value={form.description}
+                onChange={set("description")}
+                placeholder="Décrivez votre entreprise, vos activités, votre secteur…"
+              />
+              {form.description.trim().length < 50 && (
+                <p className="text-muted-foreground text-xs">
+                  Une présentation d&apos;au moins 50 caractères rend votre page visible sur les moteurs de recherche.
+                </p>
+              )}
+            </div>
+          </Card>
+
+          <Card title="Contact et représentant légal" description="Utilisés pour vos contrats et par notre équipe.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="legal-lastname">Nom du représentant légal</Label>
+                <Input
+                  id="legal-lastname"
+                  autoComplete="family-name"
+                  value={form.legal_representative_lastname}
+                  onChange={set("legal_representative_lastname")}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="legal-firstname">Prénom</Label>
+                <Input
+                  id="legal-firstname"
+                  autoComplete="given-name"
+                  value={form.legal_representative_firstname}
+                  onChange={set("legal_representative_firstname")}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="phone">
+                  Mobile <Optional />
+                </Label>
+                <PhoneInput
+                  id="phone"
+                  autoComplete="tel"
+                  placeholder="06 12 34 56 78"
+                  value={form.phone}
+                  onChange={(v) => setForm((f) => ({ ...f, phone: v }))}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="legal-form">
+                  Forme juridique <Optional />
+                </Label>
+                <Select value={form.legal_form} onValueChange={(v) => setForm((f) => ({ ...f, legal_form: v }))}>
+                  <SelectTrigger id="legal-form" className="w-full">
+                    <SelectValue placeholder="Choisir">{form.legal_form || undefined}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LEGAL_FORMS.map((f) => (
+                      <SelectItem key={f.value} value={f.value}>
+                        {f.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </Card>
+
+          <Card title="Siège social" description="Facultatif. Videz le champ pour retirer l'adresse.">
+            <AddressField
+              value={address}
+              onChange={setAddress}
+              onQueryChange={setAddressQuery}
+              complement={form.address_complement}
+              onComplementChange={(v) => setForm((f) => ({ ...f, address_complement: v }))}
+            />
+          </Card>
+        </div>
+
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+          <section className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-semibold tracking-[-0.01em]">Mes documents</h2>
+              <Link
+                href="/dashboard/company/documents"
+                className="font-medium text-primary text-sm transition-opacity hover:opacity-80 active:opacity-60"
+              >
+                {docsToDo ? "Compléter" : "Voir"}
+              </Link>
+            </div>
+            <ul className="-mx-2 flex flex-col">
+              {docs.map((d) => {
+                const mark = DOC_MARK[d.status];
+                const Icon = mark.icon;
+                return (
+                  <li key={d.key}>
+                    <Link
+                      href={`/dashboard/company/documents#${d.key}`}
+                      className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span
+                        className={`flex size-5 shrink-0 items-center justify-center rounded-full ${mark.className}`}
+                        aria-hidden="true"
+                      >
+                        {Icon && <Icon className="size-3" strokeWidth={3} />}
+                      </span>
+                      <span className="flex-1">{d.short}</span>
+                      <span className="text-muted-foreground text-xs">{DOC_STATUS[d.status].label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            {company.siret && (
+              <p className="border-border/60 border-t pt-3 text-muted-foreground text-xs">
+                SIRET <span className="font-medium text-foreground tabular-nums">{formatSiret(company.siret)}</span>
+              </p>
             )}
-          </dl>
-        </FormSection>
+          </section>
+
+          <section className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 shadow-xs">
+            <h2 className="font-semibold tracking-[-0.01em]">Compte</h2>
+            <dl className="flex flex-col gap-2.5 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Formule</dt>
+                <dd>
+                  <Link href="/dashboard/billing" className="font-medium text-primary hover:underline">
+                    {PLAN_LABEL[plan] ?? "Standard"}
+                  </Link>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Crédits Last Minute</dt>
+                <dd className="font-medium tabular-nums">{company.last_minute_credits ?? 0}</dd>
+              </div>
+              {company.created_at && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Membre depuis</dt>
+                  <dd className="font-medium">
+                    {new Date(company.created_at).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        </aside>
       </div>
 
       <FormActions status={dirty ? "Modifications non enregistrées" : "À jour"}>

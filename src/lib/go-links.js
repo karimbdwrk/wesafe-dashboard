@@ -55,6 +55,7 @@ export function goLinkPath(segments, role) {
       case "publier":
         return "/dashboard/my-jobs?new=true";
       case "documents":
+        return "/dashboard/company/documents";
       case "profil":
         return "/dashboard/company";
       case "abonnement":

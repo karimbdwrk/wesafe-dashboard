@@ -1,27 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { AlertCircle, CheckCircle2, Clock, FileUp, Loader2, Upload } from "lucide-react";
+import Link from "next/link";
+
+import {
+  AlertCircle,
+  BadgeCheck,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  FileText,
+  FileUp,
+  Loader2,
+  Paperclip,
+  Upload,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import { ListGroup, Meter, PageHeader, PageSkeleton, StatusPill } from "@/app/(main)/dashboard/_components/space-ui";
+import { Meter, PageHeader, PageSkeleton, StatusBanner, StatusPill } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   ACCEPTED_FILE_TYPES,
   CENTER_DOCUMENTS,
+  centerBanner,
   fetchMyCenter,
   getCurrentCenterDocument,
   submitCenterDocument,
   validateDocumentInput,
 } from "@/lib/training/center";
-import { DOCUMENT_STATUS, errorMessage, formatDate } from "@/lib/training/training";
+import { errorMessage, formatDate } from "@/lib/training/training";
 
 import { ViewDocumentButton } from "../../formation/_components/training-ui";
+import { CENTER_DOC_STATUS, centerDocStatus, DocChecklist } from "../_components/center-docs-ui";
 
-const MISSING = { missing: { label: "À envoyer", className: "bg-primary/10 text-primary" } };
+/** Taille lisible d'un fichier (« 1,2 Mo »). */
+function fileSize(bytes) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+  return `${(bytes / (1024 * 1024)).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
+}
 
 /** Texte d'état d'un document, selon son statut. */
 function statusText(doc) {
@@ -47,6 +67,7 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
   const [expiresAt, setExpiresAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState(false);
+  const inputRef = useRef(null);
 
   const error = validateDocumentInput(def, { file, issuedAt, expiresAt });
   const today = new Date().toISOString().slice(0, 10);
@@ -68,16 +89,55 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-xl bg-muted/50 p-4">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`file-${def.code}`}>Fichier (PDF, JPG, PNG ou WebP, 10 Mo max)</Label>
-        <Input
-          id={`file-${def.code}`}
-          type="file"
-          accept={ACCEPTED_FILE_TYPES.join(",")}
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        />
-      </div>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-2xl bg-muted/50 p-4">
+      <input
+        ref={inputRef}
+        id={`file-${def.code}`}
+        type="file"
+        accept={ACCEPTED_FILE_TYPES.join(",")}
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          setFile(e.target.files?.[0] ?? null);
+          e.target.value = "";
+        }}
+      />
+      {file ? (
+        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Paperclip className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium text-sm">{file.name}</p>
+            <p className="text-muted-foreground text-xs">{fileSize(file.size)}</p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0 rounded-full"
+            onClick={() => setFile(null)}
+            aria-label="Retirer le fichier"
+            disabled={submitting}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="flex items-center gap-3 rounded-xl border-2 border-border/70 border-dashed bg-card/60 p-3 text-left outline-none transition-[background-color,transform] duration-150 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99] active:duration-0"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <FileUp className="size-4" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-medium text-sm">Choisir le fichier</span>
+            <span className="block text-muted-foreground text-xs">PDF, JPG, PNG ou WebP, 10 Mo maximum</span>
+          </span>
+        </button>
+      )}
       {(def.needsIssuedAt || def.needsExpiresAt) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {def.needsIssuedAt && (
@@ -136,13 +196,13 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
 const STATUS_ICON = {
   verified: { icon: CheckCircle2, className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   pending: { icon: Clock, className: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
-  rejected: { icon: AlertCircle, className: "bg-destructive/10 text-destructive" },
-  expired: { icon: AlertCircle, className: "bg-destructive/10 text-destructive" },
-  missing: { icon: FileUp, className: "bg-primary/10 text-primary" },
+  rejected: { icon: AlertCircle, className: "bg-red-500/10 text-red-600 dark:text-red-400" },
+  expired: { icon: AlertCircle, className: "bg-red-500/10 text-red-600 dark:text-red-400" },
+  missing: { icon: FileText, className: "bg-muted text-muted-foreground" },
 };
 
-/** Un document légal : état, consultation, envoi ou renouvellement. */
-function DocumentRow({ def, center, documents, onChange }) {
+/** Un document légal, dans sa carte : état, consultation, envoi ou renouvellement. */
+function DocumentCard({ def, center, documents, onChange }) {
   const current = getCurrentCenterDocument(documents, def.code);
   const [editing, setEditing] = useState(false);
   // Formulaire ouvert d'office quand il faut agir
@@ -151,32 +211,31 @@ function DocumentRow({ def, center, documents, onChange }) {
   const status = current?.status ?? "missing";
   const { icon: Icon, className: iconClass } = STATUS_ICON[status] ?? STATUS_ICON.missing;
   const text = statusText(current);
+  const alert = status === "rejected" || status === "expired";
 
   return (
-    <li id={def.code} className="flex scroll-mt-20 flex-col gap-4 px-4 py-4 sm:px-5">
-      <div className="flex items-start gap-3.5">
-        <span
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full ${iconClass}`}
-          aria-hidden="true"
-        >
-          <Icon className="size-[1.125rem]" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="font-medium text-[0.9375rem] tracking-[-0.005em]">{def.label}</h2>
-            <StatusPill map={{ ...DOCUMENT_STATUS, ...MISSING }} status={status} />
+    <section
+      id={def.code}
+      className="flex scroll-mt-24 flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+          <span
+            className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${iconClass}`}
+            aria-hidden="true"
+          >
+            <Icon className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="font-semibold tracking-[-0.01em]">{def.label}</h2>
+              <StatusPill map={CENTER_DOC_STATUS} status={status} />
+            </div>
+            <p className="mt-1 text-muted-foreground text-sm leading-relaxed">{def.description}</p>
           </div>
-          <p className="text-muted-foreground text-sm">{def.description}</p>
-          {text && (
-            <p
-              className={`mt-1 text-sm ${current?.status === "rejected" || current?.status === "expired" ? "text-destructive" : ""}`}
-            >
-              {text}
-            </p>
-          )}
         </div>
         {current && !showForm && (
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 gap-2 sm:pt-0.5">
             <ViewDocumentButton filePath={current.file_path} title={def.label} />
             <Button variant="outline" size="sm" className="rounded-full" onClick={() => setEditing(true)}>
               {current.status === "pending" ? "Remplacer" : "Renouveler"}
@@ -185,21 +244,60 @@ function DocumentRow({ def, center, documents, onChange }) {
         )}
       </div>
 
-      {showForm && (
-        <div className="sm:pl-[3.375rem]">
-          <UploadForm
-            def={def}
-            center={center}
-            current={current}
-            onDone={() => {
-              setEditing(false);
-              onChange();
-            }}
-            onCancel={editing ? () => setEditing(false) : null}
-          />
-        </div>
+      {text && (
+        <p
+          className={
+            alert
+              ? "rounded-xl bg-red-500/8 p-3 text-red-700 text-sm dark:text-red-300"
+              : "flex items-center gap-1.5 text-muted-foreground text-sm"
+          }
+        >
+          {!alert && status === "verified" && (
+            <BadgeCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+          )}
+          {!alert && status === "pending" && (
+            <Clock className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          )}
+          <span>{text}</span>
+        </p>
       )}
-    </li>
+
+      {showForm && (
+        <UploadForm
+          def={def}
+          center={center}
+          current={current}
+          onDone={() => {
+            setEditing(false);
+            onChange();
+          }}
+          onCancel={editing ? () => setEditing(false) : null}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Rappels sur la vérification (à côté des documents sur grand écran, dessous sur mobile). */
+function Tips({ className }) {
+  return (
+    <section className={`rounded-2xl bg-muted/50 p-4 text-sm ${className}`}>
+      <h2 className="font-semibold">Bon à savoir</h2>
+      <ul className="mt-2 flex flex-col gap-2 text-muted-foreground leading-relaxed">
+        <li>
+          <span className="font-medium text-foreground">Vérification :</span> généralement sous 24 à 48 h. Vous êtes
+          notifié à chaque décision.
+        </li>
+        <li>
+          <span className="font-medium text-foreground">Renouvellement :</span> un document expiré masque vos formations
+          jusqu&apos;à l&apos;envoi d&apos;une nouvelle version.
+        </li>
+        <li>
+          <span className="font-medium text-foreground">Remplacement :</span> un document en attente peut être remplacé
+          tant qu&apos;il n&apos;est pas vérifié.
+        </li>
+      </ul>
+    </section>
   );
 }
 
@@ -222,29 +320,67 @@ export default function CenterDocumentsPage() {
 
   if (loading) return <PageSkeleton />;
 
-  const validated = CENTER_DOCUMENTS.filter(
-    (def) => getCurrentCenterDocument(documents, def.code)?.status === "verified",
-  ).length;
+  const total = CENTER_DOCUMENTS.length;
+  const validated = CENTER_DOCUMENTS.filter((def) => centerDocStatus(documents, def.code) === "verified").length;
+  const complete = validated === total;
+  const banner = centerBanner(center, documents);
+  // Prochaine échéance connue (RC PRO) parmi les documents validés
+  const nextExpiry = CENTER_DOCUMENTS.map((def) => getCurrentCenterDocument(documents, def.code))
+    .filter((d) => d?.status === "verified" && d.expires_at)
+    .sort((a, b) => a.expires_at.localeCompare(b.expires_at))[0];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Documents légaux"
-        description="Vérifiés une seule fois par notre équipe pour l'ensemble de vos formations. Pensez à renouveler ceux qui expirent : vos formations sont masquées tant qu'un document est expiré."
+        description="Vérifiés une seule fois par notre équipe, pour l'ensemble de vos formations."
         actions={
-          <div className="flex w-44 flex-col gap-1.5">
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {validated}/{CENTER_DOCUMENTS.length} documents validés
-            </span>
-            <Meter goal value={validated} max={CENTER_DOCUMENTS.length} label="Documents validés" />
-          </div>
+          <Button asChild variant="outline" className="rounded-full">
+            <Link href="/dashboard/centre/profil">Mon centre</Link>
+          </Button>
         }
       />
-      <ListGroup>
-        {CENTER_DOCUMENTS.map((def) => (
-          <DocumentRow key={def.code} def={def} center={center} documents={documents} onChange={load} />
-        ))}
-      </ListGroup>
+
+      {banner && banner.tone !== "success" && <StatusBanner banner={banner} />}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {CENTER_DOCUMENTS.map((def) => (
+            <DocumentCard key={def.code} def={def} center={center} documents={documents} onChange={load} />
+          ))}
+          <Tips className="lg:hidden" />
+        </div>
+
+        <aside className="order-first flex flex-col gap-4 lg:sticky lg:top-24 lg:order-none">
+          <section className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="font-semibold tracking-[-0.01em]">{complete ? "Dossier complet" : "Votre dossier"}</h2>
+                <p className="text-muted-foreground text-sm">
+                  {validated} document{validated > 1 ? "s" : ""} validé{validated > 1 ? "s" : ""} sur {total}
+                </p>
+              </div>
+              <span
+                className={`font-semibold text-[1.75rem] tabular-nums leading-none tracking-[-0.02em] ${
+                  complete ? "text-emerald-600 dark:text-emerald-400" : "text-primary"
+                }`}
+              >
+                {Math.round((validated / total) * 100)} %
+              </span>
+            </div>
+            <Meter value={validated} max={total} label="Documents validés" goal />
+            <DocChecklist documents={documents} hrefFor={(code) => `#${code}`} />
+            {nextExpiry && (
+              <p className="flex items-center gap-1.5 border-border/60 border-t pt-3 text-muted-foreground text-xs">
+                <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+                Prochaine échéance : {CENTER_DOCUMENTS.find((d) => d.code === nextExpiry.type)?.shortLabel},{" "}
+                {formatDate(nextExpiry.expires_at)}
+              </p>
+            )}
+          </section>
+          <Tips className="hidden lg:block" />
+        </aside>
+      </div>
     </div>
   );
 }

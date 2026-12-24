@@ -2,40 +2,60 @@
 
 import { useEffect, useState } from "react";
 
-import { Loader2 } from "lucide-react";
+import Link from "next/link";
+
+import { ExternalLink, Globe, Loader2, Lock, Mail, MapPin, Phone } from "lucide-react";
 import { toast } from "sonner";
 
 import { LogoUploader } from "@/app/(main)/dashboard/_components/logo-uploader";
-import {
-  FormActions,
-  FormSection,
-  PageHeader,
-  PageSkeleton,
-  StatusPill,
-} from "@/app/(main)/dashboard/_components/space-ui";
+import { FormActions, PageSkeleton, StatusBanner, StatusPill } from "@/app/(main)/dashboard/_components/space-ui";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPhone } from "@/lib/phone";
+import { centerPath } from "@/lib/public-paths";
 import { supabase } from "@/lib/supabase/supabaseClient";
-import { fetchMyCenter, formatNda, formatSiret } from "@/lib/training/center";
-import { CENTER_STATUS, errorMessage } from "@/lib/training/training";
+import { CENTER_DOCUMENTS, centerBanner, fetchMyCenter, formatNda, formatSiret } from "@/lib/training/center";
+import { CENTER_PLAN_LABELS, CENTER_STATUS, errorMessage } from "@/lib/training/training";
 
 import { AddressField } from "../_components/address-field";
+import { centerDocStatus, DocChecklist } from "../_components/center-docs-ui";
 
-/** Fiche du centre : coordonnées modifiables, SIRET/NDA figés une fois le centre vérifié. */
+/** Carte de formulaire : titre et description en tête, champs dessous (comme « Mon entreprise »). */
+function Card({ title, description, children }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs">
+      <div>
+        <h2 className="font-semibold tracking-[-0.01em]">{title}</h2>
+        {description && <p className="mt-0.5 text-muted-foreground text-sm">{description}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Lien web lisible (sans protocole ni barre finale). */
+const prettyUrl = (url) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+/*
+ * Fiche du centre : en-tête d'identité (logo, statut, offre, page publique),
+ * informations modifiables en cartes, résumé des documents légaux à côté.
+ * SIRET/NDA figés une fois le centre vérifié.
+ */
 export default function CenterProfilePage() {
   const [center, setCenter] = useState(null);
+  const [documents, setDocuments] = useState([]);
   const [form, setForm] = useState(null);
   const [address, setAddress] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(null);
 
   useEffect(() => {
-    fetchMyCenter().then(({ center }) => {
+    fetchMyCenter().then(({ center, documents }) => {
       setCenter(center);
+      setDocuments(documents ?? []);
       const initialForm = {
         name: center?.name ?? "",
         description: center?.description ?? "",
@@ -72,6 +92,12 @@ export default function CenterProfilePage() {
     setForm((f) => ({ ...f, [key]: e.target.value.replace(/\D/g, "").slice(0, max) }));
 
   const dirty = JSON.stringify([form, address]) !== saved;
+  const banner = centerBanner(center, documents);
+  const docsToDo = CENTER_DOCUMENTS.filter((d) =>
+    ["missing", "rejected", "expired"].includes(centerDocStatus(documents, d.code)),
+  ).length;
+  const plan = center?.subscription_status ?? "center_standard";
+  const isPublic = center?.status === "verified";
 
   let formError = "";
   if (!form.name.trim()) formError = "Le nom du centre est obligatoire.";
@@ -107,16 +133,14 @@ export default function CenterProfilePage() {
   }
 
   return (
-    <form onSubmit={handleSave} className="flex flex-col gap-8">
-      <PageHeader
-        title="Mon centre"
-        description="Ces informations apparaissent sur votre page publique et sur vos formations."
-        meta={center?.status && <StatusPill map={CENTER_STATUS} status={center.status} />}
-      />
-
-      <div className="flex flex-col gap-8">
-        <FormSection title="Logo" description="Affiché sur vos formations et sur la page publique de votre centre.">
-          <div className="flex items-center gap-5">
+    <form onSubmit={handleSave} className="flex flex-col gap-6">
+      <header className="relative overflow-hidden rounded-3xl border border-border/60 bg-card shadow-xs">
+        <div
+          className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-primary/15 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:p-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-end">
             <LogoUploader
               table="training_centers"
               owner={center}
@@ -124,82 +148,203 @@ export default function CenterProfilePage() {
               note="Utilisez une image nette, de préférence sur fond blanc. Le logo apparaît sur vos formations et sur la page publique de votre centre."
               onUploaded={(url) => setCenter((c) => ({ ...c, logo_url: url }))}
             />
-            <p className="max-w-xs text-muted-foreground text-sm leading-relaxed">
-              Image nette, de préférence sur fond blanc. Cliquez sur le logo pour le changer.
-            </p>
-          </div>
-        </FormSection>
-
-        <FormSection title="Présentation" description="Le nom et le texte que voient les candidats.">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="name">Nom du centre</Label>
-            <Input id="name" value={form.name} onChange={set("name")} required />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="description">Description</Label>
-            <Textarea id="description" rows={5} value={form.description} onChange={set("description")} />
-          </div>
-        </FormSection>
-
-        <FormSection
-          title="Coordonnées"
-          description="L'adresse sert aussi à vous situer dans la recherche par département."
-        >
-          <AddressField
-            value={address}
-            onChange={setAddress}
-            complement={form.address_complement}
-            onComplementChange={(v) => setForm((f) => ({ ...f, address_complement: v }))}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email de contact</Label>
-              <Input id="email" type="email" value={form.email} onChange={set("email")} />
+            <div className="min-w-0">
+              <h1 className="font-semibold text-[1.75rem] leading-tight tracking-[-0.02em]">
+                {center?.name || "Mon centre"}
+              </h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {center?.status && <StatusPill map={CENTER_STATUS} status={center.status} />}
+                <Link
+                  href="/dashboard/abonnement-centre"
+                  className="rounded-full bg-primary/10 px-2.5 py-0.5 font-medium text-primary text-xs transition-opacity hover:opacity-80"
+                >
+                  Offre {CENTER_PLAN_LABELS[plan] ?? "Standard"}
+                </Link>
+              </div>
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-sm">
+                {center?.email && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="size-3.5" aria-hidden="true" />
+                    {center.email}
+                  </span>
+                )}
+                {center?.phone && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Phone className="size-3.5" aria-hidden="true" />
+                    {formatPhone(center.phone)}
+                  </span>
+                )}
+                {center?.city && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="size-3.5" aria-hidden="true" />
+                    {[center.postcode, center.city].filter(Boolean).join(" ")}
+                  </span>
+                )}
+                {center?.website && (
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <Globe className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{prettyUrl(center.website)}</span>
+                  </span>
+                )}
+              </p>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="phone">Téléphone</Label>
-              <PhoneInput id="phone" value={form.phone} onChange={(phone) => setForm((f) => ({ ...f, phone }))} />
-            </div>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="website">Site web</Label>
-            <Input id="website" type="url" placeholder="https://" value={form.website} onChange={set("website")} />
-          </div>
-        </FormSection>
+          {isPublic && (
+            <Button asChild variant="outline" className="shrink-0 rounded-full">
+              <Link href={centerPath(center)} target="_blank">
+                <ExternalLink className="mr-1.5 size-4" aria-hidden="true" />
+                Ma page publique
+              </Link>
+            </Button>
+          )}
+        </div>
+      </header>
 
-        <FormSection
-          title="Identification"
-          description={
-            identityLocked
-              ? "Votre centre est vérifié : pour modifier le SIRET ou le NDA, contactez le support."
-              : "Utilisés par notre équipe pour vérifier votre centre."
+      {banner && banner.tone !== "success" && (
+        <StatusBanner
+          banner={banner}
+          action={
+            banner.cta && (
+              <Button asChild size="sm" className="shrink-0 rounded-full">
+                <Link href="/dashboard/centre/documents">Documents légaux</Link>
+              </Button>
+            )
           }
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
+        />
+      )}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card
+            title="Présentation"
+            description="Le nom et le texte que voient les candidats sur vos formations et votre page."
+          >
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="siret">SIRET</Label>
-              <Input
-                id="siret"
-                inputMode="numeric"
-                className="tabular-nums"
-                value={identityLocked ? formatSiret(form.siret) : form.siret}
-                onChange={digits("siret", 14)}
-                disabled={identityLocked}
-              />
+              <Label htmlFor="name">Nom du centre</Label>
+              <Input id="name" value={form.name} onChange={set("name")} required />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="nda">Déclaration d&apos;activité (NDA)</Label>
-              <Input
-                id="nda"
-                inputMode="numeric"
-                className="tabular-nums"
-                value={identityLocked ? formatNda(form.nda_number) : form.nda_number}
-                onChange={digits("nda_number", 11)}
-                disabled={identityLocked}
+              <div className="flex items-baseline justify-between gap-3">
+                <Label htmlFor="description">Description</Label>
+                <span className="text-muted-foreground text-xs tabular-nums">{form.description.length} caractères</span>
+              </div>
+              <Textarea
+                id="description"
+                rows={5}
+                value={form.description}
+                onChange={set("description")}
+                placeholder="Votre centre, vos spécialités, vos locaux, vos taux de réussite…"
               />
+              {form.description.trim().length < 50 && (
+                <p className="text-muted-foreground text-xs">
+                  Une présentation d&apos;au moins 50 caractères rend votre page visible sur les moteurs de recherche.
+                </p>
+              )}
             </div>
-          </div>
-        </FormSection>
+          </Card>
+
+          <Card title="Coordonnées" description="L'adresse sert aussi à vous situer dans la recherche par département.">
+            <AddressField
+              value={address}
+              onChange={setAddress}
+              complement={form.address_complement}
+              onComplementChange={(v) => setForm((f) => ({ ...f, address_complement: v }))}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="email">Email de contact</Label>
+                <Input id="email" type="email" value={form.email} onChange={set("email")} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="phone">Téléphone</Label>
+                <PhoneInput id="phone" value={form.phone} onChange={(phone) => setForm((f) => ({ ...f, phone }))} />
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="website">Site web</Label>
+              <Input id="website" type="url" placeholder="https://" value={form.website} onChange={set("website")} />
+            </div>
+          </Card>
+
+          <Card
+            title="Identification"
+            description={
+              identityLocked
+                ? "Vérifiés par notre équipe : pour modifier le SIRET ou le NDA, contactez le support."
+                : "Utilisés par notre équipe pour vérifier votre centre."
+            }
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="siret" className="flex items-center gap-1.5">
+                  SIRET
+                  {identityLocked && <Lock className="size-3 text-muted-foreground" aria-label="Verrouillé" />}
+                </Label>
+                <Input
+                  id="siret"
+                  inputMode="numeric"
+                  className="tabular-nums"
+                  placeholder="14 chiffres"
+                  value={identityLocked ? formatSiret(form.siret) : form.siret}
+                  onChange={digits("siret", 14)}
+                  disabled={identityLocked}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="nda" className="flex items-center gap-1.5">
+                  Déclaration d&apos;activité (NDA)
+                  {identityLocked && <Lock className="size-3 text-muted-foreground" aria-label="Verrouillé" />}
+                </Label>
+                <Input
+                  id="nda"
+                  inputMode="numeric"
+                  className="tabular-nums"
+                  placeholder="11 chiffres"
+                  value={identityLocked ? formatNda(form.nda_number) : form.nda_number}
+                  onChange={digits("nda_number", 11)}
+                  disabled={identityLocked}
+                />
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+          <section className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-semibold tracking-[-0.01em]">Documents légaux</h2>
+              <Link
+                href="/dashboard/centre/documents"
+                className="font-medium text-primary text-sm transition-opacity hover:opacity-80 active:opacity-60"
+              >
+                {docsToDo ? "Compléter" : "Voir"}
+              </Link>
+            </div>
+            <DocChecklist documents={documents} hrefFor={(code) => `/dashboard/centre/documents#${code}`} />
+          </section>
+
+          <section className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 shadow-xs">
+            <h2 className="font-semibold tracking-[-0.01em]">Compte</h2>
+            <dl className="flex flex-col gap-2.5 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Offre</dt>
+                <dd>
+                  <Link href="/dashboard/abonnement-centre" className="font-medium text-primary hover:underline">
+                    {CENTER_PLAN_LABELS[plan] ?? "Standard"}
+                  </Link>
+                </dd>
+              </div>
+              {center?.created_at && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Membre depuis</dt>
+                  <dd className="font-medium">
+                    {new Date(center.created_at).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        </aside>
       </div>
 
       <FormActions status={dirty ? "Modifications non enregistrées" : "À jour"}>
