@@ -191,7 +191,7 @@ export default function CandidateProfilePage() {
             <ListRow
               icon={FileText}
               title="Aucun document professionnel"
-              subtitle="Ajoutez votre carte CNAPS, vos diplômes et certificats depuis l'app."
+              subtitle="Ajoutez votre carte CNAPS, vos diplômes et certificats depuis « Mes documents »."
             />
           ) : (
             proDocs.map((d) => (

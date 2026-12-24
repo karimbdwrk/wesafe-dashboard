@@ -4,6 +4,10 @@ export const CERTIFICATIONS = {
     name: "Sauveteur Secouriste du Travail",
     category: "secourisme",
     validity_years: 2,
+    // Maintien et actualisation des compétences tous les 2 ans : on demande
+    // la date d'obtention (ou du dernier MAC) et l'échéance est calculée ;
+    // un SST expiré se récupère en suivant un MAC (règles INRS)
+    renewal: { label: "MAC SST", training_category: "mac_sst" },
   },
 
   ho_bo: {
@@ -14,10 +18,10 @@ export const CERTIFICATIONS = {
   },
 
   // palpation: {
-  //   acronym: "PALP",
-  //   name: "Formation palpation de sécurité",
-  //   category: "evenementiel",
-  //   validity_years: null,
+  // 	acronym: "PALP",
+  // 	name: "Formation palpation de sécurité",
+  // 	category: "evenementiel",
+  // 	validity_years: null,
   // },
 
   formation_tir: {
@@ -42,10 +46,10 @@ export const CERTIFICATIONS = {
   },
 
   // recyclage_ssiap: {
-  //   acronym: "RECY SSIAP",
-  //   name: "Recyclage SSIAP",
-  //   category: "securite_incendie",
-  //   validity_years: 3,
+  // 	acronym: "RECY SSIAP",
+  // 	name: "Recyclage SSIAP",
+  // 	category: "securite_incendie",
+  // 	validity_years: 3,
   // },
 
   habilitation_chien: {

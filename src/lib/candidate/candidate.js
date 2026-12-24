@@ -1,7 +1,8 @@
 /**
  * Espace candidat du site (/dashboard/candidat) : libellés et lectures.
  * Le candidat consulte ses candidatures, ses documents, ses formations et son
- * profil ; postuler, photographier un document et signer restent dans l'app
+ * profil, envoie ses documents et signe ses contrats ; seules la signature
+ * manuscrite et le tampon restent réservés à l'app
  * (mêmes règles métier que wesafe-app : cycle de statut, débutants…).
  */
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -40,7 +41,7 @@ export const APPLICATION_STEPS = [
   "contract_signed_pro",
 ];
 
-/** Une candidature attend-elle une action du candidat (dans l'app) ? */
+/** Une candidature attend-elle une action du candidat (signer le contrat) ? */
 export const applicationNeedsAction = (status) => status === "contract_sent";
 
 /** En cours = ni refusée ni finalisée. */
@@ -52,7 +53,7 @@ export const DOCUMENT_STATUS = badges({
   verified: { tone: "success", label: "Vérifié" },
   pending: { tone: "warning", label: "En cours de vérification" },
   rejected: { tone: "danger", label: "Refusé" },
-  missing: { tone: "muted", label: "À envoyer dans l'app" },
+  missing: { tone: "muted", label: "À envoyer" },
 });
 
 export const documentStatus = (value) => (value && DOCUMENT_STATUS[value] ? value : "missing");
@@ -177,7 +178,7 @@ export async function fetchMyDocuments(candidateId) {
     supabase
       .from("profiles")
       .select(
-        "id, profile_status, reject_message, is_beginner, job_categories, driving_licenses, id_type, id_verification_status, id_validity_date, national_id_front_url, national_id_back_url, passport_url, residence_permit_front_url, residence_permit_back_url, social_security_verification_status, social_security_doc_type, social_security_document_url",
+        "id, profile_status, reject_message, is_beginner, job_categories, driving_licenses, nationality, id_type, id_verification_status, id_validity_date, national_id_front_url, national_id_back_url, passport_url, residence_permit_front_url, residence_permit_back_url, social_security_verification_status, social_security_doc_type, social_security_document_url",
       )
       .eq("id", candidateId)
       .single(),

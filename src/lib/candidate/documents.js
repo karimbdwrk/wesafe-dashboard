@@ -1,0 +1,241 @@
+/**
+ * Envoi des documents du candidat depuis le site, comme dans l'app :
+ *   • pièce d'identité (wesafe-app/app/iddocumentverification.jsx) → bucket identity-documents ;
+ *   • sécurité sociale (socialsecuritydocumentverification.jsx) → bucket identity-documents,
+ *     numéro écrit dans profiles.social_security_number (recopié dans profile_sensitive par la base) ;
+ *   • cartes CNAPS, diplômes, certifications et métiers (prodocs.jsx) → bucket pro-documents.
+ * Mêmes chemins, mêmes colonnes, statut « pending » : l'équipe WeSafe vérifie ensuite.
+ */
+import { CERTIFICATIONS as CERTIFICATIONS_CONST } from "@/constants/certifications";
+import { CNAPS_CARDS } from "@/constants/cnapscards";
+import { DIPLOMAS as DIPLOMAS_CONST } from "@/constants/diplomas";
+import { parseStorageUrl } from "@/lib/storage/signed-url";
+import { supabase } from "@/lib/supabase/supabaseClient";
+
+const IDENTITY_BUCKET = "identity-documents";
+const PRO_BUCKET = "pro-documents";
+// Destinataire des notifications « nouveau document » (même compte que l'app et notification-context)
+const SUPERADMIN_ID = "c5f72d6f-7ab4-4e19-8b3b-12714740efad";
+
+export const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export const ID_TYPES = [
+  { value: "national_id", label: "Carte nationale d'identité", needsBack: true },
+  { value: "passport", label: "Passeport", needsBack: false },
+  { value: "residence_permit", label: "Titre de séjour", needsBack: true },
+];
+
+export const SOCIAL_DOC_TYPES = [
+  { value: "carte_vitale", label: "Carte Vitale" },
+  { value: "social_security_certificate", label: "Attestation de droits" },
+];
+
+/** Types de documents pro, au format de l'app (code en majuscules = type enregistré). */
+const toTypes = (map, extra = () => ({})) =>
+  Object.entries(map)
+    .map(([key, val]) => ({
+      code: key.toUpperCase(),
+      name: val.name,
+      acronym: val.acronym,
+      validity_years: val.validity_years ?? null,
+      ...extra(val),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+
+export const PRO_DOC_CATEGORIES = [
+  {
+    key: "cnaps",
+    table: "user_cnaps_cards",
+    label: "Carte professionnelle CNAPS",
+    short: "Carte CNAPS",
+    hint: "Carte d'agent privé de sécurité, valable 5 ans",
+    types: toTypes(CNAPS_CARDS, () => ({ validity_years: 5 })),
+  },
+  {
+    key: "diploma",
+    table: "user_diplomas",
+    label: "Diplôme professionnel",
+    short: "Diplôme",
+    hint: "TFP APS, SSIAP 1/2/3, TFP ASC…",
+    types: toTypes(DIPLOMAS_CONST),
+  },
+  {
+    key: "certification",
+    table: "user_certifications",
+    label: "Certification",
+    short: "Certification",
+    hint: "SST, H0B0, formation au tir…",
+    types: toTypes(CERTIFICATIONS_CONST, (val) => ({ renewal: val.renewal ?? null })),
+  },
+];
+
+export const proDocCategory = (key) => PRO_DOC_CATEGORIES.find((c) => c.key === key);
+
+/** Message d'erreur si le fichier ne convient pas, sinon null. */
+export function fileError(file, { pdf = false } = {}) {
+  if (!file) return "Ajoutez un fichier.";
+  const okType = IMAGE_TYPES.includes(file.type) || (pdf && file.type === "application/pdf");
+  if (!okType) {
+    return pdf ? "Format accepté : photo (JPEG, PNG, WebP) ou PDF." : "Format accepté : photo (JPEG, PNG ou WebP).";
+  }
+  if (file.size > MAX_FILE_SIZE) return "Le fichier dépasse 10 Mo.";
+  return null;
+}
+
+const extensionOf = (file) =>
+  file.type === "application/pdf"
+    ? "pdf"
+    : file.type === "image/png"
+      ? "png"
+      : file.type === "image/webp"
+        ? "webp"
+        : "jpg";
+
+/** Envoie le fichier et renvoie l'URL au format enregistré par l'app (…/object/public/<bucket>/<chemin>). */
+async function upload(bucket, path, file) {
+  // Comme l'app : écrasement autorisé sur pro-documents seulement (la règle d'identity-documents ne permet que l'ajout)
+  const { error } = await supabase.storage
+    .from(bucket)
+    .upload(path, file, { contentType: file.type, upsert: bucket === PRO_BUCKET });
+  if (error) throw error;
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+/** Pièce d'identité : recto (+ verso), date d'expiration, nationalité. */
+export async function submitIdentity({ candidateId, type, front, back, validityDate, nationality }) {
+  const stamp = Date.now();
+  const path = (side, file) => `${candidateId}/${type}_${side}_${stamp}.${extensionOf(file)}`;
+  const payload = { id_type: type, id_validity_date: validityDate, id_verification_status: "pending" };
+  if (type === "passport") {
+    payload.passport_url = await upload(IDENTITY_BUCKET, path("main", front), front);
+  } else {
+    const [frontUrl, backUrl] = await Promise.all([
+      upload(IDENTITY_BUCKET, path("front", front), front),
+      upload(IDENTITY_BUCKET, path("back", back), back),
+    ]);
+    payload[`${type}_front_url`] = frontUrl;
+    payload[`${type}_back_url`] = backUrl;
+  }
+  // Carte d'identité ou passeport : nationalité française (comme l'app) ; titre de séjour : celle choisie
+  const nat = type === "residence_permit" ? nationality : "FR";
+  if (nat) payload.nationality = nat;
+  const { error } = await supabase.from("profiles").update(payload).eq("id", candidateId);
+  if (error) throw error;
+}
+
+/** Numéro de sécurité sociale enregistré (lisible par le titulaire seulement). */
+export async function fetchSavedSsn(candidateId) {
+  const { data } = await supabase
+    .from("profile_sensitive")
+    .select("social_security_number")
+    .eq("id", candidateId)
+    .maybeSingle();
+  return data?.social_security_number || null;
+}
+
+/** « 1 85 05 78 006 084 36 » */
+export function formatSsn(raw) {
+  const d = String(raw ?? "")
+    .replace(/\D/g, "")
+    .slice(0, 15);
+  return [d.slice(0, 1), d.slice(1, 3), d.slice(3, 5), d.slice(5, 7), d.slice(7, 10), d.slice(10, 13), d.slice(13, 15)]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export async function submitSocialSecurity({ candidateId, type, file, ssn }) {
+  const url = await upload(
+    IDENTITY_BUCKET,
+    `${candidateId}/social_security_${type}_${Date.now()}.${extensionOf(file)}`,
+    file,
+  );
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      social_security_doc_type: type,
+      social_security_document_url: url,
+      social_security_verification_status: "pending",
+      social_security_number: ssn,
+    })
+    .eq("id", candidateId);
+  if (error) throw error;
+}
+
+const addYears = (date, years) => {
+  const d = new Date(date);
+  d.setFullYear(d.getFullYear() + years);
+  return d;
+};
+
+/** Échéance d'un document : SST = date d'obtention (ou du dernier MAC) + validité ; sinon la date saisie. */
+export function proDocExpiry(type, date) {
+  if (!date) return null;
+  return type?.renewal ? addYears(date, type.validity_years || 2) : new Date(date);
+}
+
+const isExpired = (d) => !!d?.expires_at && new Date(d.expires_at).getTime() <= Date.now();
+
+/** Même document déjà au dossier (et non expiré) ? Un SST qui va plus loin que l'actuel est accepté. */
+export function isDuplicateProDoc(docs, category, type, date) {
+  const newExpiry = type.renewal && date ? proDocExpiry(type, date) : null;
+  return docs.some(
+    (d) =>
+      d._category === category &&
+      String(d.type).toUpperCase() === type.code &&
+      !isExpired(d) &&
+      !(newExpiry && (!d.expires_at || new Date(d.expires_at) < newExpiry)),
+  );
+}
+
+export async function submitProDoc({ candidateId, category, type, file, number, date }) {
+  const cat = proDocCategory(category);
+  const url = await upload(
+    PRO_BUCKET,
+    `${candidateId}/${category}_${type.code}_${Date.now()}.${extensionOf(file)}`,
+    file,
+  );
+  const expiry = proDocExpiry(type, date);
+  const row = {
+    user_id: candidateId,
+    type: type.code,
+    expires_at: expiry ? expiry.toISOString().slice(0, 10) : null,
+    document_url: url,
+    status: "pending",
+    ...(category === "cnaps" ? { number: number.trim() } : {}),
+  };
+  const { error } = await supabase.from(cat.table).insert(row);
+  if (error) throw error;
+  // Notification à l'équipe WeSafe (même contenu que l'app)
+  await supabase.from("notifications").insert({
+    recipient_id: SUPERADMIN_ID,
+    actor_id: candidateId,
+    type: "document_created",
+    title: "Nouveau document à vérifier",
+    body: `${category === "certification" ? "Certification" : cat.short} — ${type.acronym ? `${type.acronym} · ` : ""}${type.name}`,
+    entity_type: category,
+    is_read: false,
+    metadata: { user_id: candidateId, document_type: type.code, category, table: cat.table },
+  });
+}
+
+/**
+ * Retire un document du dossier : ligne supprimée, puis fichier (au mieux).
+ * L'app tente une suppression logique (colonne isArchived) qui n'existe pas en base.
+ */
+export async function deleteProDoc(doc) {
+  const { data, error } = await supabase
+    .from(proDocCategory(doc._category).table)
+    .delete()
+    .eq("id", doc.id)
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Suppression refusée.");
+  const file = parseStorageUrl(doc.document_url);
+  if (file) await supabase.storage.from(file.bucket).remove([file.path]);
+}
+
+export async function saveJobCategories(candidateId, jobIds) {
+  const { error } = await supabase.from("profiles").update({ job_categories: jobIds }).eq("id", candidateId);
+  if (error) throw error;
+}

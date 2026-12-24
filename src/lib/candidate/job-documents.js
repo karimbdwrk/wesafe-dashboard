@@ -124,3 +124,28 @@ export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
     return { id: jobId, label: cat?.acronym || jobId, name: cat?.name || null, items };
   });
 }
+
+/** Certifications communes à plusieurs métiers : elles ne suffisent pas à proposer un métier. */
+const GENERIC_CERTIFICATIONS = new Set(["SST"]);
+
+/**
+ * Métiers non choisis auxquels correspondent les documents du candidat (envoyés ou vérifiés),
+ * comme getSuggestedJobs de l'app : métier avec carte CNAPS → toutes ses cartes ; sans carte
+ * (SSIAP…) → un de ses diplômes ; et ses certifications spécifiques.
+ */
+export function getSuggestedJobs(jobIds, docs) {
+  const selected = new Set(jobIds || []);
+  const has = (category, code) => docState(docs, category, code) !== "missing";
+  return Object.entries(JOB_REQUIREMENTS)
+    .filter(([jobId, req]) => {
+      if (selected.has(jobId)) return false;
+      const certsOk = req.certifications
+        .filter((c) => !GENERIC_CERTIFICATIONS.has(c))
+        .every((c) => has("certification", c));
+      if (!certsOk) return false;
+      if (req.cnaps.length) return req.cnaps.every((a) => has("cnaps", cnapsKeyFromAcronym(a)));
+      return req.diplomas.some((d) => has("diploma", d));
+    })
+    .map(([jobId]) => CATEGORY.find((c) => c.id === jobId))
+    .filter(Boolean);
+}
