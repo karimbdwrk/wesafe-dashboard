@@ -31,6 +31,7 @@ import { centerLockMessage, isCenterPathLocked } from "@/lib/training/center";
 import type { NavGroup, NavMainItem } from "@/navigation/sidebar/sidebar-items";
 
 import { useNotifications } from "../notification-context";
+import { useCandidateNavCounts } from "./candidate-nav-counts";
 
 interface NavMainProps {
   readonly items: readonly NavGroup[];
@@ -210,6 +211,10 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
   const router = useRouter();
   const { state, isMobile } = useSidebar();
   const { unreadMessages } = useNotifications();
+  const candidateCounts = useCandidateNavCounts(role === "candidate");
+  // Pastille par URL de menu : messages de support (super admin), messages et contrats (candidat)
+  const counts: Record<string, number> = { "/dashboard/messages": unreadMessages, ...candidateCounts };
+  const badgeFor = (url: string) => (counts[url] > 0 ? <CountBadge count={counts[url]} /> : undefined);
 
   function handleNewOffer() {
     if (!isCompanyActive) {
@@ -222,11 +227,16 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
     router.push("/dashboard/my-jobs?new=true");
   }
 
+  // Lien actif : l'URL du menu la plus précise qui contient la page (une candidature ouverte
+  // allume « Mes candidatures », sans allumer l'accueil /dashboard/candidat)
+  const menuUrls = items.flatMap((g) => g.items.flatMap((i) => [i.url, ...(i.subItems ?? []).map((s) => s.url)]));
+  const matches = (url: string) => path === url || path.startsWith(`${url}/`);
+  const activeUrl = menuUrls.filter(matches).sort((a, b) => b.length - a.length)[0];
   const isItemActive = (url: string, subItems?: NavMainItem["subItems"]) => {
     if (subItems?.length) {
       return subItems.some((sub) => path.startsWith(sub.url));
     }
-    return path === url;
+    return url === activeUrl;
   };
 
   const isSubmenuOpen = (subItems?: NavMainItem["subItems"]) => {
@@ -269,10 +279,7 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
                 if (state === "collapsed" && !isMobile) {
                   // If no subItems, just render the button as a link
                   if (!item.subItems) {
-                    const msgBadge =
-                      item.url === "/dashboard/messages" && unreadMessages > 0 ? (
-                        <CountBadge count={unreadMessages} />
-                      ) : null;
+                    const msgBadge = badgeFor(item.url);
                     return (
                       <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
@@ -301,10 +308,7 @@ export function NavMain({ items, isCompanyActive = true, isCenterVerified = true
                   return <NavItemCollapsed key={item.title} item={item} isActive={isItemActive} />;
                 }
                 // Expanded view
-                const expandedBadge =
-                  item.url === "/dashboard/messages" && unreadMessages > 0 ? (
-                    <CountBadge count={unreadMessages} />
-                  ) : undefined;
+                const expandedBadge = badgeFor(item.url);
                 return (
                   <NavItemExpanded
                     key={item.title}

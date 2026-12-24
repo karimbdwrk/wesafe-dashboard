@@ -191,6 +191,11 @@ export const centerSidebarItems: NavGroup[] = [
   },
 ];
 
+/*
+ * Menu candidat, rangé par usage (comme les onglets de l'app) : accès rapide,
+ * puis Emploi, Formation, et le compte en dernier. Pastilles (messages non lus,
+ * contrats à signer) : useCandidateNavCounts dans nav-main.
+ */
 export const candidateSidebarItems: NavGroup[] = [
   {
     id: 1,
@@ -201,30 +206,63 @@ export const candidateSidebarItems: NavGroup[] = [
         icon: House,
       },
       {
+        title: "Messages",
+        url: "/dashboard/candidat/messages",
+        icon: MessageSquare,
+      },
+    ],
+  },
+  {
+    id: 2,
+    label: "Emploi",
+    items: [
+      {
+        title: "Offres pour vous",
+        url: "/dashboard/candidat/offres",
+        icon: Sparkles,
+      },
+      {
         title: "Mes candidatures",
         url: "/dashboard/candidat/candidatures",
         icon: ClipboardList,
       },
       {
-        title: "Messages",
-        url: "/dashboard/candidat/messages",
-        icon: MessageSquare,
+        title: "Mes favoris",
+        url: "/dashboard/candidat/favoris",
+        icon: Bookmark,
       },
       {
-        title: "Mes documents",
-        url: "/dashboard/candidat/documents",
-        icon: FileText,
+        title: "Toutes les offres",
+        url: "/jobs",
+        icon: Briefcase,
       },
+    ],
+  },
+  {
+    id: 3,
+    label: "Formation",
+    items: [
       {
         title: "Mes formations",
         url: "/dashboard/candidat/formations",
         icon: GraduationCap,
       },
       {
+        title: "Trouver une formation",
+        url: "/formations",
+        icon: BookOpen,
+      },
+      {
         title: "Espace formateur",
         url: "/dashboard/candidat/formateur",
         icon: Presentation,
       },
+    ],
+  },
+  {
+    id: 4,
+    label: "Mon compte",
+    items: [
       {
         title: "Mon profil",
         url: "/dashboard/candidat/profil",
@@ -236,35 +274,14 @@ export const candidateSidebarItems: NavGroup[] = [
         icon: ScrollText,
       },
       {
+        title: "Mes documents",
+        url: "/dashboard/candidat/documents",
+        icon: FileText,
+      },
+      {
         title: "Réglages",
         url: "/dashboard/reglages",
         icon: Settings,
-      },
-    ],
-  },
-  {
-    id: 2,
-    label: "Explorer",
-    items: [
-      {
-        title: "Offres pour vous",
-        url: "/dashboard/candidat/offres",
-        icon: Sparkles,
-      },
-      {
-        title: "Mes favoris",
-        url: "/dashboard/candidat/favoris",
-        icon: Bookmark,
-      },
-      {
-        title: "Offres d'emploi",
-        url: "/jobs",
-        icon: Briefcase,
-      },
-      {
-        title: "Formations",
-        url: "/formations",
-        icon: BookOpen,
       },
     ],
   },
