@@ -6,6 +6,7 @@ import { MapPin } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { regions } from "@/constants/regions";
 
 export const addressLabel = (a) =>
   a ? [a.street, [a.postcode, a.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
@@ -42,6 +43,10 @@ export function AddressField({ value, onChange, complement, onComplementChange, 
               postcode: item.properties.postcode,
               city: item.properties.city,
               department_code: ctx[0] || null,
+              // Noms du département et de la région (profils candidats, comme l'app)
+              department: ctx[1] || null,
+              region: ctx[2] || null,
+              region_code: regions.find((r) => r.nom === ctx[2])?.code ?? null,
               latitude: item.geometry?.coordinates?.[1] ?? null,
               longitude: item.geometry?.coordinates?.[0] ?? null,
             };

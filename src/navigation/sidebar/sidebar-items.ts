@@ -20,6 +20,7 @@ import {
   Newspaper,
   Presentation,
   ReceiptText,
+  ScrollText,
   Settings,
   ShieldCheck,
   TestTubeDiagonal,
@@ -221,6 +222,11 @@ export const candidateSidebarItems: NavGroup[] = [
         title: "Mon profil",
         url: "/dashboard/candidat/profil",
         icon: UserCircle,
+      },
+      {
+        title: "Mon CV",
+        url: "/dashboard/candidat/cv",
+        icon: ScrollText,
       },
       {
         title: "Réglages",

@@ -4,9 +4,21 @@ import { useEffect, useId, useState } from "react";
 
 import Link from "next/link";
 
-import { BadgeCheck, Bell, ExternalLink, Eye, FileText, IdCard, Phone, ShieldCheck } from "lucide-react";
+import {
+  BadgeCheck,
+  Bell,
+  Briefcase,
+  ExternalLink,
+  Eye,
+  FileText,
+  IdCard,
+  Pencil,
+  Phone,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CERTIFICATIONS, getCertificationLabel } from "@/constants/certifications";
 import { CNAPS_CARDS, getCnapsCardLabel } from "@/constants/cnapscards";
@@ -124,7 +136,30 @@ export default function CandidateProfilePage() {
           .filter(Boolean)
           .join(" · ")}
         meta={profile.is_beginner ? <span className="text-muted-foreground text-sm">Débutant</span> : null}
+        actions={
+          <Button asChild className="rounded-full">
+            <Link href="/dashboard/candidat/profil/modifier">
+              <Pencil className="mr-1.5 size-4" aria-hidden="true" />
+              Modifier mon profil
+            </Link>
+          </Button>
+        }
       />
+
+      <ListGroup>
+        <ListRow
+          href="/dashboard/candidat/profil/modifier"
+          icon={Pencil}
+          title="Informations personnelles"
+          subtitle="Identité, mobile, adresse, permis, langues"
+        />
+        <ListRow
+          href="/dashboard/candidat/cv"
+          icon={Briefcase}
+          title="Mon CV"
+          subtitle="Vos expériences, vues par les recruteurs"
+        />
+      </ListGroup>
 
       <div className="flex flex-col gap-3">
         <SectionTitle>Vérifications</SectionTitle>
@@ -208,11 +243,8 @@ export default function CandidateProfilePage() {
         </ListGroup>
       </div>
 
-      <AppOnlyNote title="Modifier mon profil">
-        Vos informations et vos documents se mettent à jour dans l'app WeSafe : ils y sont vérifiés par notre équipe.{" "}
-        <Link href="/jobs" className="text-primary hover:underline">
-          Voir les offres
-        </Link>
+      <AppOnlyNote title="Dans l'app WeSafe">
+        Votre signature manuscrite s'enregistre dans l'app. Vos documents s'envoient depuis « Mes documents ».
       </AppOnlyNote>
     </div>
   );
