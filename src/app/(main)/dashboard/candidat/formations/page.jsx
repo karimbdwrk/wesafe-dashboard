@@ -5,10 +5,12 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { GraduationCap, MessageCircle, Search } from "lucide-react";
+import { toast } from "sonner";
 
 import { PaymentHistory, PaymentSummary } from "@/components/training/booking-payment";
 import { Button } from "@/components/ui/button";
 import { centerHasMessaging } from "@/constants/centerPlans";
+import { cancelBooking } from "@/lib/candidate/bookings";
 import { currentCandidateId, fetchBookingMessaging, fetchMyBookings } from "@/lib/candidate/candidate";
 import { BOOKING_STATUS, formatSessionDates, locationLabel, todayISO } from "@/lib/training/catalog";
 import { cn } from "@/lib/utils";
@@ -22,8 +24,8 @@ import {
   SectionTitle,
   StatusPill,
 } from "../../_components/space-ui";
+import { useConfirm } from "../../centre/_components/confirm-dialog";
 import { BookingChat } from "../../centre/reservations/_components/booking-chat";
-import { AppOnlyNote } from "../_components/app-only-note";
 
 /** Accès à la conversation avec le centre (mêmes règles que l'app). */
 function BookingMessaging({ booking, info, active, onOpen }) {
@@ -39,6 +41,22 @@ function BookingMessaging({ booking, info, active, onOpen }) {
             {info.unread}
           </span>
         )}
+      </Button>
+    </li>
+  );
+}
+
+/** Annulation d'une inscription à venir (comme dans l'app). */
+function BookingCancel({ booking, onCancel }) {
+  return (
+    <li className="-mt-1 px-4 pb-4 pl-[3.75rem]" style={{ borderTopWidth: 0 }}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="rounded-full text-destructive hover:text-destructive"
+        onClick={() => onCancel(booking)}
+      >
+        Annuler l'inscription
       </Button>
     </li>
   );
@@ -141,6 +159,30 @@ export default function CandidateTrainingsPage() {
     setTimeout(() => document.getElementById(`booking-${id}`)?.scrollIntoView({ block: "center" }), 100);
   }, [bookings, focusId]);
 
+  const [confirm, confirmDialog] = useConfirm();
+
+  async function cancel(booking) {
+    const ok = await confirm({
+      title: "Annuler votre inscription ?",
+      description:
+        booking.status === "confirmed"
+          ? "Votre place sera libérée. Prévenez aussi le centre si un financement était en cours."
+          : "Votre demande sera retirée.",
+      confirmLabel: "Annuler l'inscription",
+      cancelLabel: "Garder",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await cancelBooking(booking.id);
+      toast("Inscription annulée");
+      load();
+    } catch (e) {
+      console.error("[candidat] annulation :", e);
+      toast.error("Impossible d'annuler l'inscription.");
+    }
+  }
+
   const clearUnread = useCallback(
     (bookingId) => setMessaging((m) => (m[bookingId] ? { ...m, [bookingId]: { ...m[bookingId], unread: 0 } } : m)),
     [],
@@ -200,6 +242,7 @@ export default function CandidateTrainingsPage() {
                     <BookingRow booking={b} focused={focusId === b.id} />
                     <BookingMessaging booking={b} info={messaging[b.id]} active onOpen={() => openChat(b)} />
                     <BookingPayment booking={b} active />
+                    <BookingCancel booking={b} onCancel={cancel} />
                   </Fragment>
                 ))}
               </ListGroup>
@@ -222,7 +265,7 @@ export default function CandidateTrainingsPage() {
         </>
       )}
 
-      <AppOnlyNote>Réservez une session ou annulez une réservation depuis l'app WeSafe.</AppOnlyNote>
+      {confirmDialog}
 
       {chatBooking && me && (
         <BookingChat

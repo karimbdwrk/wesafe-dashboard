@@ -13,7 +13,7 @@ export const revalidate = 3600;
 
 const TITLE = "Centres de formation en sécurité privée";
 const DESCRIPTION =
-  "Les centres de formation vérifiés par WeSafe et leurs formations ouvertes : TFP APS, SSIAP, SST, MAC, cynophile. Réservation gratuite dans l'app.";
+  "Les centres de formation vérifiés par WeSafe et leurs formations ouvertes : TFP APS, SSIAP, SST, MAC, cynophile. Réservation gratuite sur le site ou dans l'app.";
 
 async function getDirectory() {
   const [centers, trainings] = await Promise.all([fetchPublicCenters(), fetchPublicTrainings()]);

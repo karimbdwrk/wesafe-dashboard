@@ -32,7 +32,7 @@ export async function generateMetadata({ params }) {
   const title = `${center.name}${center.city ? ` — centre de formation à ${center.city}` : " — centre de formation"}`;
   const description = seoDescription(
     center.description,
-    `Formations en sécurité privée proposées par ${center.name}${center.city ? ` à ${center.city}` : ""}, centre vérifié par WeSafe. Réservez votre session dans l'app.`,
+    `Formations en sécurité privée proposées par ${center.name}${center.city ? ` à ${center.city}` : ""}, centre vérifié par WeSafe. Réservez votre session sur WeSafe.`,
   );
 
   return pageMetadata({
@@ -184,9 +184,10 @@ export default async function CentrePage({ params }) {
 
         <section className="mt-10 flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-8 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="font-semibold text-foreground">Réservez dans l&apos;app WeSafe</h2>
+            <h2 className="font-semibold text-foreground">Réservez sur WeSafe</h2>
             <p className="mt-1 text-muted-foreground text-sm">
-              Réservation gratuite, règlement directement auprès du centre.
+              Réservation gratuite depuis la fiche d&apos;une formation ou dans l&apos;app, règlement directement auprès
+              du centre.
             </p>
           </div>
           <AppStoreBadges height={40} />

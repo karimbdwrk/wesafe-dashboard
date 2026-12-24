@@ -15,7 +15,7 @@ import { CatalogFilters } from "./_components/catalog-filters";
 
 const TITLE = "Formations sécurité privée : SSIAP, APS, SST…";
 const DESCRIPTION =
-  "Trouvez une formation en sécurité privée près de chez vous : TFP APS, MAC, SSIAP, SST, cynophile… Centres vérifiés, réservation gratuite dans l'app WeSafe.";
+  "Trouvez une formation en sécurité privée près de chez vous : TFP APS, MAC, SSIAP, SST, cynophile… Centres vérifiés, réservation gratuite sur le site ou dans l'app WeSafe.";
 
 /**
  * Filtrée par catégorie et/ou département → canonical vers la page
@@ -64,8 +64,8 @@ export default async function FormationsPage({ searchParams }) {
           <p className="text-eyebrow text-primary">Formations</p>
           <h1 className="mt-4 text-display text-foreground">Formez-vous aux métiers de la sécurité.</h1>
           <p className="mx-auto mt-5 max-w-xl text-body-lg text-muted-foreground">
-            Des sessions proposées par des centres vérifiés par WeSafe. Réservation gratuite dans l&apos;app, règlement
-            auprès du centre (CPF, France Travail, OPCO…).
+            Des sessions proposées par des centres vérifiés par WeSafe. Réservation gratuite sur le site ou dans
+            l&apos;app, règlement auprès du centre (CPF, France Travail, OPCO…).
           </p>
         </div>
       </section>
@@ -172,10 +172,10 @@ export default async function FormationsPage({ searchParams }) {
       <section className="border-border/60 border-t bg-secondary/30 px-6 py-20">
         <div className="mx-auto grid max-w-5xl gap-5 md:grid-cols-2">
           <div className="flex flex-col rounded-[28px] border border-border/70 bg-card p-8">
-            <h2 className="text-headline text-foreground">Réservez dans l&apos;app WeSafe</h2>
+            <h2 className="text-headline text-foreground">Réservez en ligne ou dans l&apos;app</h2>
             <p className="mt-2 flex-1 text-[0.9375rem] text-muted-foreground leading-relaxed">
-              La réservation est gratuite pour les candidats. Le centre confirme votre place, puis vous réglez
-              directement auprès de lui.
+              La réservation est gratuite pour les candidats, depuis la fiche de la formation ou dans l&apos;app. Le
+              centre confirme votre place, puis vous réglez directement auprès de lui.
             </p>
             <AppStoreBadges height={40} className="mt-6" />
           </div>

@@ -18,10 +18,11 @@ import {
   formatAddress,
   hasVerifiedBadge,
   PUBLIC_SITE_URL,
-  seatsLeft,
   websiteHref,
 } from "@/lib/training/public";
 import { capitalize, trainingTypeLink } from "@/lib/training-landings";
+
+import { SessionList } from "./_components/session-list";
 
 const getTraining = cache(fetchPublicTraining);
 
@@ -219,37 +220,12 @@ export default async function FormationPage({ params }) {
 
               <Section id="sessions" title="Sessions ouvertes">
                 {training.openSessions.length > 0 ? (
-                  <ul className="divide-y divide-border/60 overflow-hidden rounded-[20px] border border-border/70 bg-card">
-                    {training.openSessions.map((s) => {
-                      const left = seatsLeft(s);
-                      return (
-                        <li key={s.id} className="flex items-start justify-between gap-4 px-5 py-4">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">
-                              {formatSessionDates(s.start_date, s.end_date)}
-                            </p>
-                            {s.schedule_details && (
-                              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{s.schedule_details}</p>
-                            )}
-                            {s.registration_deadline && (
-                              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
-                                Inscriptions jusqu&apos;au {formatSessionDates(s.registration_deadline)}
-                              </p>
-                            )}
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-1 font-medium text-[0.75rem] ${
-                              left <= 3
-                                ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
-                                : "bg-muted text-muted-foreground"
-                            }`}
-                          >
-                            {left === 1 ? "Dernière place" : `${left} places`}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <SessionList
+                    trainingId={training.id}
+                    trainingTitle={training.title}
+                    centerName={center?.name}
+                    sessions={training.openSessions}
+                  />
                 ) : (
                   <p className="text-[0.9375rem] text-muted-foreground">
                     Aucune session ouverte à la réservation pour le moment.
@@ -278,8 +254,8 @@ export default async function FormationPage({ params }) {
             <div className="rounded-[24px] border border-border/70 bg-card p-6 shadow-[0_16px_40px_-24px_rgb(0_0_0/0.25)]">
               <h2 className="text-headline text-foreground">Réserver une place</h2>
               <p className="mt-2 text-[0.875rem] text-muted-foreground leading-relaxed">
-                Gratuit dans l&apos;app WeSafe. Le centre confirme votre place, puis vous réglez directement auprès de
-                lui.
+                Gratuit, sur le site ou dans l&apos;app WeSafe. Le centre confirme votre place, puis vous réglez
+                directement auprès de lui.
               </p>
               <AppStoreBadges height={38} className="mt-5" />
             </div>
