@@ -36,6 +36,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { isFrenchMobile, LEGAL_FORMS, mobileForDb, mobileFromDb } from "@/lib/company-info";
 import { formatPhone } from "@/lib/phone";
+import { openStorageFile } from "@/lib/storage/signed-url";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -205,11 +206,14 @@ function KbisRow({ company, onUpdate }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {url && (
-          <Button variant="outline" size="sm" className="rounded-full" asChild>
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              <FileText className="mr-1.5 size-3.5" aria-hidden="true" />
-              Voir le document
-            </a>
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            onClick={() => openStorageFile(url, "Extrait K-BIS")}
+          >
+            <FileText className="mr-1.5 size-3.5" aria-hidden="true" />
+            Voir le document
           </Button>
         )}
         {!isVerified && (

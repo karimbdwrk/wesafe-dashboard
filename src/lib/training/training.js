@@ -1,9 +1,4 @@
-/**
- * Feature centres de formation, côté back-office. Schéma, RPC et règles :
- * wesafe-app/supabase/migrations/*training*.sql.
- */
-import { toast } from "sonner";
-
+import { previewDocument } from "@/lib/document-viewer";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 /** Bucket privé des justificatifs (centers/<id>/…, trainers/<id>/…). */
@@ -74,18 +69,16 @@ export async function fetchCategoryLabels() {
   return Object.fromEntries((data ?? []).map((c) => [c.code, c.label]));
 }
 
-/** Ouvre un justificatif dans un nouvel onglet (URL signée de 5 min). */
-export async function openTrainingDocument(filePath) {
-  // Onglet ouvert tout de suite : un window.open après un await est bloqué par Safari
-  const tab = window.open("", "_blank");
-  const { data, error } = await supabase.storage.from(TRAINING_DOCUMENTS_BUCKET).createSignedUrl(filePath, 300);
-  if (error || !data?.signedUrl) {
-    tab?.close();
-    toast.error("Impossible d'ouvrir le document.");
-    return;
-  }
-  if (tab) tab.location.href = data.signedUrl;
-  else window.location.href = data.signedUrl;
+/** Affiche un justificatif dans la fenêtre d'aperçu (URL signée de 5 min), sans quitter la page. */
+export function openTrainingDocument(filePath, title) {
+  previewDocument({
+    title,
+    load: async () => {
+      const { data, error } = await supabase.storage.from(TRAINING_DOCUMENTS_BUCKET).createSignedUrl(filePath, 300);
+      if (error) throw error;
+      return data?.signedUrl;
+    },
+  });
 }
 
 /** Message lisible d'une erreur Supabase / RPC (les RPC lèvent des messages en français). */

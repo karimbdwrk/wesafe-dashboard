@@ -177,7 +177,7 @@ function DocumentRow({ def, center, documents, onChange }) {
         </div>
         {current && !showForm && (
           <div className="flex shrink-0 gap-2">
-            <ViewDocumentButton filePath={current.file_path} />
+            <ViewDocumentButton filePath={current.file_path} title={def.label} />
             <Button variant="outline" size="sm" className="rounded-full" onClick={() => setEditing(true)}>
               {current.status === "pending" ? "Remplacer" : "Renouveler"}
             </Button>

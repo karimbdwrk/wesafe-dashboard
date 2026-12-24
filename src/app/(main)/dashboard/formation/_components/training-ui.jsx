@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { ExternalLink, Loader2 } from "lucide-react";
+import { Eye, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -45,12 +45,12 @@ export function StatusBadge({ map, status }) {
   );
 }
 
-/** Bouton « Voir » d'un justificatif (URL signée). */
-export function ViewDocumentButton({ filePath, size = "sm" }) {
+/** Bouton « Voir » d'un justificatif : aperçu sur la page (URL signée). */
+export function ViewDocumentButton({ filePath, title, size = "sm" }) {
   if (!filePath) return null;
   return (
-    <Button variant="outline" size={size} onClick={() => openTrainingDocument(filePath)}>
-      <ExternalLink className="mr-1.5 size-3.5" aria-hidden="true" />
+    <Button variant="outline" size={size} onClick={() => openTrainingDocument(filePath, title)}>
+      <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
       Voir
     </Button>
   );
@@ -101,7 +101,7 @@ export function DocumentList({ documents, statusMap, categoryLabels = {} }) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <StatusBadge map={statusMap} status={doc.status} />
-            <ViewDocumentButton filePath={doc.file_path} />
+            <ViewDocumentButton filePath={doc.file_path} title={documentLabel(doc.type ?? doc.doc_type)} />
           </div>
         </li>
       ))}

@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 
+import { previewDocument } from "@/lib/document-viewer";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 // …/storage/v1/object/[public|sign|authenticated/]<bucket>/<chemin> (les
@@ -33,13 +34,9 @@ export async function withSignedUrls(obj, keys) {
   return { ...obj, ...Object.fromEntries(keys.map((k, i) => [k, signed[i] ?? obj[k]])) };
 }
 
-/** Ouvre un fichier Storage dans un nouvel onglet via un lien temporaire. */
-export async function openStorageFile(url) {
-  // Onglet ouvert au clic pour ne pas être bloqué par le navigateur
-  const win = window.open("", "_blank");
-  const signed = await signedOrOriginal(url, 600);
-  if (win) win.location.href = signed;
-  else window.location.href = signed;
+/** Affiche un fichier Storage dans la fenêtre d'aperçu (lien temporaire), sans quitter la page. */
+export function openStorageFile(url, title) {
+  previewDocument({ title, load: () => signedOrOriginal(url, 600) });
 }
 
 /** Hook : URL signée de `url` (undefined pendant la signature). */

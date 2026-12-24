@@ -162,7 +162,7 @@ function QueueItem({ item, categoryLabels, busy, onApprove, onReject, canDecide 
         </div>
 
         <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
-          {item.file_path && <ViewDocumentButton filePath={item.file_path} />}
+          {item.file_path && <ViewDocumentButton filePath={item.file_path} title={title} />}
           {isSpecialty && (
             <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
               Pièces

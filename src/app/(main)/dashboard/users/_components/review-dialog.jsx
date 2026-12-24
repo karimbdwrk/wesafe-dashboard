@@ -2,12 +2,13 @@
 
 import { useId, useState } from "react";
 
-import { Ban, Check, Clock, ExternalLink, FileText, Maximize2, X } from "lucide-react";
+import { Ban, Check, Clock, FileText, Maximize2, X } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAdminAccess } from "@/lib/admin-access";
 import { ACTION_LABELS, can, moduleLabel } from "@/lib/admin-permissions";
+import { previewDocument } from "@/lib/document-viewer";
 import { cn } from "@/lib/utils";
 
 /*
@@ -337,15 +338,14 @@ export function DocumentPreview({ url, kind = "image", caption, loading, paper, 
         <figcaption className="flex items-center justify-between gap-2 px-1 text-muted-foreground text-xs">
           <span>{caption}</span>
           {url && !loading && (
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => previewDocument({ url, title: caption ?? "Document" })}
               className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
             >
-              Ouvrir
-              <ExternalLink className="size-3" aria-hidden="true" />
-            </a>
+              Agrandir
+              <Maximize2 className="size-3" aria-hidden="true" />
+            </button>
           )}
         </figcaption>
       )}

@@ -228,7 +228,12 @@ function ContractDetail({ contract: c, onRead }) {
             Lire le contrat
           </Button>
           {c.pdf_url && (
-            <Button size="sm" variant="outline" className="rounded-full" onClick={() => openStorageFile(c.pdf_url)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => openStorageFile(c.pdf_url, "Contrat")}
+            >
               <FileDown className="mr-1.5 size-3.5" aria-hidden="true" />
               PDF signé
             </Button>
@@ -313,7 +318,7 @@ function ContractReader({ contract, onClose }) {
               size="sm"
               variant="outline"
               className="rounded-full"
-              onClick={() => openStorageFile(text?.pdf_url ?? contract.pdf_url)}
+              onClick={() => openStorageFile(text?.pdf_url ?? contract.pdf_url, "Contrat")}
             >
               <FileDown className="mr-1.5 size-3.5" aria-hidden="true" />
               PDF

@@ -471,7 +471,7 @@ function DocRow({ type, doc, onSend }) {
               size="sm"
               variant="ghost"
               className="shrink-0 rounded-full"
-              onClick={() => openTrainingDocument(doc.file_path)}
+              onClick={() => openTrainingDocument(doc.file_path, documentLabel(type))}
               aria-label={`Voir ${documentLabel(type)}`}
             >
               <Eye className="mr-1.5 size-3.5" aria-hidden="true" />

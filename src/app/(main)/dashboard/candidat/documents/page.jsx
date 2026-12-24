@@ -111,7 +111,7 @@ function ViewButton({ url, label }) {
       size="sm"
       variant="ghost"
       className="shrink-0 rounded-full"
-      onClick={() => openStorageFile(url)}
+      onClick={() => openStorageFile(url, label.replace(/^(la |le |l')/i, ""))}
       aria-label={`Voir ${label}`}
     >
       <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
