@@ -28,8 +28,8 @@ const PANELS = {
   },
   register: {
     eyebrow: "Rejoindre WeSafe",
-    title: "Recrutez et formez dans la sécurité privée.",
-    text: "Entreprises et centres de formation : votre espace est prêt en quelques minutes, sans engagement.",
+    title: "Travaillez, recrutez et formez dans la sécurité privée.",
+    text: "Candidats, entreprises et centres de formation : votre espace est prêt en quelques minutes, sans engagement.",
     shot: { light: centre, dark: centreDark, alt: "Accueil de l'espace centre de formation WeSafe" },
   },
 };

@@ -2,22 +2,18 @@
 
 import { Suspense, useState } from "react";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { Briefcase, ChevronRight, GraduationCap, Shield, Smartphone, Star, TrendingUp, Users } from "lucide-react";
+import { Briefcase, ChevronRight, GraduationCap, Shield } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { spring } from "@/components/landing/motion/springs";
-import { Button } from "@/components/ui/button";
 
 import { AuthHeading, AuthShell } from "../_components/auth-shell";
+import { CandidateRegistration } from "./_components/candidate-registration";
 import { CenterRegistration } from "./_components/center-registration";
 import { ProRegistration } from "./_components/pro-registration";
-import { BackButton, LoginHint } from "./_components/signup-steps";
-
-const APPSTORE_URL = "https://apps.apple.com/fr/app/wesafe-recruitment/id6737527469";
-const PLAYSTORE_URL = "https://play.google.com/store/apps/details?id=com.aizensecu.wesafe";
+import { LoginHint } from "./_components/signup-steps";
 
 // ─── Sélection du rôle ────────────────────────────────────────────────────────
 
@@ -61,86 +57,6 @@ function RoleSelection({ onSelect }) {
   );
 }
 
-// ─── Inscription Pro (3 étapes) ───────────────────────────────────────────────
-
-// ─── Message candidat ─────────────────────────────────────────────────────────
-
-function CandidateMessage({ onBack }) {
-  return (
-    <div className="space-y-6">
-      <BackButton onClick={onBack} />
-
-      <div className="space-y-4">
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/10">
-          <Smartphone className="size-6 text-primary" aria-hidden="true" />
-        </div>
-        <AuthHeading title="Votre compte candidat se crée dans l'app">
-          Trouvez des missions, postulez et signez vos contrats depuis votre téléphone. Gratuit pour les candidats.
-        </AuthHeading>
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border bg-card">
-        {[
-          {
-            icon: TrendingUp,
-            title: "Des missions qui correspondent à votre profil",
-            desc: "Algorithme de matching intelligent selon vos qualifications, disponibilités et localisation.",
-          },
-          {
-            icon: Star,
-            title: "Les meilleures entreprises de sécurité",
-            desc: "Accédez à des centaines d'offres vérifiées d'agences et d'établissements partout en France.",
-          },
-          {
-            icon: Users,
-            title: "Gestion simplifiée de vos contrats",
-            desc: "Signez vos contrats en ligne, consultez vos plannings et suivez vos paiements en temps réel.",
-          },
-        ].map(({ icon: Icon, title, desc }) => (
-          <div key={title} className="flex gap-3 p-4 not-last:border-b">
-            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <Icon className="size-4 text-primary" />
-            </div>
-            <div>
-              <p className="font-medium text-sm">{title}</p>
-              <p className="mt-0.5 text-muted-foreground text-xs leading-relaxed">{desc}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-center font-medium text-sm">Téléchargez l'application gratuitement</p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button asChild className="flex-1 gap-2 bg-black text-white hover:bg-zinc-800">
-            <a href={APPSTORE_URL} target="_blank" rel="noopener noreferrer">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-              </svg>
-              App Store
-            </a>
-          </Button>
-          <Button asChild variant="outline" className="flex-1 gap-2">
-            <a href={PLAYSTORE_URL} target="_blank" rel="noopener noreferrer">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                <path d="M3.18 23.76c.3.17.64.22.99.14l.11-.06 12.44-7.18-2.7-2.71zM.44 2.08A1.55 1.55 0 0 0 0 3.19v17.62c0 .43.16.83.44 1.11l.06.06 9.87-9.87v-.23zM20.13 10.4l-2.65-1.53-3 3 3 3 2.67-1.54c.76-.44.76-1.49-.02-1.93zM3.18.24l10.84 10.86 2.7-2.7L3.29.1A1.16 1.16 0 0 0 3.18.24z" />
-              </svg>
-              Google Play
-            </a>
-          </Button>
-        </div>
-      </div>
-
-      <p className="text-center text-muted-foreground text-sm">
-        Déjà un compte ?{" "}
-        <Link href="/auth/login" className="font-medium text-primary hover:underline">
-          Se connecter
-        </Link>
-      </p>
-    </div>
-  );
-}
-
 // ─── Page principale ──────────────────────────────────────────────────────────
 
 const ROLE_PARAMS = new Set(["pro", "center", "candidate"]);
@@ -165,7 +81,7 @@ function RegisterFlow() {
         {role === null && <RoleSelection onSelect={setRole} />}
         {role === "pro" && <ProRegistration onBack={() => setRole(null)} />}
         {role === "center" && <CenterRegistration onBack={() => setRole(null)} />}
-        {role === "candidate" && <CandidateMessage onBack={() => setRole(null)} />}
+        {role === "candidate" && <CandidateRegistration onBack={() => setRole(null)} />}
       </motion.div>
     </AnimatePresence>
   );

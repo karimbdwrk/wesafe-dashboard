@@ -132,3 +132,43 @@ export function formatDuration(start, end) {
 /** « mars 2024 » */
 export const formatMonth = (date) =>
   date ? new Date(date).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "";
+
+// ─── Inscription (miroir de wesafe-app/app/createprofile.jsx) ──────────────
+
+/**
+ * Crée le profil candidat du compte connecté (statut « pending »), puis envoie
+ * l'email de bienvenue (non bloquant). Mêmes colonnes que l'app ; permis et
+ * langues en JSON comme updateprofile.jsx.
+ */
+export async function createMyCandidateProfile({ userId, email, form, address }) {
+  const phoneDigits = form.phone.replace(/\D/g, "");
+  const payload = {
+    id: userId,
+    email,
+    firstname: form.firstname.trim(),
+    lastname: form.lastname.trim(),
+    gender: form.gender || null,
+    birthday: form.birthday || null,
+    phone: phoneDigits ? phoneToDb(phoneDigits) : null,
+    street: address?.street ?? null,
+    postcode: address?.postcode ?? null,
+    city: address?.city ?? null,
+    department: address?.department ?? null,
+    department_code: address?.department_code ?? null,
+    region: address?.region ?? null,
+    region_code: address?.region_code ?? null,
+    latitude: address?.latitude ?? null,
+    longitude: address?.longitude ?? null,
+    height: form.height ? Number(form.height.replace(",", ".")) : null,
+    weight: form.weight ? Number(form.weight.replace(",", ".")) : null,
+    driving_licenses: form.driving_licenses.length ? JSON.stringify(form.driving_licenses) : null,
+    languages: form.languages.length ? JSON.stringify(form.languages) : null,
+    is_beginner: form.is_beginner,
+    profile_status: "pending",
+  };
+  const { error } = await supabase.from("profiles").insert(payload);
+  if (error) throw error;
+  await supabase.functions
+    .invoke("send-candidate-welcome-email", { body: { firstName: payload.firstname, candidateEmail: email } })
+    .catch((e) => console.warn("Email de bienvenue non envoyé :", e));
+}
