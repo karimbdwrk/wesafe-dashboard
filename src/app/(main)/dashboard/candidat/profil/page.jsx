@@ -42,6 +42,7 @@ import {
   StatusPill,
 } from "../../_components/space-ui";
 import { AppOnlyNote } from "../_components/app-only-note";
+import { QrCodeButton } from "../_components/qr-code-dialog";
 
 /** Libellé d'un document pro : types enregistrés en clé (« surveillance_humaine ») ou en sigle (« SST »). */
 const docLabel = (map, fallback, type) => {
@@ -137,12 +138,15 @@ export default function CandidateProfilePage() {
           .join(" · ")}
         meta={profile.is_beginner ? <span className="text-muted-foreground text-sm">Débutant</span> : null}
         actions={
-          <Button asChild className="rounded-full">
-            <Link href="/dashboard/candidat/profil/modifier">
-              <Pencil className="mr-1.5 size-4" aria-hidden="true" />
-              Modifier mon profil
-            </Link>
-          </Button>
+          <>
+            <QrCodeButton profile={profile} />
+            <Button asChild className="rounded-full">
+              <Link href="/dashboard/candidat/profil/modifier">
+                <Pencil className="mr-1.5 size-4" aria-hidden="true" />
+                Modifier mon profil
+              </Link>
+            </Button>
+          </>
         }
       />
 

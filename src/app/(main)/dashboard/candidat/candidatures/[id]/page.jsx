@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 
 import { Building2, ClipboardList, FileSignature, MapPin, MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
@@ -47,8 +47,10 @@ const STEP_TEXT = {
 
 export default function CandidateApplicationPage() {
   const { id } = useParams();
+  const searchParams = useSearchParams();
   const [state, setState] = useState(null);
-  const [chatOpen, setChatOpen] = useState(false);
+  // ?chat=1 (notification d'un message) : la conversation s'ouvre directement
+  const [chatOpen, setChatOpen] = useState(searchParams.get("chat") === "1");
 
   const load = useCallback(async () => {
     try {

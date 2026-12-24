@@ -135,7 +135,7 @@ export default function CandidateApplicationsPage() {
         <EmptyState
           icon={ClipboardList}
           title="Aucune candidature pour l'instant"
-          description="Trouvez une offre qui vous correspond, puis postulez depuis l'app WeSafe."
+          description="Trouvez une offre qui vous correspond, puis postulez depuis sa page, ici ou dans l'app WeSafe."
           action={
             <Button asChild size="sm" className="rounded-full">
               <Link href="/jobs">Voir les offres</Link>

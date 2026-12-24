@@ -1,5 +1,6 @@
 import {
   Banknote,
+  Bookmark,
   BookOpen,
   BookOpenCheck,
   BookUser,
@@ -23,6 +24,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Sparkles,
   TestTubeDiagonal,
   UserCheck,
   UserCircle,
@@ -204,6 +206,11 @@ export const candidateSidebarItems: NavGroup[] = [
         icon: ClipboardList,
       },
       {
+        title: "Messages",
+        url: "/dashboard/candidat/messages",
+        icon: MessageSquare,
+      },
+      {
         title: "Mes documents",
         url: "/dashboard/candidat/documents",
         icon: FileText,
@@ -239,6 +246,16 @@ export const candidateSidebarItems: NavGroup[] = [
     id: 2,
     label: "Explorer",
     items: [
+      {
+        title: "Offres pour vous",
+        url: "/dashboard/candidat/offres",
+        icon: Sparkles,
+      },
+      {
+        title: "Mes favoris",
+        url: "/dashboard/candidat/favoris",
+        icon: Bookmark,
+      },
       {
         title: "Offres d'emploi",
         url: "/jobs",

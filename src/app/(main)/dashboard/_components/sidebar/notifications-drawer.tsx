@@ -23,7 +23,7 @@ import { Dialog as SheetPrimitive } from "radix-ui";
 import { toast } from "sonner";
 
 import { spring } from "@/components/landing/motion/springs";
-import { goLinkPath } from "@/lib/go-links";
+import { goLinkPath, notificationPath } from "@/lib/go-links";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { detectUserRole, type UserRole } from "@/lib/supabase/user-role";
 import { cn } from "@/lib/utils";
@@ -117,6 +117,12 @@ function routeFor(n: Notification, role: UserRole | null): string | null {
   // Relance d'un dossier incomplet : page où compléter (profil ou documents)
   if (type === "onboarding_reminder" && role)
     return goLinkPath([n.metadata?.go === "documents" ? "documents" : "profil"], role);
+  if (role === "candidate") {
+    // Message d'un recruteur : la conversation s'ouvre avec la candidature
+    if ((entity === "message" || ["message", "new_message"].includes(type)) && n.entity_id)
+      return `/dashboard/candidat/candidatures/${encodeURIComponent(n.entity_id)}?chat=1`;
+    return notificationPath(n, role);
+  }
   if (role === "center") {
     if (CENTER_ROUTES[entity]) return CENTER_ROUTES[entity];
     if (type.includes("payment") || type.includes("subscription")) return "/dashboard/abonnement-centre";

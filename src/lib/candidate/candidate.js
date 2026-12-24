@@ -145,7 +145,7 @@ export async function fetchMyProfile(candidateId) {
     supabase
       .from("profiles")
       .select(
-        "id, firstname, lastname, email, phone, city, postcode, is_public, is_beginner, id_verification_status, social_security_verification_status, phone_status, avatar_url",
+        "id, firstname, lastname, email, phone, city, postcode, is_public, is_beginner, id_verification_status, social_security_verification_status, phone_status, avatar_url, profile_status",
       )
       .eq("id", candidateId)
       .single(),

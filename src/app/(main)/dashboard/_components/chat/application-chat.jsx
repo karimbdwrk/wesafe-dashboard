@@ -14,9 +14,10 @@ import { ChatSheet } from "./chat-sheet";
  * Messagerie (entreprise : `companyId`) et par la candidature côté candidat
  * (`meId` + `recipient` = { id, name, avatarUrl } de l'entreprise).
  * `application` : { id, candidate_id?, profiles: { id, firstname, lastname, avatar_url }, jobs: { title } }
+ * `lockedNote` : conversation en lecture seule (texte affiché à la place de la saisie).
  */
 
-export function MessagingSheet({ open, onClose, application, companyId, meId, recipient, emptyHint }) {
+export function MessagingSheet({ open, onClose, application, companyId, meId, recipient, emptyHint, lockedNote }) {
   // Expéditeur : l'entreprise (par défaut) ou le candidat (meId + recipient)
   const me = meId ?? companyId;
   const [messages, setMessages] = useState([]);
@@ -506,6 +507,8 @@ export function MessagingSheet({ open, onClose, application, companyId, meId, re
       draft={newMsg}
       onDraftChange={handleTyping}
       onSend={sendMessage}
+      canWrite={!lockedNote}
+      lockedNote={lockedNote}
       emptyHint={emptyHint ?? "Écrivez au candidat : il recevra une notification dans l'app WeSafe."}
     />
   );

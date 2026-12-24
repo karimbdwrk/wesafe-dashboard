@@ -202,7 +202,7 @@ function JobCardContent({ job, salary, location, relativeDate }) {
 //   selected  {bool?}    Surligne la carte (mode bouton uniquement)
 //   onApply   {fn?}      Affiche le bouton "Postuler" (mode lien uniquement)
 
-export function JobCard({ job, href, onClick, selected = false, onApply }) {
+export function JobCard({ job, href, onClick, selected = false, onApply, footer }) {
   const salary = getSalaryDisplay(job);
   const location = getLocation(job);
   const relativeDate = formatRelativeDate(job.created_at);
@@ -240,6 +240,8 @@ export function JobCard({ job, href, onClick, selected = false, onApply }) {
             </Button>
           </div>
         )}
+        {/* Actions propres à la page (ex. retirer des favoris), au-dessus du lien */}
+        {footer && <div className="relative z-10 mt-3 border-border border-t pt-3">{footer}</div>}
       </article>
     );
   }

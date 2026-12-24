@@ -86,6 +86,7 @@ export function useCandidateJobs() {
 
 /** Ajoute ou retire une offre des favoris (optimiste). @returns {Promise<boolean>} nouvel état */
 export async function toggleWish(jobId) {
+  await ensureLoaded();
   const userId = state.profile?.id;
   if (!userId) return false;
   const was = state.wished.has(jobId);

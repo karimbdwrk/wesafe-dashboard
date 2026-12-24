@@ -178,9 +178,7 @@ export default function CandidateHomePage() {
         </ListGroup>
       </div>
 
-      <AppOnlyNote>
-        Votre signature manuscrite s'enregistre dans l'app WeSafe, et vous y recevez vos notifications.
-      </AppOnlyNote>
+      <AppOnlyNote>Votre signature manuscrite s'enregistre dans l'app WeSafe.</AppOnlyNote>
     </div>
   );
 }
