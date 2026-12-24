@@ -27,9 +27,9 @@ import {
   PageHeader,
   PageSkeleton,
   Segmented,
+  StatusBanner,
   StatusPill,
 } from "../../_components/space-ui";
-import { AppOnlyNote } from "../_components/app-only-note";
 
 const FILTERS = [
   { key: "open", label: "En cours" },
@@ -74,6 +74,8 @@ export default function CandidateApplicationsPage() {
   const contracts = applications
     .flatMap((a) => (a.contracts ?? []).map((c) => ({ ...c, application: a })))
     .sort((x, y) => new Date(y.generated_at ?? 0) - new Date(x.generated_at ?? 0));
+  // Premier contrat à signer (candidature au statut « Contrat à signer », contrat pas encore signé)
+  const nextToSign = contracts.find((c) => applicationNeedsAction(c.application.current_status) && !c.isSigned);
 
   return (
     <div className="flex flex-col gap-6">
@@ -91,9 +93,20 @@ export default function CandidateApplicationsPage() {
       />
 
       {toSign > 0 && (
-        <AppOnlyNote title={toSign > 1 ? `${toSign} contrats à signer` : "Un contrat à signer"}>
-          Relisez votre contrat ici, puis signez-le dans l'app WeSafe avec le code reçu par email.
-        </AppOnlyNote>
+        <StatusBanner
+          banner={{
+            tone: "warning",
+            title: toSign > 1 ? `${toSign} contrats à signer` : "Un contrat à signer",
+            message: "Relisez le contrat, puis signez-le avec le code à 6 chiffres reçu par email.",
+          }}
+          action={
+            nextToSign && (
+              <Button asChild size="sm" className="shrink-0 rounded-full">
+                <Link href={`/contracts/${nextToSign.id}`}>Relire et signer</Link>
+              </Button>
+            )
+          }
+        />
       )}
 
       {contracts.length > 0 && (

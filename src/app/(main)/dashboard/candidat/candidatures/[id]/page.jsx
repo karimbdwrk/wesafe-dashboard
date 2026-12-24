@@ -30,15 +30,15 @@ import {
   PageHeader,
   PageSkeleton,
   SectionTitle,
+  StatusBanner,
   StatusPill,
 } from "../../../_components/space-ui";
-import { AppOnlyNote } from "../../_components/app-only-note";
 
 /** Explication de chaque étape, vue du candidat (libellés de l'app). */
 const STEP_TEXT = {
   applied: "Votre candidature a été transmise au recruteur.",
   selected: "Le recruteur a retenu votre profil. Il peut vous écrire ou vous envoyer un contrat.",
-  contract_sent: "Un contrat vous attend : relisez-le et signez-le dans l'app WeSafe.",
+  contract_sent: "Un contrat vous attend : relisez-le puis signez-le avec le code reçu par email.",
   contract_signed_candidate: "Vous avez signé le contrat. Le recruteur doit maintenant le signer.",
   contract_signed_pro: "Le contrat est signé par les deux parties.",
   confirmed: "Le contrat est signé par les deux parties.",
@@ -139,11 +139,19 @@ export default function CandidateApplicationPage() {
         )}
       </section>
 
-      {status === "contract_sent" && (
-        <AppOnlyNote title="Un contrat à signer">
-          La signature se fait dans l'app WeSafe, avec le code reçu par email. Vous pouvez relire le contrat ici avant
-          de signer.
-        </AppOnlyNote>
+      {status === "contract_sent" && contracts[0] && !contracts[0].isSigned && (
+        <StatusBanner
+          banner={{
+            tone: "warning",
+            title: "Un contrat à signer",
+            message: "Relisez-le, puis signez-le avec le code à 6 chiffres reçu par email.",
+          }}
+          action={
+            <Button asChild size="sm" className="shrink-0 rounded-full">
+              <Link href={`/contracts/${contracts[0].id}`}>Relire et signer</Link>
+            </Button>
+          }
+        />
       )}
 
       {contracts.length > 0 && (

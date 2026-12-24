@@ -477,19 +477,28 @@ function LoginDialog({ open, onLogin }) {
   );
 }
 
-// ─── Signature (pro) dialog ────────────────────────────────────────────────────
+// ─── Signature dialog (salarié puis employeur) ─────────────────────────────────
 
+/**
+ * Signature par code à 6 chiffres envoyé par email (send-contract-otp / verify-contract-otp),
+ * comme dans l'app (wesafe-app/app/contract.jsx) : le salarié signe en premier, puis l'employeur.
+ * `role` : "candidat" ou "pro".
+ */
 function SignContractDialog({
   open,
   onOpenChange,
+  role,
   contract,
   dc,
+  dd,
   legalRepName,
   candidateName,
   candidateEmail,
+  companyEmail,
   currentUser,
   onSigned,
 }) {
+  const isPro = role === "pro";
   const [step, setStep] = useState("confirm"); // "confirm" | "otp"
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
@@ -506,15 +515,24 @@ function SignContractDialog({
     setSubmitting(true);
     try {
       const { error: fnError } = await supabase.functions.invoke("send-contract-otp", {
-        body: {
-          candidate_email: currentUser.email,
-          candidate_name: legalRepName && legalRepName !== "—" ? legalRepName : (dc?.name ?? "vous"),
-          company_name: dc?.name ?? "votre entreprise",
-          contract_id: contract.id,
-          role: "pro",
-          job_title: contract.job_title ?? "",
-          candidate_display_name: candidateName,
-        },
+        body: isPro
+          ? {
+              candidate_email: currentUser.email,
+              candidate_name: legalRepName && legalRepName !== "—" ? legalRepName : (dc?.name ?? "vous"),
+              company_name: dc?.name ?? "votre entreprise",
+              contract_id: contract.id,
+              role: "pro",
+              job_title: contract.job_title ?? "",
+              candidate_display_name: candidateName,
+            }
+          : {
+              candidate_email: currentUser.email,
+              candidate_name: dd?.firstname || candidateName,
+              company_name: dc?.name ?? "l'entreprise",
+              contract_id: contract.id,
+              role: "candidat",
+              job_title: contract.job_title ?? "",
+            },
       });
       if (fnError) throw fnError;
       setStep("otp");
@@ -542,47 +560,56 @@ function SignContractDialog({
       const signedAt = new Date().toISOString();
       const { error: updateError } = await supabase
         .from("contracts")
-        .update({ isProSigned: true, signed_at_company: signedAt })
+        .update(
+          isPro
+            ? { isProSigned: true, signed_at_company: signedAt }
+            : { isSigned: true, signed_at_candidate: signedAt },
+        )
         .eq("id", contract.id);
       if (updateError) throw updateError;
 
-      // Synchronise le statut de la candidature, comme lors de l'envoi du contrat
-      // (voir ContractSheet dans my-applications/page.jsx).
+      // Statut de la candidature, notification et email à l'autre partie (comme confirmSign dans l'app)
+      const status = isPro ? "contract_signed_pro" : "contract_signed_candidate";
       const applicationId = contract.apply_id;
       if (applicationId) {
         await supabase.from("application_status_events").insert({
           application_id: applicationId,
-          status: "contract_signed_pro",
-          updated_by: "company",
+          status,
+          updated_by: isPro ? "company" : "candidate",
         });
         await supabase
           .from("applications")
-          .update({ current_status: "contract_signed_pro", updated_at: signedAt })
+          .update({
+            current_status: status,
+            updated_at: signedAt,
+            ...(isPro ? { candidate_notification: true } : { company_notification: true }),
+          })
           .eq("id", applicationId);
 
-        const candidateId = contract.candidate_id;
-        if (candidateId) {
+        const recipientId = isPro ? contract.candidate_id : contract.company_id;
+        if (recipientId) {
           await supabase.from("notifications").insert({
             actor_id: currentUser.id,
-            recipient_id: candidateId,
-            type: "contract_signed_pro",
-            title: "Contrat signé et tamponné par l'entreprise",
+            recipient_id: recipientId,
+            type: status,
+            title: isPro ? "Contrat signé et tamponné par l'entreprise" : "Contrat signé par le candidat",
             entity_type: "application",
             entity_id: applicationId,
-            body: "L'entreprise a signé et tamponné le contrat.",
+            body: isPro ? "L'entreprise a signé et tamponné le contrat." : "Le candidat a signé le contrat.",
             is_read: false,
           });
         }
 
-        if (candidateEmail) {
+        const recipientEmail = isPro ? candidateEmail : companyEmail;
+        if (recipientEmail) {
           const { error: emailError } = await supabase.functions.invoke("send-recruitment-status-email", {
             body: {
-              recipientEmail: candidateEmail,
-              recipientName: candidateName,
-              actorName: dc?.name ?? "l'entreprise",
-              status: "contract_signed_pro",
+              recipientEmail,
+              recipientName: isPro ? candidateName : (dc?.name ?? "l'entreprise"),
+              actorName: isPro ? (dc?.name ?? "l'entreprise") : candidateName,
+              status,
               jobTitle: contract.job_title ?? "",
-              recipientType: "candidate",
+              recipientType: isPro ? "candidate" : "company",
               applicationId,
             },
           });
@@ -590,8 +617,8 @@ function SignContractDialog({
         }
       }
 
-      logActivity(currentUser.id, "contract_sign", { contractId: contract.id, role: "pro" });
-      toast.success("Contrat signé et tamponné");
+      logActivity(currentUser.id, "contract_sign", { contractId: contract.id, role: isPro ? "pro" : "candidate" });
+      toast.success(isPro ? "Contrat signé et tamponné" : "Contrat signé");
       onSigned(signedAt);
       onOpenChange(false);
       reset();
@@ -619,7 +646,9 @@ function SignContractDialog({
               <DialogTitle className="text-center">Signer le contrat</DialogTitle>
               <DialogDescription className="text-center">
                 Nous envoyons un code à 6 chiffres à <strong className="text-foreground">{currentUser?.email}</strong>{" "}
-                pour confirmer la signature et le tampon de {dc?.name ?? "votre entreprise"}.
+                {isPro
+                  ? `pour confirmer la signature et le tampon de ${dc?.name ?? "votre entreprise"}.`
+                  : "pour confirmer votre signature. Votre signature manuscrite sera apposée sur le contrat."}
               </DialogDescription>
             </DialogHeader>
             {error && (
@@ -858,6 +887,9 @@ export default function ContractPage() {
   const isCompany = currentUser?.id === contract.company_id;
   const isCandidate = currentUser?.id === contract.candidate_id;
   const canSign = isCompany && contract.isSigned && !contract.isProSigned;
+  // Le salarié signe en premier, un contrat envoyé (pas un brouillon), avec sa signature manuscrite (app)
+  const candidateCanSign = isCandidate && !contract.isSigned && contract.status !== "draft";
+  const candidateHasSignature = !!contract.profiles?.signature_url;
 
   // Horaires
   const enabledDays = Object.entries(ws).filter(([, v]) => v?.enabled);
@@ -1289,16 +1321,21 @@ export default function ContractPage() {
   const nextStep = fullySigned
     ? "Le contrat est signé par les deux parties."
     : isCompany && !contract.isSigned
-      ? "Le salarié signe en premier, depuis l'app WeSafe. Vous pourrez signer ensuite."
+      ? "Le salarié signe en premier, sur le site ou dans l'app WeSafe. Vous pourrez signer ensuite."
       : isCompany && canSign
         ? "Le salarié a signé. Il ne manque que votre signature."
-        : isCandidate && !contract.isSigned
-          ? "Signez ce contrat depuis l'app WeSafe, dans vos candidatures."
-          : isCandidate
-            ? "Vous avez signé. L'entreprise doit maintenant signer."
-            : null;
+        : candidateCanSign && !candidateHasSignature
+          ? "Pour signer, enregistrez d'abord votre signature manuscrite dans l'app WeSafe (Mon profil → Signature). Revenez ensuite ici."
+          : candidateCanSign
+            ? "Relisez le contrat puis signez-le avec le code reçu par email."
+            : isCandidate && !contract.isSigned
+              ? "Le contrat n'a pas encore été envoyé par l'entreprise."
+              : isCandidate
+                ? "Vous avez signé. L'entreprise doit maintenant signer."
+                : null;
 
-  const signButton = canSign && (
+  const signRole = canSign ? "pro" : candidateCanSign && candidateHasSignature ? "candidat" : null;
+  const signButton = signRole && (
     <Button onClick={() => setSignDialogOpen(true)} className="w-full rounded-full">
       <PenLine className="mr-1.5 size-4" aria-hidden="true" />
       Signer le contrat
@@ -1310,13 +1347,22 @@ export default function ContractPage() {
       <SignContractDialog
         open={signDialogOpen}
         onOpenChange={setSignDialogOpen}
+        role={signRole}
         contract={contract}
         dc={dc}
+        dd={dd}
         legalRepName={legalRepName}
         candidateName={candidateName}
-        candidateEmail={dd?.email}
+        candidateEmail={contract.profiles?.email || dd?.email}
+        companyEmail={contract.companies?.email || dc?.email}
         currentUser={currentUser}
-        onSigned={(signedAt) => setContract((c) => ({ ...c, isProSigned: true, signed_at_company: signedAt }))}
+        onSigned={(signedAt) =>
+          setContract((c) =>
+            signRole === "pro"
+              ? { ...c, isProSigned: true, signed_at_company: signedAt }
+              : { ...c, isSigned: true, signed_at_candidate: signedAt },
+          )
+        }
       />
       <div className="min-h-dvh bg-muted/30 px-4 pt-24 pb-16 sm:px-6">
         <div className="mx-auto flex max-w-5xl flex-col gap-6">

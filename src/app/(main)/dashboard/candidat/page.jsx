@@ -66,7 +66,7 @@ export default function CandidateHomePage() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title={`${greeting()}${profile?.firstname ? `, ${profile.firstname}` : ""}`}
-        description="Suivez vos candidatures et vos formations. Postuler, échanger avec les recruteurs et signer vos contrats se fait dans l'app WeSafe."
+        description="Suivez vos candidatures, signez vos contrats et retrouvez vos formations."
         actions={
           <Button asChild className="rounded-full">
             <Link href="/jobs">
@@ -83,7 +83,7 @@ export default function CandidateHomePage() {
           label="Contrats à signer"
           value={toSign.length}
           tone={toSign.length ? "warning" : undefined}
-          detail={toSign.length ? "À signer dans l'app" : undefined}
+          detail={toSign.length ? "À relire et signer" : undefined}
           href="/dashboard/candidat/candidatures"
         />
         <Stat label="Formations à venir" value={upcoming.length} href="/dashboard/candidat/formations" />
@@ -178,7 +178,9 @@ export default function CandidateHomePage() {
         </ListGroup>
       </div>
 
-      <AppOnlyNote>Postulez en un geste, signez vos contrats et photographiez vos documents depuis l'app.</AppOnlyNote>
+      <AppOnlyNote>
+        Votre signature manuscrite s'enregistre dans l'app WeSafe, et vous y recevez vos notifications.
+      </AppOnlyNote>
     </div>
   );
 }
