@@ -115,7 +115,9 @@ export function notificationPath(n, role) {
     case "trainer_job_application":
       if (role === "center")
         return meta.offer_id ? `/dashboard/centre/recrutement/${enc(meta.offer_id)}` : "/dashboard/centre/recrutement";
-      return "/dashboard/candidat/formateur";
+      return meta.offer_id
+        ? `/dashboard/candidat/formateur/offres/${enc(meta.offer_id)}`
+        : "/dashboard/candidat/formateur";
     default:
       return goLinkPath(["accueil"], role);
   }

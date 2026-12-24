@@ -34,7 +34,7 @@ import { Segmented, ToggleChip } from "../../../_components/space-ui";
 const longDate = (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
 /** Choix d'un fichier (photo ou PDF) avec aperçu ; sur téléphone, propose aussi l'appareil photo. */
-function FilePicker({ label, hint, file, onChange, pdf = false }) {
+export function FilePicker({ label, hint, file, onChange, pdf = false }) {
   const id = useId();
   const inputRef = useRef(null);
   const preview = useMemo(() => (file?.type.startsWith("image/") ? URL.createObjectURL(file) : null), [file]);

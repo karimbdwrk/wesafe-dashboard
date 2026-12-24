@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Building2, Eye, FileText, IdCard, Mail, Presentation } from "lucide-react";
+import Link from "next/link";
+
+import { Briefcase, Building2, Eye, FileText, IdCard, Mail, Plus, Presentation } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -19,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { DOCUMENT_STATUS as CANDIDATE_DOC_STATUS, documentStatus } from "@/lib/candidate/candidate";
 import {
   becomeTrainer,
+  currentTrainerDoc,
   fetchMyTrainerSpace,
   leaveTrainingCenter,
   respondTrainerInvitation,
@@ -38,7 +41,7 @@ import {
   SectionTitle,
   StatusPill,
 } from "../../_components/space-ui";
-import { AppOnlyNote } from "../_components/app-only-note";
+import { SpecialtyPickerDialog, TrainerDocDialog } from "./_components/trainer-dialogs";
 
 const badges = (map) =>
   Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { ...v, className: toneClass(v.tone) }]));
@@ -58,20 +61,14 @@ const docState = (doc) => {
   return TRAINER_STATUS[doc.status] ? doc.status : "pending";
 };
 
-/** Justificatif le plus récent d'un type pour une spécialité (ou commun). */
-const latestDoc = (docs, type, leader) =>
-  docs
-    .filter(
-      (d) =>
-        d.doc_type === type &&
-        (SHARED_TRAINER_DOC_TYPES.includes(type) ? !d.category_code : d.category_code === leader),
-    )
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-
 export default function TrainerSpacePage() {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  // Spécialités choisies dont aucun justificatif n'est encore envoyé (rien en base avant le premier envoi)
+  const [drafts, setDrafts] = useState([]);
+  const [picker, setPicker] = useState(false);
+  const [docTarget, setDocTarget] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -212,7 +209,7 @@ export default function TrainerSpacePage() {
         <EmptyState
           icon={Presentation}
           title="Je suis aussi formateur"
-          description="Créez votre espace formateur : vous ajouterez ensuite vos spécialités (SSIAP, SST, APS…) et leurs justificatifs depuis l'app."
+          description="Créez votre espace formateur, puis ajoutez vos spécialités (SSIAP, SST, APS…) et envoyez leurs justificatifs."
           action={
             <Button
               size="sm"
@@ -229,17 +226,46 @@ export default function TrainerSpacePage() {
     );
 
   const docs = trainer.trainer_documents ?? [];
-  const specialties = trainerSpecialties(trainer.trainer_category_status ?? [], categories, groups);
+  const saved = trainerSpecialties(trainer.trainer_category_status ?? [], categories, groups);
+  const savedCodes = new Set(saved.map((s) => s.code));
+  const specialties = [
+    ...saved,
+    ...drafts
+      .filter((d) => !savedCodes.has(d.code))
+      .map((d) => ({ code: d.code, category: d.category, label: d.label, status: "missing" })),
+  ];
+  const name = [profile?.firstname, profile?.lastname].filter(Boolean).join(" ");
+  const openDoc = (type, specialty) =>
+    setDocTarget({
+      type,
+      specialty: specialty?.code ?? null,
+      specialtyLabel: specialty?.label,
+      current: currentTrainerDoc(docs, type, specialty?.code ?? null),
+    });
   const centers = (trainer.center_trainers ?? []).filter((l) => l.status === "active");
-  const sharedDocs = SHARED_TRAINER_DOC_TYPES.map((type) => ({ type, doc: latestDoc(docs, type) })).filter(({ type }) =>
-    specialties.some((s) => trainerRequirements(s.category).includes(type)),
+  const sharedDocs = SHARED_TRAINER_DOC_TYPES.map((type) => ({ type, doc: currentTrainerDoc(docs, type) })).filter(
+    ({ type }) => specialties.some((s) => trainerRequirements(s.category).includes(type)),
   );
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Espace formateur"
-        description="Suivez la vérification de vos spécialités, vos centres et vos candidatures aux offres de formateur."
+        description="Faites vérifier vos spécialités, suivez vos centres et postulez aux offres de formateur."
+        actions={
+          <>
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href="/dashboard/candidat/formateur/offres">
+                <Briefcase className="mr-1.5 size-4" aria-hidden="true" />
+                Offres de formateur
+              </Link>
+            </Button>
+            <Button className="rounded-full" onClick={() => setPicker(true)}>
+              <Plus className="mr-1.5 size-4" aria-hidden="true" />
+              Ajouter une spécialité
+            </Button>
+          </>
+        }
       />
 
       {invitationsSection}
@@ -265,13 +291,22 @@ export default function TrainerSpacePage() {
             <ListRow
               icon={Presentation}
               title="Aucune spécialité"
-              subtitle="Ajoutez une spécialité et ses justificatifs depuis l'app."
+              subtitle="Ajoutez une formation que vous dispensez, puis envoyez ses justificatifs."
+              trailing={
+                <Button size="sm" variant="outline" className="shrink-0 rounded-full" onClick={() => setPicker(true)}>
+                  Ajouter
+                </Button>
+              }
             />
           </ListGroup>
         ) : (
           specialties.map((s) => {
             const required = trainerRequirements(s.category).filter((t) => !SHARED_TRAINER_DOC_TYPES.includes(t));
             const status = s.status === "verified" && isPast(s.expires_at) ? "expired" : s.status;
+            // Justificatifs communs exigés par cette spécialité et pas encore envoyés : rappelés ici
+            const sharedMissing = trainerRequirements(s.category).filter(
+              (t) => SHARED_TRAINER_DOC_TYPES.includes(t) && !currentTrainerDoc(docs, t),
+            );
             return (
               <div key={s.code} className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -281,17 +316,26 @@ export default function TrainerSpacePage() {
                     <span className="text-muted-foreground text-xs">Jusqu'au {formatDate(s.expires_at)}</span>
                   )}
                 </div>
+                {s.status === "missing" && (
+                  <p className="text-muted-foreground text-sm">
+                    Envoyez ses justificatifs : la vérification démarre au premier envoi.
+                  </p>
+                )}
                 {s.status === "rejected" && s.rejection_reason && (
                   <p className="text-destructive text-sm">{s.rejection_reason}</p>
                 )}
                 <ListGroup>
-                  {required.length === 0 ? (
+                  {required.length === 0 && sharedMissing.length === 0 ? (
                     <ListRow icon={FileText} title="Justificatifs communs uniquement" />
                   ) : (
-                    required.map((type) => {
-                      const doc = latestDoc(docs, type, s.code);
-                      return <DocRow key={type} type={type} doc={doc} />;
-                    })
+                    [...required, ...sharedMissing].map((type) => (
+                      <DocRow
+                        key={type}
+                        type={type}
+                        doc={currentTrainerDoc(docs, type, SHARED_TRAINER_DOC_TYPES.includes(type) ? null : s.code)}
+                        onSend={() => openDoc(type, s)}
+                      />
+                    ))
                   )}
                 </ListGroup>
               </div>
@@ -305,7 +349,7 @@ export default function TrainerSpacePage() {
           <SectionTitle>Justificatifs communs à toutes les spécialités</SectionTitle>
           <ListGroup>
             {sharedDocs.map(({ type, doc }) => (
-              <DocRow key={type} type={type} doc={doc} />
+              <DocRow key={type} type={type} doc={doc} onSend={() => openDoc(type, null)} />
             ))}
           </ListGroup>
         </section>
@@ -353,6 +397,11 @@ export default function TrainerSpacePage() {
             {applications.map((a) => (
               <ListRow
                 key={a.id}
+                href={
+                  a.trainer_job_offers?.id
+                    ? `/dashboard/candidat/formateur/offres/${a.trainer_job_offers.id}`
+                    : undefined
+                }
                 icon={Presentation}
                 title={a.trainer_job_offers?.title ?? "Offre de formateur"}
                 subtitle={[
@@ -369,17 +418,35 @@ export default function TrainerSpacePage() {
         </section>
       )}
 
-      <AppOnlyNote title="Ajouter une spécialité ou un justificatif">
-        Les justificatifs se photographient avec l'app WeSafe : Compte &gt; Espace formateur. Les offres de formateur
-        des centres se consultent aussi dans l'app.
-      </AppOnlyNote>
-
       {dialog}
+      <SpecialtyPickerDialog
+        open={picker}
+        onOpenChange={setPicker}
+        categories={categories}
+        groups={groups}
+        added={new Set(specialties.map((s) => s.code))}
+        onPick={(option) => {
+          setPicker(false);
+          setDrafts((prev) => [...prev, option]);
+        }}
+      />
+      <TrainerDocDialog
+        target={docTarget}
+        trainer={trainer}
+        name={name}
+        onClose={() => setDocTarget(null)}
+        onDone={() => {
+          setDocTarget(null);
+          load();
+        }}
+      />
     </div>
   );
 }
 
-function DocRow({ type, doc }) {
+const SEND_LABEL = { missing: "Envoyer", rejected: "Renvoyer", expired: "Renouveler", pending: "Remplacer" };
+
+function DocRow({ type, doc, onSend }) {
   const state = docState(doc);
   return (
     <ListRow
@@ -412,6 +479,16 @@ function DocRow({ type, doc }) {
             </Button>
           )}
           <StatusPill map={TRAINER_STATUS} status={state} />
+          {onSend && (
+            <Button
+              size="sm"
+              variant={["missing", "rejected", "expired"].includes(state) ? "default" : "ghost"}
+              className="shrink-0 rounded-full"
+              onClick={onSend}
+            >
+              {SEND_LABEL[state] ?? "Renouveler"}
+            </Button>
+          )}
         </span>
       }
     />
