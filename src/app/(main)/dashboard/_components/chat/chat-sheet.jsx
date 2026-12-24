@@ -88,6 +88,7 @@ export function initialsOf(name = "") {
  * @param {React.ReactNode} [props.lockedNote]  Affiché à la place de la saisie
  * @param {number} [props.maxLength]
  * @param {React.ReactNode} [props.emptyHint]
+ * @param {boolean} [props.inline]  Dans la page (volet d'une vue liste + conversation) plutôt qu'en panneau
  */
 export function ChatSheet({
   open,
@@ -106,7 +107,26 @@ export function ChatSheet({
   lockedNote,
   maxLength,
   emptyHint,
+  inline = false,
 }) {
+  const footer = canWrite ? (
+    <Composer value={draft} onChange={onDraftChange} onSend={onSend} maxLength={maxLength} autoFocus={open} />
+  ) : (
+    <div className="shrink-0 border-border/60 border-t bg-muted/40 px-5 py-4 text-center text-[0.8125rem] text-muted-foreground leading-relaxed">
+      {lockedNote}
+    </div>
+  );
+  if (inline) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <section aria-label={`Conversation avec ${title}`} className="flex h-full min-h-0 flex-col">
+          <Header title={title} subtitle={subtitle} avatarUrl={avatarUrl} onClose={() => onOpenChange?.(false)} />
+          <Thread messages={messages} meId={meId} loading={loading} typing={typing} emptyHint={emptyHint} />
+          {footer}
+        </section>
+      </MotionConfig>
+    );
+  }
   return (
     <MotionConfig reducedMotion="user">
       <SheetPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -118,13 +138,7 @@ export function ChatSheet({
           >
             <Header title={title} subtitle={subtitle} avatarUrl={avatarUrl} />
             <Thread messages={messages} meId={meId} loading={loading} typing={typing} emptyHint={emptyHint} />
-            {canWrite ? (
-              <Composer value={draft} onChange={onDraftChange} onSend={onSend} maxLength={maxLength} autoFocus={open} />
-            ) : (
-              <div className="shrink-0 border-border/60 border-t bg-muted/40 px-5 py-4 text-center text-[0.8125rem] text-muted-foreground leading-relaxed">
-                {lockedNote}
-              </div>
-            )}
+            {footer}
           </SheetPrimitive.Content>
         </SheetPrimitive.Portal>
       </SheetPrimitive.Root>
@@ -134,7 +148,10 @@ export function ChatSheet({
 
 /* ─── En-tête : interlocuteur et contexte ─── */
 
-function Header({ title, subtitle, avatarUrl }) {
+/** `onClose` : en-tête d'une conversation dans la page (hors panneau Radix). */
+function Header({ title, subtitle, avatarUrl, onClose }) {
+  const closeClass =
+    "inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 active:opacity-70";
   return (
     <div className="relative z-10 flex shrink-0 items-center gap-3 border-border/60 border-b px-4 py-3">
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 font-semibold text-[0.875rem] text-primary">
@@ -146,17 +163,24 @@ function Header({ title, subtitle, avatarUrl }) {
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <SheetPrimitive.Title className="truncate font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">
-          {title}
-        </SheetPrimitive.Title>
+        {onClose ? (
+          <h2 className="truncate font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">{title}</h2>
+        ) : (
+          <SheetPrimitive.Title className="truncate font-semibold text-[0.9375rem] text-foreground tracking-[-0.01em]">
+            {title}
+          </SheetPrimitive.Title>
+        )}
         {subtitle && <p className="truncate text-[0.8125rem] text-muted-foreground">{subtitle}</p>}
       </div>
-      <SheetPrimitive.Close
-        aria-label="Fermer la conversation"
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 active:opacity-70"
-      >
-        <X className="size-4" aria-hidden="true" />
-      </SheetPrimitive.Close>
+      {onClose ? (
+        <button type="button" aria-label="Fermer la conversation" className={closeClass} onClick={onClose}>
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      ) : (
+        <SheetPrimitive.Close aria-label="Fermer la conversation" className={closeClass}>
+          <X className="size-4" aria-hidden="true" />
+        </SheetPrimitive.Close>
+      )}
     </div>
   );
 }

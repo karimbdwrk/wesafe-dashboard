@@ -71,6 +71,7 @@ export async function fetchMyWishlist(candidateId) {
   return (data ?? []).map((w) => ({
     jobId: w.job_id,
     job: w.jobs,
+    savedAt: w.created_at,
     unavailable: !w.jobs || w.jobs.status !== "published" || w.jobs.is_listed === false || isJobExpired(w.jobs, today),
   }));
 }

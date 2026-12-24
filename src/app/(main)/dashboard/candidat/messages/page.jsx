@@ -13,7 +13,7 @@ import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
 import { MessagingSheet } from "../../_components/chat/application-chat";
-import { EmptyState, ListGroup, PageHeader, PageSkeleton, SearchField, Segmented } from "../../_components/space-ui";
+import { PageHeader, PageSkeleton, SearchField, Segmented, useWide } from "../../_components/space-ui";
 
 /*
  * Messagerie du candidat : ses conversations avec les recruteurs (une par
@@ -48,6 +48,7 @@ export default function CandidateMessagesPage() {
   const [filter, setFilter] = useState("all");
   const [active, setActive] = useState(null);
   const [open, setOpen] = useState(false);
+  const wide = useWide();
 
   const load = useCallback(async () => {
     const {
@@ -114,7 +115,8 @@ export default function CandidateMessagesPage() {
   const q = query.trim().toLowerCase();
   const visible = conversations.filter(
     (c) =>
-      (filter === "all" || c.unread > 0) &&
+      // La conversation ouverte reste visible même une fois lue (filtre « Non lues »)
+      (filter === "all" || c.unread > 0 || c.app.id === active?.id) &&
       (!q || `${c.app.companies?.name ?? ""} ${c.app.jobs?.title ?? ""}`.toLowerCase().includes(q)),
   );
 
@@ -136,11 +138,29 @@ export default function CandidateMessagesPage() {
         ? "Le recruteur n'a plus accès à la messagerie : vous ne pouvez plus lui écrire ici."
         : null;
 
+  const conversation = active && (
+    <MessagingSheet
+      key={active.id}
+      inline={wide}
+      open={wide || open}
+      onClose={() => (wide ? setActive(null) : setOpen(false))}
+      application={active}
+      meId={me}
+      lockedNote={lockedNote}
+      recipient={{ id: active.companies?.id, name: active.companies?.name, avatarUrl: active.companies?.logo_url }}
+      emptyHint="Écrivez au recruteur : il recevra une notification."
+    />
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Messages"
-        description="Vos échanges avec les recruteurs, du plus récent au plus ancien."
+        description={
+          unreadTotal
+            ? `${unreadTotal} conversation${unreadTotal > 1 ? "s" : ""} avec des messages non lus.`
+            : "Vos échanges avec les recruteurs."
+        }
         actions={
           <Button asChild variant="outline" className="rounded-full">
             <Link href="/dashboard/candidat/candidatures">Mes candidatures</Link>
@@ -149,118 +169,142 @@ export default function CandidateMessagesPage() {
       />
 
       {conversations.length === 0 ? (
-        <EmptyState
-          icon={MessageCircle}
-          title="Aucune conversation"
-          description="Quand un recruteur sélectionne votre candidature, il peut vous écrire. Vos échanges apparaîtront ici et dans l'app."
-          action={
-            <Button asChild className="rounded-full">
-              <Link href="/jobs">Voir les offres</Link>
-            </Button>
-          }
-        />
+        <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-border/70 border-dashed px-6 py-14 text-center">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <MessageCircle className="size-6" aria-hidden="true" />
+          </span>
+          <p className="mt-1 font-semibold text-[1.0625rem]">Aucune conversation</p>
+          <p className="max-w-sm text-muted-foreground text-sm leading-relaxed">
+            Quand un recruteur sélectionne votre candidature, il peut vous écrire. Vos échanges apparaîtront ici et dans
+            l'app.
+          </p>
+          <Button asChild className="mt-3 rounded-full">
+            <Link href="/dashboard/candidat/offres">Trouver une offre</Link>
+          </Button>
+        </div>
       ) : (
-        <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Segmented
-              label="Filtrer les conversations"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { key: "all", label: "Toutes", count: conversations.length },
-                { key: "unread", label: "Non lues", count: unreadTotal },
-              ]}
-            />
-            <SearchField
-              value={query}
-              onChange={setQuery}
-              placeholder="Rechercher une entreprise ou une offre"
-              className="sm:w-72"
-            />
+        <div className="lg:grid lg:h-[calc(100dvh-13rem)] lg:min-h-[30rem] lg:grid-cols-[22rem_minmax(0,1fr)] lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border/60 lg:bg-card lg:shadow-xs xl:grid-cols-[24rem_minmax(0,1fr)]">
+          <div className="flex min-h-0 flex-col gap-3 lg:border-border/60 lg:border-r lg:p-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch">
+              <Segmented
+                label="Filtrer les conversations"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { key: "all", label: "Toutes", count: conversations.length },
+                  { key: "unread", label: "Non lues", count: unreadTotal },
+                ]}
+              />
+              <SearchField
+                value={query}
+                onChange={setQuery}
+                placeholder="Entreprise ou offre"
+                className="sm:w-72 lg:w-full"
+              />
+            </div>
+
+            {visible.length === 0 ? (
+              <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+                <p className="font-medium">{filter === "unread" ? "Vous êtes à jour" : "Aucun résultat"}</p>
+                <p className="text-muted-foreground text-sm">
+                  {filter === "unread" ? "Tous les messages des recruteurs sont lus." : "Essayez un autre nom."}
+                </p>
+              </div>
+            ) : (
+              <ul
+                aria-label="Conversations"
+                className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-xs [&>li+li]:border-border/60 [&>li+li]:border-t lg:-mx-1 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:rounded-none lg:border-0 lg:bg-transparent lg:px-1 lg:shadow-none lg:[&>li+li]:border-t-0"
+              >
+                {visible.map(({ app, last, unread }) => (
+                  <ConversationRow
+                    key={app.id}
+                    app={app}
+                    last={last}
+                    unread={unread}
+                    mine={last.sender_id === me}
+                    selected={wide && active?.id === app.id}
+                    onOpen={() => openConversation(app)}
+                  />
+                ))}
+              </ul>
+            )}
           </div>
 
-          {visible.length === 0 ? (
-            <EmptyState
-              icon={MessageCircle}
-              title={filter === "unread" ? "Vous êtes à jour" : "Aucun résultat"}
-              description={filter === "unread" ? "Tous les messages des recruteurs sont lus." : undefined}
-            />
-          ) : (
-            <ListGroup>
-              {visible.map(({ app, last, unread }) => {
-                const name = app.companies?.name || "Entreprise";
-                const mine = last.sender_id === me;
-                return (
-                  <li key={app.id}>
-                    <button
-                      type="button"
-                      onClick={() => openConversation(app)}
-                      className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left outline-none transition-colors [-webkit-tap-highlight-color:transparent] hover:bg-muted/50 focus-visible:bg-muted/70 active:bg-muted"
-                    >
-                      <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 font-semibold text-primary text-sm">
-                        {app.companies?.logo_url ? (
-                          // biome-ignore lint/performance/noImgElement: logo hébergé sur Supabase Storage
-                          <img src={app.companies.logo_url} alt="" className="size-full bg-white object-contain" />
-                        ) : (
-                          initials(name)
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-3">
-                          <span
-                            className={cn(
-                              "truncate text-[0.9375rem]",
-                              unread ? "font-semibold text-foreground" : "font-medium",
-                            )}
-                          >
-                            {name}
-                          </span>
-                          <time
-                            dateTime={last.created_at}
-                            className={cn(
-                              "shrink-0 text-xs tabular-nums",
-                              unread ? "font-semibold text-primary" : "text-muted-foreground",
-                            )}
-                          >
-                            {when(last.created_at)}
-                          </time>
-                        </span>
-                        <span className="block truncate text-muted-foreground text-xs">{app.jobs?.title}</span>
-                        <span className="mt-0.5 flex items-center justify-between gap-3">
-                          <span
-                            className={cn("truncate text-sm", unread ? "text-foreground" : "text-muted-foreground")}
-                          >
-                            {mine && <span className="text-muted-foreground">Vous : </span>}
-                            {last.content}
-                          </span>
-                          {unread > 0 && (
-                            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 font-semibold text-[0.6875rem] text-primary-foreground tabular-nums">
-                              {unread > 99 ? "99+" : unread}
-                              <span className="sr-only">{` message${unread > 1 ? "s" : ""} non lu${unread > 1 ? "s" : ""}`}</span>
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ListGroup>
+          {wide && (
+            <div className="hidden min-h-0 min-w-0 lg:block">
+              {conversation || (
+                <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
+                  <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <MessageCircle className="size-6" aria-hidden="true" />
+                  </span>
+                  <p className="mt-1 font-medium">Choisissez une conversation</p>
+                  <p className="max-w-xs text-muted-foreground text-sm">
+                    Vos échanges avec chaque recruteur s'affichent ici.
+                  </p>
+                </div>
+              )}
+            </div>
           )}
-        </>
+        </div>
       )}
 
-      {active && (
-        <MessagingSheet
-          open={open}
-          onClose={() => setOpen(false)}
-          application={active}
-          meId={me}
-          lockedNote={lockedNote}
-          recipient={{ id: active.companies?.id, name: active.companies?.name, avatarUrl: active.companies?.logo_url }}
-          emptyHint="Écrivez au recruteur : il recevra une notification."
-        />
-      )}
+      {!wide && conversation}
     </div>
+  );
+}
+
+/** Une conversation dans la liste : logo, entreprise, offre, dernier message, non lus. */
+function ConversationRow({ app, last, unread, mine, selected, onOpen }) {
+  const name = app.companies?.name || "Entreprise";
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-current={selected ? "true" : undefined}
+        className={cn(
+          "flex w-full items-center gap-3.5 px-4 py-3.5 text-left outline-none transition-colors duration-200 [-webkit-tap-highlight-color:transparent] hover:bg-muted/50 focus-visible:bg-muted/70 active:bg-muted active:duration-0 lg:rounded-xl lg:px-3 lg:py-3",
+          selected && "bg-primary/8 hover:bg-primary/10 lg:bg-primary/10",
+        )}
+      >
+        <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 font-semibold text-primary text-sm">
+          {app.companies?.logo_url ? (
+            // biome-ignore lint/performance/noImgElement: logo hébergé sur Supabase Storage
+            <img src={app.companies.logo_url} alt="" className="size-full bg-white object-contain" />
+          ) : (
+            initials(name)
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className={cn("truncate text-[0.9375rem]", unread ? "font-semibold text-foreground" : "font-medium")}>
+              {name}
+            </span>
+            <time
+              dateTime={last.created_at}
+              className={cn(
+                "shrink-0 text-xs tabular-nums",
+                unread ? "font-semibold text-primary" : "text-muted-foreground",
+              )}
+            >
+              {when(last.created_at)}
+            </time>
+          </span>
+          <span className="block truncate text-muted-foreground text-xs">{app.jobs?.title}</span>
+          <span className="mt-0.5 flex items-center justify-between gap-3">
+            <span className={cn("truncate text-sm", unread ? "text-foreground" : "text-muted-foreground")}>
+              {mine && <span className="text-muted-foreground">Vous : </span>}
+              {last.content}
+            </span>
+            {unread > 0 && (
+              <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 font-semibold text-[0.6875rem] text-primary-foreground tabular-nums">
+                {unread > 99 ? "99+" : unread}
+                <span className="sr-only">{` message${unread > 1 ? "s" : ""} non lu${unread > 1 ? "s" : ""}`}</span>
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
+    </li>
   );
 }

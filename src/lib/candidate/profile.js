@@ -4,6 +4,7 @@
  */
 import { DRIVING_LICENSES } from "@/constants/drivinglicences";
 import { languages as LANGUAGES } from "@/constants/languages";
+import { LOGO_EVENT } from "@/lib/supabase/logo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 export const GENDER_OPTIONS = [
@@ -117,16 +118,35 @@ export async function deleteExperience(id) {
   if (error) throw error;
 }
 
-/** Durée lisible entre deux dates (fin absente = aujourd'hui), comme l'app. */
-export function formatDuration(start, end) {
-  if (!start) return "";
-  const s = new Date(start);
-  const e = end ? new Date(end) : new Date();
-  let months = (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth()) + 1;
-  if (months < 1) months = 1;
+/** Nombre de mois → « 2 ans 3 mois ». */
+export function formatMonths(months) {
   const years = Math.floor(months / 12);
   const rest = months % 12;
   return [years ? `${years} an${years > 1 ? "s" : ""}` : null, rest ? `${rest} mois` : null].filter(Boolean).join(" ");
+}
+
+/** Index de mois d'une date (fin absente = mois courant). */
+const monthIndex = (date) => {
+  const d = date ? new Date(date) : new Date();
+  return d.getFullYear() * 12 + d.getMonth();
+};
+
+/** Durée lisible entre deux dates (fin absente = aujourd'hui), comme l'app. */
+export function formatDuration(start, end) {
+  if (!start) return "";
+  return formatMonths(Math.max(1, monthIndex(end) - monthIndex(start) + 1));
+}
+
+/** Expérience totale en mois : les périodes qui se chevauchent ne comptent qu'une fois. */
+export function totalExperienceMonths(experiences) {
+  const months = new Set();
+  for (const exp of experiences) {
+    if (!exp.start_date) continue;
+    const from = monthIndex(exp.start_date);
+    const to = Math.max(from, monthIndex(exp.end_date));
+    for (let m = from; m <= to; m += 1) months.add(m);
+  }
+  return months.size;
 }
 
 /** « mars 2024 » */
@@ -171,4 +191,115 @@ export async function createMyCandidateProfile({ userId, email, form, address })
   await supabase.functions
     .invoke("send-candidate-welcome-email", { body: { firstName: payload.firstname, candidateEmail: email } })
     .catch((e) => console.warn("Email de bienvenue non envoyé :", e));
+}
+
+// ─── Photo de profil ───────────────────────────────────────────────────────
+
+/** Bucket public des photos de profil, comme dans l'app (AvatarUploader.jsx). */
+const AVATAR_BUCKET = "avatars";
+const AVATAR_SIZE = 800;
+
+/** Recadre une image au centre en carré 800 × 800 (JPEG), comme l'app. */
+async function squareAvatar(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("unsupported_image"));
+      image.src = url;
+    });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = AVATAR_SIZE;
+    canvas.height = AVATAR_SIZE;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+    ctx.drawImage(
+      img,
+      (img.naturalWidth - side) / 2,
+      (img.naturalHeight - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      AVATAR_SIZE,
+      AVATAR_SIZE,
+    );
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("unsupported_image");
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * Envoie la photo de profil dans `avatars/<id>/avatar_<horodatage>.jpg` (nom
+ * unique : pas de cache périmé) puis l'enregistre dans `profiles.avatar_url`.
+ * La barre latérale se met à jour via LOGO_EVENT.
+ */
+export async function uploadMyAvatar(candidateId, file) {
+  const blob = await squareAvatar(file);
+  const path = `${candidateId}/avatar_${Date.now()}.jpg`;
+  const { error: uploadError } = await supabase.storage
+    .from(AVATAR_BUCKET)
+    .upload(path, blob, { contentType: "image/jpeg", cacheControl: "3600", upsert: false });
+  if (uploadError) throw uploadError;
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path);
+  const { error } = await supabase.from("profiles").update({ avatar_url: publicUrl }).eq("id", candidateId);
+  if (error) throw error;
+  window.dispatchEvent(new CustomEvent(LOGO_EVENT, { detail: publicUrl }));
+  return publicUrl;
+}
+
+// ─── Dossier ───────────────────────────────────────────────────────────────
+
+/**
+ * Ce qu'il reste à fournir, avec les mêmes règles que les relances
+ * automatiques (onboarding_missing_items, migration 20270119090000 de l'app).
+ * `state` : missing | rejected ; `where` : page où le compléter (null = app).
+ */
+export function candidateChecklist(profile, documents) {
+  const items = [
+    { key: "avatar", label: "Photo de profil", done: !!profile.avatar_url, where: "avatar" },
+    {
+      key: "identity",
+      label: "Prénom, nom et date de naissance",
+      done: !!(profile.firstname && profile.lastname && profile.birthday),
+      where: "/dashboard/candidat/profil/modifier",
+    },
+    { key: "phone", label: "Numéro de mobile", done: !!profile.phone, where: "/dashboard/candidat/profil/modifier" },
+    { key: "city", label: "Adresse", done: !!profile.city, where: "/dashboard/candidat/profil/modifier" },
+    { key: "signature", label: "Signature manuscrite", done: !!profile.signature_url, where: null },
+    {
+      key: "id_doc",
+      label: "Pièce d'identité",
+      done: ["pending", "verified"].includes(profile.id_verification_status),
+      rejected: profile.id_verification_status === "rejected",
+      where: "/dashboard/candidat/documents",
+    },
+    {
+      key: "social_security",
+      label: "Numéro de sécurité sociale",
+      done: ["pending", "verified"].includes(profile.social_security_verification_status),
+      rejected: profile.social_security_verification_status === "rejected",
+      where: "/dashboard/candidat/documents",
+    },
+  ];
+  // Débutant : pas de document professionnel à fournir
+  if (!profile.is_beginner) {
+    const all = [...documents.cnaps, ...documents.diplomas, ...documents.certifications];
+    items.push({
+      key: "pro_doc",
+      label: "Diplôme ou carte CNAPS",
+      done: all.some((d) => ["pending", "verified"].includes(d.status)),
+      rejected: all.some((d) => d.status === "rejected"),
+      where: "/dashboard/candidat/documents",
+    });
+  }
+  return items;
 }

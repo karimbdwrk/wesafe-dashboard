@@ -426,7 +426,8 @@ export function FormActions({ status, children }) {
 // ─── Liste + détail (façon Mail) ───────────────────────────────────────────
 
 /** Vrai à partir de 1024 px (colonne de détail affichée à côté de la liste). */
-function useWide() {
+/** Écran large (≥ 1024 px) : vue liste + détail côte à côte. */
+export function useWide() {
   const [wide, setWide] = useState(true);
   useEffect(() => {
     const mql = window.matchMedia("(min-width: 1024px)");

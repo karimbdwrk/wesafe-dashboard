@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import { Check, Download, Eye, EyeOff, FileText, Loader2, Lock, PenLine, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Download, Eye, EyeOff, FileText, Loader2, Lock, PenLine, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Pill } from "@/app/(main)/dashboard/_components/space-ui";
@@ -1368,6 +1368,15 @@ export default function ContractPage() {
         <div className="mx-auto flex max-w-5xl flex-col gap-6">
           {/* ── En-tête ─────────────────────────────────────────────────── */}
           <header className="flex flex-col gap-2">
+            {isCandidate && contract.apply_id && (
+              <Link
+                href={`/dashboard/candidat/candidatures/${contract.apply_id}`}
+                className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full text-muted-foreground text-sm outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Retour à la candidature
+              </Link>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-muted-foreground text-sm">{contractLabel}</span>
               <Pill className={toneClass(sigStatus.tone)}>{sigStatus.label}</Pill>

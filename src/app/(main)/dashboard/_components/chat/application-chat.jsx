@@ -15,9 +15,20 @@ import { ChatSheet } from "./chat-sheet";
  * (`meId` + `recipient` = { id, name, avatarUrl } de l'entreprise).
  * `application` : { id, candidate_id?, profiles: { id, firstname, lastname, avatar_url }, jobs: { title } }
  * `lockedNote` : conversation en lecture seule (texte affiché à la place de la saisie).
+ * `inline` : conversation affichée dans la page (vue liste + conversation) plutôt qu'en panneau.
  */
 
-export function MessagingSheet({ open, onClose, application, companyId, meId, recipient, emptyHint, lockedNote }) {
+export function MessagingSheet({
+  open,
+  onClose,
+  application,
+  companyId,
+  meId,
+  recipient,
+  emptyHint,
+  lockedNote,
+  inline = false,
+}) {
   // Expéditeur : l'entreprise (par défaut) ou le candidat (meId + recipient)
   const me = meId ?? companyId;
   const [messages, setMessages] = useState([]);
@@ -489,6 +500,7 @@ export function MessagingSheet({ open, onClose, application, companyId, meId, re
   return (
     <ChatSheet
       open={open}
+      inline={inline}
       onOpenChange={(v) => !v && onClose()}
       title={otherName || "Candidat"}
       subtitle={application?.jobs?.title}

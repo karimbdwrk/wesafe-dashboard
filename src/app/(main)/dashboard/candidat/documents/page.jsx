@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { useRouter } from "next/navigation";
+
 import {
   BadgeCheck,
   Briefcase,
+  Check,
+  Clock,
   Eye,
   FileText,
   IdCard,
@@ -12,8 +16,10 @@ import {
   MoreHorizontal,
   Plus,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -41,13 +47,13 @@ import { deleteProDoc, fetchSavedSsn, saveJobCategories } from "@/lib/candidate/
 import { getJobDocumentChecklist, getSuggestedJobs } from "@/lib/candidate/job-documents";
 import { openStorageFile } from "@/lib/storage/signed-url";
 import { logActivity } from "@/lib/supabase/activity";
-import { toneClass } from "@/lib/training/catalog";
 import { formatDate } from "@/lib/training/training";
+import { cn } from "@/lib/utils";
 
 import {
   EmptyState,
   ListGroup,
-  ListRow,
+  Meter,
   PageHeader,
   PageSkeleton,
   SectionTitle,
@@ -55,16 +61,6 @@ import {
   StatusPill,
 } from "../../_components/space-ui";
 import { IdentityDialog, JobsDialog, ProDocDialog, SocialSecurityDialog } from "./_components/document-dialogs";
-
-/** État d'un document exigé par un métier (getJobDocumentChecklist). */
-const CHECK_STATUS = Object.fromEntries(
-  Object.entries({
-    ok: { tone: "success", label: "Vérifié" },
-    pending: { tone: "warning", label: "En vérification" },
-    missing: { tone: "danger", label: "Manquant" },
-    declared: { tone: "success", label: "Déclaré" },
-  }).map(([k, v]) => [k, { ...v, className: toneClass(v.tone) }]),
-);
 
 const ID_TYPES = {
   national_id: "Carte nationale d'identité",
@@ -104,33 +100,193 @@ const docLabel = (map, fallback, type) => {
   return item ? `${item.acronym} · ${item.name}` : fallback(type);
 };
 
-function ViewButton({ url, label }) {
-  if (!url) return null;
+/** Couleur et icône d'un document selon son statut. */
+const STATUS_TILE = {
+  verified: { className: "bg-green-500/10 text-green-600 dark:text-green-400", icon: BadgeCheck },
+  pending: { className: "bg-amber-500/10 text-amber-600 dark:text-amber-400", icon: Clock },
+  rejected: { className: "bg-red-500/10 text-red-600 dark:text-red-400", icon: XCircle },
+  missing: { className: "bg-muted text-muted-foreground", icon: FileText },
+};
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Échéance : expiré (rouge) ou à moins de 60 jours (ambre), sinon simple date. */
+function expiry(date) {
+  if (!date) return null;
+  const days = Math.ceil((new Date(date).getTime() - Date.now()) / DAY);
+  if (days <= 0) return { tone: "danger", text: `Expiré le ${formatDate(date)}` };
+  if (days <= 60) return { tone: "warning", text: `Expire le ${formatDate(date)}` };
+  return { tone: null, text: `Expire le ${formatDate(date)}` };
+}
+
+const EXPIRY_CLASS = {
+  danger: "text-red-600 dark:text-red-400",
+  warning: "text-amber-600 dark:text-amber-400",
+};
+
+/** Fichier envoyé : pastille cliquable qui ouvre l'aperçu sur la page. */
+function FileChip({ url, label }) {
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="shrink-0 rounded-full"
-      onClick={() => openStorageFile(url, label.replace(/^(la |le |l')/i, ""))}
-      aria-label={`Voir ${label}`}
+    <button
+      type="button"
+      onClick={() => openStorageFile(url, label)}
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 py-1.5 pr-3 pl-2.5 font-medium text-[0.8125rem] outline-none transition-[background-color,transform] duration-150 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.97] [-webkit-tap-highlight-color:transparent]"
+      aria-label={`Voir : ${label}`}
     >
-      <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
-      Voir
+      <Eye className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="truncate">{label}</span>
+    </button>
+  );
+}
+
+/**
+ * Carte d'un justificatif d'identité : statut en couleur, fichiers envoyés,
+ * puis l'action utile (envoyer, renvoyer, remplacer) ou rien s'il est vérifié.
+ */
+function IdentityCard({ icon: Icon, title, details, status, files, note, action }) {
+  const tile = STATUS_TILE[status] ?? STATUS_TILE.missing;
+  return (
+    <section
+      aria-label={title}
+      className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-xs"
+    >
+      <div className="flex items-start gap-3.5">
+        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", tile.className)}>
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-[1.0625rem] tracking-[-0.01em]">{title}</h3>
+          {details && <p className="mt-0.5 text-muted-foreground text-sm">{details}</p>}
+          <StatusPill map={DOCUMENT_STATUS} status={status} className="mt-2" />
+        </div>
+      </div>
+      {files.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {files.map(([label, url]) => (
+            <FileChip key={label} url={url} label={label} />
+          ))}
+        </div>
+      )}
+      {note}
+      {action && <div className="mt-auto pt-1">{action}</div>}
+    </section>
+  );
+}
+
+/** Action d'une carte d'identité selon son état. */
+function CardAction({ status, hasFile, locked, onSend }) {
+  if (locked)
+    return (
+      <p className="flex items-center gap-1.5 text-muted-foreground text-sm">
+        <Check className="size-4 text-green-600 dark:text-green-400" aria-hidden="true" />
+        Vérifié, rien à renvoyer
+      </p>
+    );
+  const primary = !hasFile || status === "rejected";
+  return (
+    <Button variant={primary ? "default" : "outline"} className="w-full rounded-full sm:w-auto" onClick={onSend}>
+      <Upload className="mr-1.5 size-4" aria-hidden="true" />
+      {status === "rejected" ? "Renvoyer" : hasFile ? "Remplacer" : "Envoyer"}
     </Button>
   );
 }
 
-/** Bouton d'envoi d'un document (envoyer la première fois, remplacer ensuite). */
-function SendButton({ hasFile, onClick, label }) {
+/** Pastille d'état d'un document exigé : coche, horloge, croix ou cercle vide. */
+function RequirementMark({ state }) {
+  const done = state === "ok" || state === "declared";
   return (
-    <Button size="sm" variant={hasFile ? "ghost" : "default"} className="shrink-0 rounded-full" onClick={onClick}>
-      <Upload className="mr-1.5 size-3.5" aria-hidden="true" />
-      {hasFile ? "Remplacer" : label}
-    </Button>
+    <span
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center rounded-full",
+        done && "bg-green-500 text-white",
+        state === "pending" && "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+        state === "missing" && "border-2 border-muted-foreground/30 border-dashed",
+      )}
+      aria-hidden="true"
+    >
+      {done && <Check className="size-3.5" strokeWidth={3} />}
+      {state === "pending" && <Clock className="size-3.5" />}
+    </span>
+  );
+}
+
+/** Un métier : avancement et documents exigés ; un document manquant mène à l'action qui le fournit. */
+function JobCard({ job, onMissing }) {
+  const total = job.items.length;
+  const done = job.items.filter((i) => i.state === "ok" || i.state === "declared").length;
+  return (
+    <section aria-label={job.label} className="rounded-2xl border border-border/60 bg-card p-4 shadow-xs">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-semibold text-[0.9375rem] tracking-[-0.005em]">{job.label}</h3>
+          {job.name && job.name !== job.label && (
+            <p className="mt-0.5 text-muted-foreground text-xs leading-snug">{job.name}</p>
+          )}
+        </div>
+        {total > 0 && (
+          <span
+            className={cn(
+              "shrink-0 font-semibold text-sm tabular-nums",
+              done === total ? "text-green-600 dark:text-green-400" : "text-muted-foreground",
+            )}
+          >
+            {done}/{total}
+          </span>
+        )}
+      </div>
+      {total === 0 ? (
+        <p className="mt-2 text-muted-foreground text-sm">Aucun document exigé.</p>
+      ) : (
+        <>
+          <Meter value={done} max={total} label={`Documents pour ${job.label}`} goal className="mt-3" />
+          <ul className="-mx-2 mt-2">
+            {job.items.map((item) => {
+              const body = (
+                <>
+                  <RequirementMark state={item.state} />
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={cn(
+                        "block text-sm",
+                        item.state === "missing" ? "font-medium" : "text-muted-foreground",
+                      )}
+                    >
+                      {item.label}
+                    </span>
+                    {item.state === "pending" && (
+                      <span className="block text-amber-600 text-xs dark:text-amber-400">En vérification</span>
+                    )}
+                  </span>
+                </>
+              );
+              return (
+                <li key={item.key}>
+                  {item.state === "missing" ? (
+                    <button
+                      type="button"
+                      onClick={() => onMissing(item)}
+                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none transition-colors duration-200 hover:bg-muted/60 focus-visible:bg-muted/70 active:bg-muted active:duration-0 [-webkit-tap-highlight-color:transparent]"
+                    >
+                      {body}
+                      <span className="shrink-0 font-medium text-primary text-xs">
+                        {item.key.startsWith("license:") ? "Déclarer" : "Ajouter"}
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-3 px-2 py-2">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
 export default function CandidateDocumentsPage() {
+  const router = useRouter();
   const [state, setState] = useState(null);
   const [dialog, setDialog] = useState(null); // identity | social | prodoc | jobs
   const [toDelete, setToDelete] = useState(null);
@@ -218,11 +374,27 @@ export default function CandidateDocumentsPage() {
     ["Titre de séjour (verso)", profile.residence_permit_back_url],
   ].filter(([, url]) => url);
 
+  const idStatus = documentStatus(profile.id_verification_status);
+  const idExpiry = expiry(profile.id_validity_date);
+  const ssStatus = documentStatus(profile.social_security_verification_status);
+  const ssLabel = SOCIAL_DOC_TYPES[profile.social_security_doc_type] ?? "Justificatif";
+
+  function openMissing(item) {
+    if (item.key.startsWith("license:")) router.push("/dashboard/candidat/profil/modifier");
+    else setDialog("prodoc");
+  }
+
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Mes documents"
-        description="Suivez la vérification de votre dossier : pièce d'identité, sécurité sociale et documents professionnels."
+        description="Vos justificatifs, leur vérification par l'équipe WeSafe et ce qu'il manque pour vos métiers."
+        actions={
+          <Button className="rounded-full" onClick={() => setDialog("prodoc")}>
+            <Plus className="mr-1.5 size-4" aria-hidden="true" />
+            Ajouter un document
+          </Button>
+        }
       />
 
       {profile.is_beginner ? (
@@ -238,201 +410,210 @@ export default function CandidateDocumentsPage() {
         <StatusBanner banner={profileBanner(profile)} />
       )}
 
-      <section className="flex flex-col gap-3">
-        <SectionTitle>Identité</SectionTitle>
-        <ListGroup>
-          <ListRow
-            icon={IdCard}
-            title="Pièce d'identité"
-            subtitle={
-              [
-                ID_TYPES[profile.id_type] ?? (profile.id_type ? profile.id_type : "Non envoyée"),
-                profile.id_validity_date && `Valable jusqu'au ${formatDate(profile.id_validity_date)}`,
-              ]
-                .filter(Boolean)
-                .join(" · ") || null
-            }
-            trailing={
-              <span className="flex items-center gap-1.5">
-                {!idLocked && <SendButton hasFile={idHasFile} onClick={() => setDialog("identity")} label="Envoyer" />}
-                <StatusPill map={DOCUMENT_STATUS} status={documentStatus(profile.id_verification_status)} />
-              </span>
-            }
-          />
-          {idFiles.map(([label, url]) => (
-            <ListRow
-              key={label}
-              icon={FileText}
-              iconTone="bg-muted text-muted-foreground"
-              title={label}
-              trailing={<ViewButton url={url} label={label} />}
-            />
-          ))}
-          <ListRow
-            icon={ShieldCheck}
-            title="Sécurité sociale"
-            subtitle={SOCIAL_DOC_TYPES[profile.social_security_doc_type] ?? "Non envoyée"}
-            trailing={
-              <span className="flex items-center gap-1.5">
-                {profile.social_security_verification_status !== "verified" && (
-                  <SendButton
-                    hasFile={!!profile.social_security_document_url}
-                    onClick={() => setDialog("social")}
-                    label="Envoyer"
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <SectionTitle>Identité</SectionTitle>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <IdentityCard
+                icon={IdCard}
+                title="Pièce d'identité"
+                details={ID_TYPES[profile.id_type] ?? (profile.id_type || "À envoyer")}
+                status={idStatus}
+                files={idFiles}
+                note={
+                  idExpiry && (
+                    <p className={cn("text-sm", EXPIRY_CLASS[idExpiry.tone] ?? "text-muted-foreground")}>
+                      {idExpiry.tone === "danger"
+                        ? `Expirée le ${formatDate(profile.id_validity_date)} : envoyez une pièce valable.`
+                        : idExpiry.tone === "warning"
+                          ? `Expire bientôt : valable jusqu'au ${formatDate(profile.id_validity_date)}`
+                          : `Valable jusqu'au ${formatDate(profile.id_validity_date)}`}
+                    </p>
+                  )
+                }
+                action={
+                  <CardAction
+                    status={idStatus}
+                    hasFile={idHasFile}
+                    locked={idLocked}
+                    onSend={() => setDialog("identity")}
                   />
-                )}
-                <StatusPill
-                  map={DOCUMENT_STATUS}
-                  status={documentStatus(profile.social_security_verification_status)}
-                />
-              </span>
-            }
-          />
-          {/* Fichier envoyé, sur sa propre ligne comme ceux de la pièce d'identité */}
-          {profile.social_security_document_url && (
-            <ListRow
-              icon={FileText}
-              iconTone="bg-muted text-muted-foreground"
-              title={SOCIAL_DOC_TYPES[profile.social_security_doc_type] ?? "Justificatif de sécurité sociale"}
-              trailing={
-                <ViewButton
-                  url={profile.social_security_document_url}
-                  label={SOCIAL_DOC_TYPES[profile.social_security_doc_type] ?? "Justificatif de sécurité sociale"}
-                />
-              }
-            />
-          )}
-        </ListGroup>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <SectionTitle
-          action={
-            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog("jobs")}>
-              {jobIds.length ? "Modifier mes métiers" : "Choisir mes métiers"}
-            </Button>
-          }
-        >
-          Documents exigés par mes métiers
-        </SectionTitle>
-        {suggestedJobs.length > 0 && (
-          <ListGroup>
-            {suggestedJobs.map((job) => (
-              <ListRow
-                key={job.id}
-                icon={Briefcase}
-                title={`${job.acronym} · ${job.name}`}
-                subtitle="Vos documents correspondent à ce métier"
-                trailing={
-                  <Button size="sm" variant="outline" className="shrink-0 rounded-full" onClick={() => addJob(job)}>
-                    <Plus className="mr-1 size-3.5" aria-hidden="true" />
-                    Ajouter
-                  </Button>
                 }
               />
-            ))}
-          </ListGroup>
-        )}
-        {checklist.length === 0 ? (
-          <ListGroup>
-            <ListRow
-              icon={Briefcase}
-              title="Aucun métier choisi"
-              subtitle="Choisissez vos métiers : WeSafe vous indique les documents à fournir pour chacun."
-            />
-          </ListGroup>
-        ) : (
-          checklist.map((job) => (
-            <div key={job.id} className="flex flex-col gap-2">
-              <p className="font-medium text-sm">
-                {job.label}
-                {job.name && job.name !== job.label && <span className="text-muted-foreground"> · {job.name}</span>}
-              </p>
-              <ListGroup>
-                {job.items.length === 0 ? (
-                  <ListRow icon={BadgeCheck} title="Aucun document exigé" />
-                ) : (
-                  job.items.map((item) => (
-                    <ListRow
-                      key={item.key}
-                      icon={item.state === "ok" || item.state === "declared" ? BadgeCheck : FileText}
-                      iconTone={
-                        item.state === "ok" || item.state === "declared" ? undefined : "bg-muted text-muted-foreground"
-                      }
-                      title={item.label}
-                      trailing={<StatusPill map={CHECK_STATUS} status={item.state} />}
-                    />
-                  ))
-                )}
-              </ListGroup>
+              <IdentityCard
+                icon={ShieldCheck}
+                title="Sécurité sociale"
+                details={profile.social_security_doc_type ? ssLabel : "Carte Vitale ou attestation de droits"}
+                status={ssStatus}
+                files={profile.social_security_document_url ? [[ssLabel, profile.social_security_document_url]] : []}
+                action={
+                  <CardAction
+                    status={ssStatus}
+                    hasFile={!!profile.social_security_document_url}
+                    locked={ssStatus === "verified"}
+                    onSend={() => setDialog("social")}
+                  />
+                }
+              />
             </div>
-          ))
-        )}
-      </section>
+          </section>
 
-      <section className="flex flex-col gap-3">
-        <SectionTitle
-          action={
-            <Button size="sm" className="rounded-full" onClick={() => setDialog("prodoc")}>
-              <Plus className="mr-1 size-3.5" aria-hidden="true" />
-              Ajouter un document
-            </Button>
-          }
-        >
-          Documents professionnels
-        </SectionTitle>
-        <ListGroup>
-          {docs.length === 0 ? (
-            <ListRow
-              icon={FileText}
-              title="Aucun document professionnel"
-              subtitle="Carte CNAPS, diplômes, certificats : ajoutez-les pour postuler aux offres."
-            />
-          ) : (
-            docs.map((d) => (
-              <ListRow
-                key={`${d._category}:${d.id}`}
-                icon={FileText}
-                title={d.label}
-                subtitle={[
-                  d.kind,
-                  d.number && `N° ${d.number}`,
-                  d.expires_at &&
-                    (new Date(d.expires_at) <= new Date()
-                      ? `Expiré le ${formatDate(d.expires_at)}`
-                      : `Expire le ${formatDate(d.expires_at)}`),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                trailing={
-                  <span className="flex items-center gap-1">
-                    <ViewButton url={d.document_url} label={d.label} />
-                    <StatusPill map={DOCUMENT_STATUS} status={documentStatus(d.status)} />
-                    <DropdownMenu modal={false}>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 rounded-full"
-                          aria-label={`Actions : ${d.label}`}
-                        >
-                          <MoreHorizontal className="size-4" aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem variant="destructive" onClick={() => setToDelete(d)}>
-                          <Trash2 />
-                          Supprimer
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+          <section className="flex flex-col gap-3">
+            <SectionTitle
+              action={
+                docs.length > 0 && (
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    {docs.length} document{docs.length > 1 ? "s" : ""}
                   </span>
-                }
-              />
-            ))
+                )
+              }
+            >
+              Documents professionnels
+            </SectionTitle>
+            {docs.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => setDialog("prodoc")}
+                className="flex flex-col items-center gap-2 rounded-2xl border-2 border-border/70 border-dashed px-6 py-10 text-center outline-none transition-[background-color,transform] duration-150 hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.99] [-webkit-tap-highlight-color:transparent]"
+              >
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <Plus className="size-6" aria-hidden="true" />
+                </span>
+                <span className="font-semibold">Ajouter votre premier document</span>
+                <span className="max-w-sm text-muted-foreground text-sm">
+                  Carte CNAPS, diplômes, certificats : ils vous ouvrent les offres de vos métiers.
+                </span>
+              </button>
+            ) : (
+              <ListGroup>
+                {docs.map((d) => {
+                  const status = documentStatus(d.status);
+                  const tile = STATUS_TILE[status];
+                  const exp = expiry(d.expires_at);
+                  return (
+                    <li key={`${d._category}:${d.id}`} className="flex items-center gap-3.5 px-4 py-3.5">
+                      <span
+                        className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", tile.className)}
+                      >
+                        <tile.icon className="size-[1.125rem]" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 font-medium text-[0.9375rem] leading-snug tracking-[-0.005em]">
+                          {d.label}
+                        </p>
+                        <p className="mt-0.5 text-muted-foreground text-sm">
+                          {[d.kind, d.number && `N° ${d.number}`].filter(Boolean).join(" · ")}
+                          {exp && (
+                            <span className={cn(EXPIRY_CLASS[exp.tone])}>
+                              {" · "}
+                              {exp.text}
+                            </span>
+                          )}
+                        </p>
+                        <StatusPill map={DOCUMENT_STATUS} status={status} className="mt-1.5" />
+                      </div>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {d.document_url && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-9 rounded-full"
+                            onClick={() => openStorageFile(d.document_url, d.label)}
+                            aria-label={`Voir : ${d.label}`}
+                          >
+                            <Eye className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-9 rounded-full"
+                              aria-label={`Actions : ${d.label}`}
+                            >
+                              <MoreHorizontal className="size-4" aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem variant="destructive" onClick={() => setToDelete(d)}>
+                              <Trash2 />
+                              Supprimer
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ListGroup>
+            )}
+          </section>
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-3" aria-label="Mes métiers">
+          <SectionTitle
+            action={
+              <button
+                type="button"
+                onClick={() => setDialog("jobs")}
+                className="font-medium text-primary text-sm transition-opacity hover:opacity-80 active:opacity-60"
+              >
+                {jobIds.length ? "Modifier" : "Choisir"}
+              </button>
+            }
+          >
+            Mes métiers
+          </SectionTitle>
+          {checklist.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => setDialog("jobs")}
+              className="flex items-start gap-3.5 rounded-2xl border border-border/60 bg-card p-4 text-left shadow-xs outline-none transition-colors duration-200 hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted active:duration-0"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Briefcase className="size-[1.125rem]" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-medium text-[0.9375rem]">Choisir mes métiers</span>
+                <span className="mt-0.5 block text-muted-foreground text-sm leading-relaxed">
+                  WeSafe vous indique les documents à fournir pour chacun.
+                </span>
+              </span>
+            </button>
+          ) : (
+            checklist.map((job) => <JobCard key={job.id} job={job} onMissing={openMissing} />)
           )}
-        </ListGroup>
-      </section>
+          {suggestedJobs.length > 0 && (
+            <div className="rounded-2xl bg-primary/6 p-4 ring-1 ring-primary/15 ring-inset">
+              <p className="flex items-center gap-1.5 font-medium text-sm">
+                <Sparkles className="size-4 text-primary" aria-hidden="true" />
+                Vos documents ouvrent aussi
+              </p>
+              <ul className="mt-3 flex flex-col gap-2">
+                {suggestedJobs.map((job) => (
+                  <li key={job.id} className="flex items-center gap-3">
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="font-medium">{job.acronym}</span>
+                      <span className="text-muted-foreground"> · {job.name}</span>
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 rounded-full bg-card"
+                      onClick={() => addJob(job)}
+                    >
+                      <Plus className="mr-1 size-3.5" aria-hidden="true" />
+                      Ajouter
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </aside>
+      </div>
 
       <IdentityDialog
         open={dialog === "identity"}

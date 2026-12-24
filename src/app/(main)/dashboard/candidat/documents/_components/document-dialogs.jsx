@@ -29,7 +29,7 @@ import {
 import { logActivity } from "@/lib/supabase/activity";
 import { cn } from "@/lib/utils";
 
-import { Segmented, ToggleChip } from "../../../_components/space-ui";
+import { Segmented } from "../../../_components/space-ui";
 
 const longDate = (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
@@ -592,16 +592,44 @@ export function JobsDialog({ open, onOpenChange, candidateId, jobIds, onDone }) 
           {JOB_GROUPS.map(([group, jobs]) => (
             <fieldset key={group} className="flex flex-col gap-2">
               <legend className="mb-2 font-medium text-sm">{JOB_GROUP_LABELS[group] ?? group}</legend>
-              <div className="flex flex-wrap gap-2">
-                {jobs.map((j) => (
-                  <ToggleChip key={j.id} pressed={selected.includes(j.id)} onToggle={() => toggle(j.id)}>
-                    <span title={j.name}>{j.acronym}</span>
-                  </ToggleChip>
-                ))}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {jobs.map((j) => {
+                  const on = selected.includes(j.id);
+                  return (
+                    <button
+                      key={j.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggle(j.id)}
+                      className={cn(
+                        "flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-70 active:duration-0",
+                        on ? "border-primary bg-primary/8" : "border-border/80 hover:bg-muted/60",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-[1.125rem] shrink-0 items-center justify-center rounded-[5px] border transition-colors",
+                          on ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+                        )}
+                        aria-hidden="true"
+                      >
+                        {on && <Check className="size-3" strokeWidth={3} />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className={cn("block font-semibold text-sm", on && "text-primary")}>{j.acronym}</span>
+                        <span className="block text-muted-foreground text-xs leading-snug">{j.name}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </fieldset>
           ))}
-          <SubmitButton busy={busy}>Enregistrer</SubmitButton>
+          <SubmitButton busy={busy}>
+            {selected.length
+              ? `Enregistrer ${selected.length > 1 ? `mes ${selected.length} métiers` : "ce métier"}`
+              : "Enregistrer"}
+          </SubmitButton>
         </form>
       </DialogContent>
     </Dialog>

@@ -1,8 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Briefcase, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  CalendarDays,
+  Loader2,
+  MapPin,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -42,11 +52,14 @@ import {
   fetchMyExperiences,
   formatDuration,
   formatMonth,
+  formatMonths,
   saveExperience,
+  totalExperienceMonths,
 } from "@/lib/candidate/profile";
 import { logActivity } from "@/lib/supabase/activity";
+import { cn } from "@/lib/utils";
 
-import { EmptyState, ListGroup, PageHeader, PageSkeleton } from "../../_components/space-ui";
+import { PageHeader, PageSkeleton, Pill, Stat } from "../../_components/space-ui";
 
 // Groupes de métiers, libellés de l'app (curriculumvitae.jsx)
 const CATEGORY_GROUP_LABELS = {
@@ -173,6 +186,16 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
               <Input id="exp-location" value={form.location} onChange={set("location")} placeholder="Paris 8e" />
             </div>
           </div>
+          <div className="flex items-center gap-2.5">
+            <Switch
+              id="exp-current"
+              checked={form.current}
+              onCheckedChange={(v) => setForm((f) => ({ ...f, current: v }))}
+            />
+            <Label htmlFor="exp-current" className="font-normal">
+              J&apos;occupe toujours ce poste
+            </Label>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="exp-start">Début</Label>
@@ -198,16 +221,6 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
               />
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <Switch
-              id="exp-current"
-              checked={form.current}
-              onCheckedChange={(v) => setForm((f) => ({ ...f, current: v }))}
-            />
-            <Label htmlFor="exp-current" className="font-normal">
-              J&apos;occupe toujours ce poste
-            </Label>
-          </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="exp-description">Missions</Label>
             <Textarea
@@ -225,6 +238,135 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Une expérience sur la frise : point (plein si en poste), carte, actions. */
+function ExperienceItem({ exp, last, onEdit, onDelete }) {
+  const current = !exp.end_date;
+  const [expanded, setExpanded] = useState(false);
+  // « Afficher plus » seulement si le texte est vraiment coupé (3 lignes), selon la largeur
+  const textRef = useRef(null);
+  const [clamped, setClamped] = useState(false);
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el || expanded) return;
+    const check = () => setClamped(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded]);
+  return (
+    <li className="flex gap-3 sm:gap-4">
+      <div className="relative flex w-5 shrink-0 justify-center" aria-hidden="true">
+        <span
+          className={cn(
+            "relative z-10 mt-6 size-3 rounded-full ring-4 ring-background",
+            current ? "bg-primary" : "bg-muted-foreground/35",
+          )}
+        />
+        {!last && <span className="absolute top-9 -bottom-6 w-px bg-border" />}
+      </div>
+      <article className="mb-3 min-w-0 flex-1 rounded-2xl border border-border/60 bg-card p-4 shadow-xs sm:p-5">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="font-semibold text-[1.0625rem] leading-snug tracking-[-0.01em]">{exp.title}</h2>
+              {current && <Pill className="bg-primary/10 text-primary">En poste</Pill>}
+            </div>
+            {(exp.company || exp.location) && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-muted-foreground text-sm">
+                {exp.company && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="size-3.5 opacity-70" aria-hidden="true" />
+                    {exp.company}
+                  </span>
+                )}
+                {exp.location && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="size-3.5 opacity-70" aria-hidden="true" />
+                    {exp.location}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+          <div className="-mt-1 -mr-1 flex shrink-0 items-center">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-9 rounded-full"
+              onClick={onEdit}
+              aria-label={`Modifier : ${exp.title}`}
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+            </Button>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-9 rounded-full"
+                  aria-label={`Actions : ${exp.title}`}
+                >
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                  <Trash2 />
+                  Supprimer
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <CalendarDays className="size-3.5 opacity-70" aria-hidden="true" />
+            <span className="first-letter:uppercase">{formatMonth(exp.start_date)}</span> –{" "}
+            {current ? "aujourd'hui" : formatMonth(exp.end_date)}
+          </span>
+          <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground text-xs tabular-nums">
+            {formatDuration(exp.start_date, exp.end_date)}
+          </span>
+          {exp.category && (
+            <span className="rounded-md bg-primary/8 px-1.5 py-0.5 font-medium text-primary text-xs">
+              {getCategoryLabel(exp.category)}
+            </span>
+          )}
+        </div>
+
+        {exp.description ? (
+          <div className="mt-3 border-border/60 border-t pt-3">
+            <p ref={textRef} className={cn("whitespace-pre-line text-sm leading-relaxed", !expanded && "line-clamp-3")}>
+              {exp.description}
+            </p>
+            {(clamped || expanded) && (
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="mt-1 font-medium text-primary text-sm transition-opacity hover:opacity-80 active:opacity-60"
+                aria-expanded={expanded}
+              >
+                {expanded ? "Afficher moins" : "Afficher plus"}
+              </button>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="mt-3 flex w-full items-center gap-2 rounded-xl border border-border/70 border-dashed px-3 py-2.5 text-left text-muted-foreground text-sm outline-none transition-colors duration-200 hover:bg-muted/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted active:duration-0"
+          >
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
+            Décrire vos missions : les recruteurs y voient votre savoir-faire.
+          </button>
+        )}
+      </article>
+    </li>
   );
 }
 
@@ -279,70 +421,68 @@ export default function CandidateCvPage() {
     }
   }
 
-  const addButton = (
-    <Button className="rounded-full" onClick={() => setEditing({})}>
-      <Plus className="mr-1.5 size-4" aria-hidden="true" />
-      Ajouter une expérience
-    </Button>
+  // En poste d'abord, puis du plus récent au plus ancien
+  const sorted = [...experiences].sort(
+    (a, b) => Number(!!a.end_date) - Number(!!b.end_date) || String(b.start_date).localeCompare(String(a.start_date)),
   );
+  const total = totalExperienceMonths(experiences);
+  const trades = new Set(experiences.map((e) => e.category).filter(Boolean)).size;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Mon CV"
         description="Vos expériences, visibles par les recruteurs à qui vous postulez."
-        actions={experiences.length > 0 && addButton}
+        actions={
+          experiences.length > 0 && (
+            <Button className="rounded-full" onClick={() => setEditing({})}>
+              <Plus className="mr-1.5 size-4" aria-hidden="true" />
+              Ajouter une expérience
+            </Button>
+          )
+        }
       />
 
       {experiences.length === 0 ? (
-        <EmptyState
-          icon={Briefcase}
-          title="Aucune expérience"
-          description="Ajoutez vos postes passés et actuels : les recruteurs les consultent avant de retenir une candidature."
-          action={addButton}
-        />
+        <button
+          type="button"
+          onClick={() => setEditing({})}
+          className="flex flex-col items-center gap-2 rounded-2xl border-2 border-border/70 border-dashed px-6 py-14 text-center outline-none transition-[background-color,transform] duration-150 hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.99] [-webkit-tap-highlight-color:transparent]"
+        >
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Briefcase className="size-6" aria-hidden="true" />
+          </span>
+          <span className="mt-1 font-semibold text-[1.0625rem]">Ajoutez votre première expérience</span>
+          <span className="max-w-sm text-muted-foreground text-sm leading-relaxed">
+            Postes passés et actuels, stages compris : les recruteurs les consultent avant de retenir une candidature.
+          </span>
+          <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 font-medium text-primary-foreground text-sm">
+            <Plus className="size-4" aria-hidden="true" />
+            Ajouter une expérience
+          </span>
+        </button>
       ) : (
-        <ListGroup>
-          {experiences.map((exp) => (
-            <li key={exp.id} className="flex items-start gap-3.5 px-4 py-4">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
-                <Briefcase className="size-[1.125rem]" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-[0.9375rem] tracking-[-0.005em]">{exp.title}</p>
-                <p className="text-muted-foreground text-sm">
-                  {[exp.company, exp.location, exp.category && getCategoryLabel(exp.category)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <p className="mt-0.5 text-muted-foreground text-sm">
-                  {formatMonth(exp.start_date)} – {exp.end_date ? formatMonth(exp.end_date) : "aujourd'hui"}
-                  <span className="text-muted-foreground/70"> · {formatDuration(exp.start_date, exp.end_date)}</span>
-                </p>
-                {exp.description && (
-                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{exp.description}</p>
-                )}
-              </div>
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Actions">
-                    <MoreHorizontal className="size-4" aria-hidden="true" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setEditing(exp)}>
-                    <Pencil />
-                    Modifier
-                  </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onClick={() => setToDelete(exp)}>
-                    <Trash2 />
-                    Supprimer
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </li>
-          ))}
-        </ListGroup>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="col-span-2 sm:col-span-1">
+              <Stat label="Expérience totale" value={formatMonths(total) || "—"} />
+            </div>
+            <Stat label={experiences.length > 1 ? "Postes" : "Poste"} value={experiences.length} />
+            <Stat label={trades > 1 ? "Métiers" : "Métier"} value={trades} />
+          </div>
+
+          <ol className="flex flex-col" aria-label="Expériences">
+            {sorted.map((exp, i) => (
+              <ExperienceItem
+                key={exp.id}
+                exp={exp}
+                last={i === sorted.length - 1}
+                onEdit={() => setEditing(exp)}
+                onDelete={() => setToDelete(exp)}
+              />
+            ))}
+          </ol>
+        </>
       )}
 
       <ExperienceDialog

@@ -18,7 +18,7 @@ export const APPLICATION_STATUS = badges({
   contract_sent: { tone: "warning", label: "Contrat à signer" },
   contract_signed_candidate: { tone: "success", label: "Contrat signé" },
   contract_signed_pro: { tone: "success", label: "Contrat finalisé" },
-  confirmed: { tone: "success", label: "Contrat finalisé" },
+  confirmed: { tone: "success", label: "Mission confirmée" },
   rejected: { tone: "danger", label: "Non retenue" },
 });
 
@@ -41,6 +41,19 @@ export const APPLICATION_STEPS = [
   "contract_signed_pro",
 ];
 
+/**
+ * Parcours d'une candidature, comme dans l'app : sans contrat, le recruteur
+ * confirme directement la mission (envoyée → sélectionné → mission confirmée) ;
+ * avec contrat (Premium), il passe par l'envoi et les deux signatures.
+ */
+const DIRECT_STEPS = ["applied", "selected", "confirmed"];
+const CONTRACT_STATUSES = ["contract_sent", "contract_signed_candidate", "contract_signed_pro"];
+
+export function applicationPath(status, hasContract = false) {
+  if (status === "confirmed") return DIRECT_STEPS;
+  return hasContract || CONTRACT_STATUSES.includes(status) ? APPLICATION_STEPS : DIRECT_STEPS;
+}
+
 /** Une candidature attend-elle une action du candidat (signer le contrat) ? */
 export const applicationNeedsAction = (status) => status === "contract_sent";
 
@@ -57,6 +70,13 @@ export const DOCUMENT_STATUS = badges({
 });
 
 export const documentStatus = (value) => (value && DOCUMENT_STATUS[value] ? value : "missing");
+
+/** Validation du profil par l'équipe (profiles.profile_status). */
+export const PROFILE_STATUS = badges({
+  verified: { tone: "success", label: "Profil vérifié" },
+  pending: { tone: "warning", label: "Validation en cours" },
+  rejected: { tone: "danger", label: "Dossier à corriger" },
+});
 
 export async function currentCandidateId() {
   const {
@@ -106,13 +126,20 @@ export async function fetchMyApplication(candidateId, applicationId) {
   const { data, error } = await supabase
     .from("applications")
     .select(
-      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, postcode, contract_type, isLastMinute, status), companies(id, name, logo_url, subscription_status), contracts(id, isSigned, isProSigned, generated_at), application_status_events(id, status, created_at, updated_by)",
+      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, postcode, contract_type, isLastMinute, status), companies(id, name, logo_url, subscription_status), contracts(id, isSigned, isProSigned, generated_at)",
     )
     .eq("id", applicationId)
     .eq("candidate_id", candidateId)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  // Historique lu à part : pas de clé étrangère applications ↔ application_status_events en base,
+  // l'imbrication PostgREST échoue (PGRST200).
+  const { data: events } = await supabase
+    .from("application_status_events")
+    .select("id, status, created_at, updated_by")
+    .eq("application_id", applicationId);
+  return { ...data, application_status_events: events ?? [] };
 }
 
 /** Messages non lus envoyés par l'entreprise sur une candidature. */
@@ -145,7 +172,7 @@ export async function fetchMyProfile(candidateId) {
     supabase
       .from("profiles")
       .select(
-        "id, firstname, lastname, email, phone, city, postcode, is_public, is_beginner, id_verification_status, social_security_verification_status, phone_status, avatar_url, profile_status",
+        "id, firstname, lastname, email, phone, birthday, city, postcode, is_public, is_beginner, id_verification_status, social_security_verification_status, phone_status, avatar_url, signature_url, signature_status, profile_status, reject_message, job_categories",
       )
       .eq("id", candidateId)
       .single(),
