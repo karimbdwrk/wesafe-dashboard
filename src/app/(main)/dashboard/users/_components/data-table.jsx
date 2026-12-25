@@ -611,17 +611,25 @@ async function sendDocumentNotification({
   }
 }
 
-export function DataTable({ data: initialData, companies: initialCompaniesData }) {
+/**
+ * Comptes d'un type : `kind` = "profiles" (page Candidats) ou "companies"
+ * (page Entreprises). Filtre « En attente » initialisable par l'URL
+ * (?filtre=en-attente), fiche par ?id=<id>.
+ */
+const NO_ROWS = [];
+
+export function DataTable({
+  kind = "profiles",
+  data: initialData = NO_ROWS,
+  companies: initialCompaniesData = NO_ROWS,
+}) {
   const [data, setData] = React.useState(initialData);
   const [companiesData, setCompaniesData] = React.useState(initialCompaniesData);
-  // Onglet et filtre « En attente » (initialisables par l'URL : ?onglet=entreprises&filtre=en-attente,
-  // ou ?entreprise=<id> pour ouvrir directement une fiche entreprise)
-  const [tab, setTab] = useState("profiles");
+  const tab = kind;
   const [pendingOnly, setPendingOnly] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("onglet") === "entreprises" || params.get("entreprise")) setTab("companies");
     if (params.get("filtre") === "en-attente") setPendingOnly(true);
   }, []);
 
@@ -1195,7 +1203,6 @@ export function DataTable({ data: initialData, companies: initialCompaniesData }
         companies={companiesData ?? []}
         proDocs={proDocs}
         tab={tab}
-        onTabChange={setTab}
         pendingOnly={pendingOnly}
         onPendingOnlyChange={setPendingOnly}
         onProfilesChange={setData}

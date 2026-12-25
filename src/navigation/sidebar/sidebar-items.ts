@@ -137,20 +137,15 @@ export const companySidebarItems: NavGroup[] = [
   },
 ];
 
-/** Back-office de la feature formation (admins et super admins). */
+/** Back-office de la feature formation (admins et super admins), inclus dans sidebarItems. */
 export const trainingAdminSidebarGroup: NavGroup = {
-  id: 10,
+  id: 13,
   label: "Formation",
   items: [
     {
       title: "Validation",
       url: "/dashboard/formation/validation",
       icon: ClipboardCheck,
-    },
-    {
-      title: "Centres de formation",
-      url: "/dashboard/formation/centres",
-      icon: BookOpenCheck,
     },
     {
       title: "Formateurs",
@@ -340,27 +335,88 @@ export const candidateSidebarItems: NavGroup[] = [
   },
 ];
 
+/*
+ * Menu back-office (super admin ; un admin n'y voit que les rubriques de ses
+ * droits, filtrées par canOpenPath), rangé par usage : accès rapide (accueil,
+ * support), comptes à valider (candidats, entreprises, centres), activité,
+ * formation, revenus, contenu, administration. Pastilles (messages support non
+ * lus, comptes à vérifier par type, file de validation formation) :
+ * useNavCounts dans nav-main.
+ */
 export const sidebarItems: NavGroup[] = [
   {
-    id: 1,
-    label: "Plateforme",
+    id: 11,
     items: [
       {
-        title: "Utilisateurs",
-        url: "/dashboard/users",
-        icon: Users,
+        title: "Accueil",
+        url: "/dashboard/default",
+        icon: House,
       },
+      {
+        title: "Messagerie support",
+        url: "/dashboard/messages",
+        icon: MessageSquare,
+      },
+    ],
+  },
+  {
+    id: 12,
+    label: "Comptes",
+    items: [
+      {
+        title: "Candidats",
+        url: "/dashboard/candidats",
+        icon: UserCircle,
+      },
+      {
+        title: "Entreprises",
+        url: "/dashboard/entreprises",
+        icon: Building2,
+      },
+      {
+        title: "Centres de formation",
+        url: "/dashboard/formation/centres",
+        icon: BookOpenCheck,
+      },
+    ],
+  },
+  {
+    id: 17,
+    label: "Activité",
+    items: [
       {
         title: "Offres d'emploi",
         url: "/dashboard/jobs",
         icon: Briefcase,
       },
       {
-        title: "Messagerie",
-        url: "/dashboard/messages",
-        icon: MessageSquare,
-        // comingSoon: true,
+        title: "Contrats",
+        url: "/dashboard/contracts",
+        icon: ReceiptText,
       },
+    ],
+  },
+  trainingAdminSidebarGroup,
+  {
+    id: 14,
+    label: "Revenus",
+    items: [
+      {
+        title: "Finance",
+        url: "/dashboard/finance",
+        icon: Banknote,
+      },
+      {
+        title: "Publicités",
+        url: "/dashboard/publicites",
+        icon: Megaphone,
+      },
+    ],
+  },
+  {
+    id: 15,
+    label: "Contenu",
+    items: [
       {
         title: "Blog",
         url: "/dashboard/blog",
@@ -371,10 +427,16 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/newsletter",
         icon: Mail,
       },
+    ],
+  },
+  {
+    id: 16,
+    label: "Administration",
+    items: [
       {
-        title: "Publicités",
-        url: "/dashboard/publicites",
-        icon: Megaphone,
+        title: "Administrateurs",
+        url: "/dashboard/administrateurs",
+        icon: ShieldCheck,
       },
       {
         title: "Démo",
@@ -382,98 +444,10 @@ export const sidebarItems: NavGroup[] = [
         icon: TestTubeDiagonal,
       },
       {
-        title: "Administrateurs",
-        url: "/dashboard/administrateurs",
-        icon: ShieldCheck,
+        title: "Réglages",
+        url: "/dashboard/reglages",
+        icon: Settings,
       },
-      // {
-      //   title: "Analytics",
-      //   url: "/dashboard/coming-soon",
-      //   icon: Gauge,
-      //   comingSoon: true,
-      // },
-      // {
-      //   title: "E-commerce",
-      //   url: "/dashboard/coming-soon",
-      //   icon: ShoppingBag,
-      //   comingSoon: true,
-      // },
-      // {
-      //   title: "Academy",
-      //   url: "/dashboard/coming-soon",
-      //   icon: GraduationCap,
-      //   comingSoon: true,
-      // },
-      // {
-      //   title: "Logistics",
-      //   url: "/dashboard/coming-soon",
-      //   icon: Forklift,
-      //   comingSoon: true,
-      // },
     ],
   },
-  {
-    id: 2,
-    label: "Suivi",
-    items: [
-      // {
-      //   title: "Email",
-      //   url: "/dashboard/coming-soon",
-      //   icon: Mail,
-      //   comingSoon: true,
-      // },
-      {
-        title: "Finance",
-        url: "/dashboard/finance",
-        icon: Banknote,
-      },
-      {
-        title: "Contrats",
-        url: "/dashboard/contracts",
-        icon: ReceiptText,
-      },
-      // {
-      //   title: "Calendar",
-      //   url: "/dashboard/coming-soon",
-      //   icon: Calendar,
-      //   comingSoon: true,
-      // },
-      // {
-      //   title: "Kanban",
-      //   url: "/dashboard/coming-soon",
-      //   icon: Kanban,
-      //   comingSoon: true,
-      // },
-      // {
-      //   title: "Invoice",
-      //   url: "/dashboard/coming-soon",
-      //   icon: ReceiptText,
-      //   comingSoon: true,
-      // },
-      // {
-      //   title: "Users",
-      //   url: "/dashboard/coming-soon",
-      //   icon: Users,
-      //   comingSoon: true,
-      // },
-      // {
-      //   title: "Roles",
-      //   url: "/dashboard/coming-soon",
-      //   icon: Lock,
-      //   comingSoon: true,
-      // },
-    ],
-  },
-  // {
-  //   id: 3,
-  //   label: "Misc",
-  //   items: [
-  //     {
-  //       title: "Others",
-  //       url: "/dashboard/coming-soon",
-  //       icon: SquareArrowUpRight,
-  //       comingSoon: true,
-  //     },
-  //   ],
-  // },
 ];

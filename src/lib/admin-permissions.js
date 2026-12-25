@@ -32,7 +32,7 @@ export const MODULES = [
       update: "Modifier la fiche",
       delete: "Bloquer ou supprimer le compte",
     },
-    paths: ["/dashboard/users"],
+    paths: ["/dashboard/candidats", "/dashboard/users"],
   },
   {
     key: "companies",
@@ -45,7 +45,7 @@ export const MODULES = [
       update: "Modifier la fiche et la formule",
       delete: "Bloquer ou supprimer le compte",
     },
-    paths: ["/dashboard/users"],
+    paths: ["/dashboard/entreprises", "/dashboard/users"],
   },
   {
     key: "jobs",

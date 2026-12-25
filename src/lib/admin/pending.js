@@ -58,5 +58,6 @@ export async function countPendingProfiles() {
   return new Set([...(profiles ?? []).map((p) => p.id), ...proDocs.keys()]).size;
 }
 
-/** Lien vers la page Utilisateurs filtrée sur les comptes en attente. */
-export const pendingUsersHref = (tab) => `/dashboard/users?filtre=en-attente&onglet=${tab}`;
+/** Lien vers la page Candidats ou Entreprises filtrée sur les comptes en attente. */
+export const pendingUsersHref = (tab) =>
+  `/dashboard/${tab === "entreprises" || tab === "companies" ? "entreprises" : "candidats"}?filtre=en-attente`;

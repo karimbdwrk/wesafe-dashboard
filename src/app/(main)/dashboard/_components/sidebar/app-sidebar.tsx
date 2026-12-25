@@ -25,7 +25,6 @@ import {
   centerSidebarItems,
   companySidebarItems,
   sidebarItems,
-  trainingAdminSidebarGroup,
 } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
@@ -39,7 +38,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [isCenterVerified, setIsCenterVerified] = useState(false);
   const adminAccess = useAdminAccess();
   // Admin à droits limités : seules les rubriques qu'il peut voir
-  const adminItems = [...sidebarItems, trainingAdminSidebarGroup]
+  const adminItems = sidebarItems
     .map((group) => ({ ...group, items: group.items.filter((item) => canOpenPath(adminAccess, item.url)) }))
     .filter((group) => group.items.length > 0);
 
@@ -198,7 +197,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   : role === "center"
                     ? centerSidebarItems
                     : role === "super_admin"
-                      ? [...sidebarItems, trainingAdminSidebarGroup]
+                      ? sidebarItems
                       : role === "admin"
                         ? adminItems
                         : []

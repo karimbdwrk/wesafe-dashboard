@@ -18,7 +18,6 @@ import {
   companySidebarItems,
   type NavGroup,
   sidebarItems,
-  trainingAdminSidebarGroup,
 } from "@/navigation/sidebar/sidebar-items";
 
 import { NotificationsDrawer } from "./sidebar/notifications-drawer";
@@ -28,13 +27,9 @@ import { ThemeSwitcher } from "./sidebar/theme-switcher";
 export const topbarButton =
   "relative inline-flex size-9 items-center justify-center rounded-full text-foreground/80 outline-none transition-[background-color,color,transform] duration-100 [-webkit-tap-highlight-color:transparent] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-[0.92] active:bg-foreground/10 motion-reduce:active:scale-100";
 
-const NAV_ITEMS = [
-  ...companySidebarItems,
-  ...centerSidebarItems,
-  ...candidateSidebarItems,
-  ...sidebarItems,
-  trainingAdminSidebarGroup,
-].flatMap((group: NavGroup) => group.items.filter((item) => item.url.startsWith("/dashboard")));
+const NAV_ITEMS = [...companySidebarItems, ...centerSidebarItems, ...candidateSidebarItems, ...sidebarItems].flatMap(
+  (group: NavGroup) => group.items.filter((item) => item.url.startsWith("/dashboard")),
+);
 
 /** Titre de la page d'après le menu (préfixe d'URL le plus long). */
 function navTitle(pathname: string): string | null {

@@ -33,9 +33,9 @@ import { CompanyHome } from "./_components/company-home";
 
 const ADMIN_LINKS = [
   {
-    label: "Utilisateurs",
-    description: "Gérer tous les comptes",
-    href: "/dashboard/users",
+    label: "Candidats",
+    description: "Vérifier les comptes candidats",
+    href: "/dashboard/candidats",
     icon: Users,
     color: "bg-blue-500/10 text-blue-500",
   },
@@ -303,9 +303,9 @@ export default function DefaultPage() {
                   </p>
                 </div>
                 <Button asChild variant="outline" className="shrink-0">
-                  <Link href="/dashboard/users">
+                  <Link href="/dashboard/candidats">
                     <Users className="mr-2 size-4" />
-                    Voir les utilisateurs
+                    Voir les candidats
                   </Link>
                 </Button>
               </CardContent>

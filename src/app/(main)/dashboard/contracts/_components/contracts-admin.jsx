@@ -251,13 +251,13 @@ function ContractDetail({ contract: c, onRead }) {
             leading={<Avatar url={c.candidate?.avatar} name={c.candidate?.name} className="size-8" />}
             label="Salarié"
             name={c.candidate?.name ?? "Candidat supprimé"}
-            href={c.candidate_id && c.candidate ? `/dashboard/users?candidat=${c.candidate_id}` : null}
+            href={c.candidate_id && c.candidate ? `/dashboard/candidats?id=${c.candidate_id}` : null}
           />
           <PartyRow
             leading={<Avatar url={c.company?.avatar} name={c.company?.name} square className="size-8" />}
             label="Employeur"
             name={c.company?.name ?? "Entreprise supprimée"}
-            href={c.company_id && c.company ? `/dashboard/users?entreprise=${c.company_id}` : null}
+            href={c.company_id && c.company ? `/dashboard/entreprises?id=${c.company_id}` : null}
           />
         </ListGroup>
       </DetailSection>

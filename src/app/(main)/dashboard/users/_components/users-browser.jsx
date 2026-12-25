@@ -73,7 +73,7 @@ const GENDERS = { male: "Homme", female: "Femme", homme: "Homme", femme: "Femme"
 
 // ─── Briques ─────────────────────────────────────────────────────────────────
 
-function Avatar({ url, name, square, className }) {
+export function Avatar({ url, name, square, className }) {
   const [failed, setFailed] = useState(null);
   const letters = (name || "?")
     .split(/\s+/)
@@ -108,7 +108,7 @@ function Avatar({ url, name, square, className }) {
 }
 
 /** Pastille de statut qui ouvre la modale de décision correspondante. */
-function ChipButton({ status, label, onClick, title }) {
+export function ChipButton({ status, label, onClick, title }) {
   return (
     <button
       type="button"
@@ -121,10 +121,10 @@ function ChipButton({ status, label, onClick, title }) {
   );
 }
 
-const Missing = ({ children }) => <span className="text-muted-foreground text-sm">{children}</span>;
+export const Missing = ({ children }) => <span className="text-muted-foreground text-sm">{children}</span>;
 
 /** Ligne « libellé — contrôle » d'une liste groupée. */
-function CheckRow({ label, hint, children }) {
+export function CheckRow({ label, hint, children }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <span className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ function CheckRow({ label, hint, children }) {
   );
 }
 
-function InfoList({ rows }) {
+export function InfoList({ rows }) {
   const visible = rows.filter(([, value]) => value != null && value !== "");
   if (!visible.length) return <Missing>Aucune information renseignée.</Missing>;
   return (
@@ -151,7 +151,7 @@ function InfoList({ rows }) {
   );
 }
 
-function DetailHeader({ avatar, title, badges, lines, onEdit }) {
+export function DetailHeader({ avatar, title, badges, lines, onEdit }) {
   return (
     // Sous lg, la fiche s'ouvre en panneau avec une croix en haut à droite : marge pour elle
     <header className="flex flex-wrap items-start gap-4 px-6 pt-6 pb-5 max-lg:pr-12">
@@ -515,7 +515,6 @@ export function UsersBrowser({
   companies,
   proDocs,
   tab,
-  onTabChange,
   pendingOnly,
   onPendingOnlyChange,
   onProfilesChange,
@@ -527,26 +526,13 @@ export function UsersBrowser({
   const [page, setPage] = useState(0);
   const listTopRef = useRef(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const access = useAdminAccess();
-  const tabs = [
-    can(access, "candidates") && { key: "profiles", label: "Candidats", count: profiles.length },
-    can(access, "companies") && { key: "companies", label: "Entreprises", count: companies.length },
-  ].filter(Boolean);
-  // Onglet sans droit « Voir » : on bascule sur l'autre
-  const tabAllowed = tabs.some((t) => t.key === tab);
+  // Fiche demandée par l'URL (?id=<id>), par ex. depuis un contrat ou l'accueil
   useEffect(() => {
-    if (access !== undefined && !tabAllowed && tabs.length > 0) onTabChange(tabs[0].key);
-  }, [access, tabAllowed, tabs, onTabChange]);
-
-  // Fiche demandée par l'URL (?candidat=<id> ou ?entreprise=<id>), par ex. depuis un contrat
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const profileId = params.get("candidat");
-    const companyId = params.get("entreprise");
-    if (!profileId && !companyId) return;
-    setSelected({ profiles: profileId, companies: companyId });
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return;
+    setSelected((s) => ({ ...s, [tab]: id }));
     setMobileOpen(true);
-  }, []);
+  }, [tab]);
 
   // Ligne sélectionnée visible dans la liste une fois les comptes chargés
   const hasRows = profiles.length + companies.length > 0;
@@ -597,29 +583,20 @@ export function UsersBrowser({
     setSelected((s) => ({ ...s, [tab]: id }));
     setMobileOpen(true);
   };
-  const changeTab = (next) => {
-    onTabChange(next);
-    setPage(0);
-  };
 
   const pendingCount = isCompanies ? pendingCompanies.length : pendingProfiles.length;
-  // Seulement les types de comptes que l'admin peut voir
-  const visiblePending =
-    (can(access, "candidates") ? pendingProfiles.length : 0) + (can(access, "companies") ? pendingCompanies.length : 0);
+  const total = isCompanies ? companies.length : profiles.length;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Utilisateurs"
-        description={`${tabs
-          .map((t) => plural(t.count, t.key === "profiles" ? "candidat" : "entreprise"))
-          .join(" et ")}${
-          visiblePending ? ` · ${plural(visiblePending, "compte attend", "comptes attendent")} une vérification` : ""
+        title={isCompanies ? "Entreprises" : "Candidats"}
+        description={`${plural(total, isCompanies ? "entreprise" : "candidat")}${
+          pendingCount ? ` · ${plural(pendingCount, "compte attend", "comptes attendent")} une vérification` : ""
         }.`}
       />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        {tabs.length > 1 && <Segmented label="Type de compte" value={tab} onChange={changeTab} options={tabs} />}
         <Segmented
           label="Filtrer les comptes"
           value={pendingOnly ? "pending" : "all"}

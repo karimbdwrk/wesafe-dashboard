@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import Link from "next/link";
-
 import {
   Building2,
   Check,
@@ -119,7 +117,7 @@ async function loadPlatform(userId) {
       name: [p.firstname, p.lastname].filter(Boolean).join(" ") || "Candidat",
       icon: UserRound,
       kind: "Candidat",
-      href: `/dashboard/users?candidat=${p.id}`,
+      href: `/dashboard/candidats?id=${p.id}`,
       created_at: p.created_at,
     })),
     ...(lastCompanies ?? []).map((c) => ({
@@ -127,7 +125,7 @@ async function loadPlatform(userId) {
       name: c.name || "Entreprise",
       icon: Building2,
       kind: "Entreprise",
-      href: `/dashboard/users?entreprise=${c.id}`,
+      href: `/dashboard/entreprises?id=${c.id}`,
       created_at: c.created_at,
     })),
     ...(lastCenters ?? []).map((c) => ({
@@ -135,7 +133,7 @@ async function loadPlatform(userId) {
       name: c.name || "Centre de formation",
       icon: School,
       kind: "Centre de formation",
-      href: `/dashboard/formation/centres?centre=${c.id}`,
+      href: `/dashboard/formation/centres?id=${c.id}`,
       created_at: c.created_at,
     })),
   ]
@@ -327,7 +325,7 @@ export function AdminHome({ user, role }) {
                   ? `+${platform.stats.newCandidates} ce mois-ci`
                   : "Aucun nouveau ce mois-ci"
               }
-              href="/dashboard/users"
+              href="/dashboard/candidats"
             />
           )}
           {show("companies") && (
@@ -339,7 +337,7 @@ export function AdminHome({ user, role }) {
                   ? `+${platform.stats.newCompanies} ce mois-ci`
                   : "Aucune nouvelle ce mois-ci"
               }
-              href="/dashboard/users"
+              href="/dashboard/entreprises"
             />
           )}
           {show("jobs") && (
@@ -393,20 +391,12 @@ export function AdminHome({ user, role }) {
 
         {signups.length > 0 && (
           <section className="flex flex-col gap-3">
-            <SectionTitle
-              action={
-                <Link href="/dashboard/users" className="text-primary text-sm hover:underline">
-                  Tous les utilisateurs
-                </Link>
-              }
-            >
-              Dernières inscriptions
-            </SectionTitle>
+            <SectionTitle>Dernières inscriptions</SectionTitle>
             <ListGroup>
               {signups.map((s) => (
                 <ListRow
                   key={s.id}
-                  href={s.href ?? "/dashboard/users"}
+                  href={s.href ?? "/dashboard/candidats"}
                   title={s.name}
                   subtitle={s.kind}
                   icon={s.icon}

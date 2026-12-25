@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
+import { countPendingProfiles, PENDING_COMPANY_FIELDS, pendingOrFilter } from "@/lib/admin/pending";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 type Role = "company" | "candidate" | "center" | "admin" | "super_admin" | null | undefined;
@@ -51,18 +52,41 @@ async function countsFor(role: Role, id: string): Promise<Record<string, number>
       "/dashboard/centre/recrutement": applications.count ?? 0,
     };
   }
+  if (role === "admin" || role === "super_admin") {
+    // Mêmes règles que l'accueil admin ; une rubrique non autorisée (RLS) compte 0 et n'est pas au menu
+    const settle = <T>(p: PromiseLike<T>, fallback: T) => Promise.resolve(p).catch(() => fallback);
+    const [support, companies, profiles, queue] = await Promise.all([
+      supabase.from("support_messages").select("id", head).eq("is_read", false).neq("sender_id", id),
+      supabase.from("companies").select("id", head).or(pendingOrFilter(PENDING_COMPANY_FIELDS)),
+      settle(countPendingProfiles(), 0),
+      supabase.rpc("admin_training_review_queue"),
+    ]);
+    const items: { kind?: string; owner_id?: string }[] = Array.isArray(queue.data) ? queue.data : [];
+    // Centres à traiter (même règle que le filtre « En attente » de la page) : statut ou document en attente
+    const centers = new Set(
+      items.filter((i) => i.kind === "center" || i.kind === "center_document").map((i) => i.owner_id),
+    );
+    return {
+      "/dashboard/messages": support.count ?? 0,
+      "/dashboard/candidats": profiles ?? 0,
+      "/dashboard/entreprises": companies.count ?? 0,
+      "/dashboard/formation/centres": centers.size,
+      "/dashboard/formation/validation": items.length,
+    };
+  }
   return {};
 }
 
 /**
  * Pastilles du menu (candidat : messages non lus et contrats à signer ;
  * entreprise : messages non lus et candidatures nouvelles ou mises à jour ;
- * centre : réservations en attente + messages non lus, candidatures de formateurs à examiner).
+ * centre : réservations en attente + messages non lus, candidatures de formateurs à examiner ;
+ * admin : messages support non lus, comptes à vérifier, file de validation formation).
  * Recalcul en direct (Realtime) et à chaque changement de page.
  * @returns nombre par URL de menu
  */
 export function useNavCounts(role: Role): Record<string, number> {
-  const enabled = role === "candidate" || role === "company" || role === "center";
+  const enabled = Boolean(role);
   const path = usePathname();
   const [userId, setUserId] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -84,7 +108,10 @@ export function useNavCounts(role: Role): Record<string, number> {
     if (!enabled || !userId) return;
     const onChange = () => refresh(userId);
     const channel = supabase.channel(`nav-counts-${userId}`);
-    if (role === "center") {
+    if (role === "admin" || role === "super_admin") {
+      // Support en direct ; comptes et file de validation recalculés à chaque changement de page
+      channel.on("postgres_changes", { event: "*", schema: "public", table: "support_messages" }, onChange);
+    } else if (role === "center") {
       // Événements filtrés par la RLS : seuls ceux du centre arrivent
       for (const table of ["training_bookings", "training_booking_messages", "trainer_job_applications"]) {
         channel.on("postgres_changes", { event: "*", schema: "public", table }, onChange);
