@@ -26,6 +26,16 @@ import {
   submitProDoc,
   submitSocialSecurity,
 } from "@/lib/candidate/documents";
+import {
+  isSsiapDiploma,
+  needsRenewalProof,
+  SSIAP_HOURS_OPTIONS,
+  SSIAP_HOURS_QUESTION,
+  SSIAP_RENEWAL_TYPES,
+  ssiapAdvice,
+  ssiapExpiry,
+  ssiapPhase,
+} from "@/lib/candidate/ssiap";
 import { logActivity } from "@/lib/supabase/activity";
 import { cn } from "@/lib/utils";
 
@@ -367,12 +377,123 @@ export function SocialSecurityDialog({ open, onOpenChange, candidateId, savedSsn
 
 // ─── Carte CNAPS, diplôme, certification ───────────────────────────────────
 
+/** SSIAP déjà au dossier avec une échéance au moins aussi lointaine ? (une attestation plus récente est acceptée) */
+function isDuplicateSsiap(docs, type, newExpiry) {
+  return docs.some(
+    (d) =>
+      d._category === "diploma" &&
+      String(d.type).toUpperCase() === type.code &&
+      d.status !== "rejected" &&
+      (!d.expires_at || !newExpiry || new Date(d.expires_at) >= newExpiry),
+  );
+}
+
+const EMPTY_SSIAP = { hasProof: "", proofType: "", proofDate: "", proofFile: null, hours: "" };
+
+const ADVICE_CLASS = {
+  danger: "bg-red-500/10 text-red-700 dark:text-red-300",
+  warning: "bg-amber-500/12 text-amber-800 dark:text-amber-200",
+  info: "bg-primary/8 text-foreground",
+};
+
+/**
+ * SSIAP 1/2/3 : dernière attestation si le diplôme a plus de 3 ans, échéance
+ * calculée, question des heures à 6 mois de l'échéance (src/lib/candidate/ssiap.js).
+ */
+function SsiapFields({ obtainedAt, value, onChange }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const set = (patch) => onChange({ ...value, ...patch });
+  const needsProof = needsRenewalProof(obtainedAt);
+  const proofDate = needsProof && value.hasProof === "yes" ? value.proofDate : null;
+  const expiry = obtainedAt ? ssiapExpiry(obtainedAt, proofDate) : null;
+  const phase = ssiapPhase(expiry);
+  const advice = phase === "soon" && !value.hours ? null : ssiapAdvice(expiry, value.hours);
+
+  return (
+    <>
+      {needsProof && (
+        <fieldset className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4">
+          <legend className="sr-only">Dernière attestation</legend>
+          <div className="flex flex-col gap-1">
+            <p className="font-medium text-sm">Dernière attestation de recyclage ou de remise à niveau</p>
+            <p className="text-muted-foreground text-xs">
+              Votre diplôme a plus de 3 ans : l&apos;échéance se calcule à partir de votre dernière attestation.
+            </p>
+          </div>
+          <Segmented
+            label="Avez-vous une attestation ?"
+            value={value.hasProof || null}
+            onChange={(v) => set({ hasProof: v, hours: "" })}
+            options={[
+              { key: "yes", label: "J'en ai une" },
+              { key: "no", label: "Je n'en ai pas" },
+            ]}
+          />
+          {value.hasProof === "yes" && (
+            <>
+              <Segmented
+                label="Type de l'attestation"
+                value={value.proofType || null}
+                onChange={(v) => set({ proofType: v })}
+                options={SSIAP_RENEWAL_TYPES}
+              />
+              <div className="flex flex-col gap-1.5 sm:max-w-xs">
+                <Label htmlFor="ssiap-proof-date">Date de l&apos;attestation</Label>
+                <Input
+                  id="ssiap-proof-date"
+                  type="date"
+                  min={obtainedAt || undefined}
+                  max={today}
+                  value={value.proofDate}
+                  onChange={(e) => set({ proofDate: e.target.value, hours: "" })}
+                />
+              </div>
+              <FilePicker label="Attestation" file={value.proofFile} onChange={(f) => set({ proofFile: f })} pdf />
+            </>
+          )}
+          {value.hasProof === "no" && (
+            <p className="text-muted-foreground text-xs">
+              Vous pouvez continuer : l&apos;échéance est calculée à partir de la date du diplôme.
+            </p>
+          )}
+        </fieldset>
+      )}
+
+      {expiry && (!needsProof || value.hasProof) && (
+        <div className="flex flex-col gap-3">
+          <p className={cn("text-sm", phase === "expired" ? "text-destructive" : "text-muted-foreground")}>
+            {phase === "expired" ? "Échéance dépassée depuis le " : "Échéance : "}
+            <span className="font-medium">{longDate(expiry)}</span> (document le plus récent + 3 ans).
+          </p>
+          {phase === "soon" && (
+            <div className="flex flex-col gap-2">
+              <p className="font-medium text-sm">{SSIAP_HOURS_QUESTION}</p>
+              <Segmented
+                label="Heures en poste SSIAP"
+                value={value.hours || null}
+                onChange={(v) => set({ hours: v })}
+                options={SSIAP_HOURS_OPTIONS}
+              />
+            </div>
+          )}
+          {advice && (
+            <p className={cn("rounded-2xl px-4 py-3 text-sm leading-relaxed", ADVICE_CLASS[advice.tone])}>
+              <span className="font-medium">{advice.label}.</span> {advice.detail}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCategory, isBeginner, onDone }) {
   const [category, setCategory] = useState("cnaps");
   const [typeCode, setTypeCode] = useState("");
   const [file, setFile] = useState(null);
   const [number, setNumber] = useState("");
   const [date, setDate] = useState("");
+  const [ssiap, setSsiap] = useState(EMPTY_SSIAP);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -382,6 +503,7 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
     setFile(null);
     setNumber("");
     setDate("");
+    setSsiap(EMPTY_SSIAP);
   }, [open, initialCategory]);
 
   const cat = proDocCategory(category);
@@ -392,27 +514,70 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
   const expiry = renewal && date ? proDocExpiry(type, date) : null;
   const today = new Date().toISOString().slice(0, 10);
 
+  // SSIAP 1/2/3 : date d'obtention, dernière attestation, échéance, heures en poste
+  const isSsiap = category === "diploma" && isSsiapDiploma(typeCode);
+  const ssiapNeedsProof = isSsiap && needsRenewalProof(date);
+  const ssiapProof = ssiapNeedsProof && ssiap.hasProof === "yes";
+  const ssiapEnd = isSsiap && date ? ssiapExpiry(date, ssiapProof ? ssiap.proofDate || null : null) : null;
+  const ssiapMissing = !isSsiap
+    ? null
+    : !date
+      ? "Indiquez la date d'obtention du diplôme."
+      : date > today
+        ? "La date d'obtention ne peut pas être dans le futur."
+        : ssiapNeedsProof && !ssiap.hasProof
+          ? "Indiquez si vous avez une attestation de recyclage ou de remise à niveau."
+          : ssiapProof && !ssiap.proofType
+            ? "Choisissez le type de l'attestation."
+            : ssiapProof && !ssiap.proofDate
+              ? "Indiquez la date de l'attestation."
+              : ssiapProof && ssiap.proofDate > today
+                ? "La date de l'attestation ne peut pas être dans le futur."
+                : ssiapProof && ssiap.proofDate < date
+                  ? "L'attestation ne peut pas être antérieure au diplôme."
+                  : ssiapProof && !ssiap.proofFile
+                    ? "Ajoutez le fichier de l'attestation."
+                    : ssiapPhase(ssiapEnd) === "soon" && !ssiap.hours
+                      ? "Répondez à la question sur vos heures en poste."
+                      : null;
+
   const missing = !type
     ? `Choisissez ${category === "cnaps" ? "l'activité de la carte" : category === "diploma" ? "le diplôme" : "la certification"}.`
-    : category === "cnaps" && number.length !== 7
-      ? `Saisissez les 7 derniers chiffres du numéro de carte (${number.length}/7).`
-      : dateRequired && !date
-        ? renewal
-          ? `Indiquez la date d'obtention ou du dernier ${renewal.label}.`
-          : "Indiquez la date de fin de validité de la carte."
-        : !file
-          ? "Ajoutez une photo ou un PDF du document."
-          : null;
+    : ssiapMissing
+      ? ssiapMissing
+      : category === "cnaps" && number.length !== 7
+        ? `Saisissez les 7 derniers chiffres du numéro de carte (${number.length}/7).`
+        : dateRequired && !date
+          ? renewal
+            ? `Indiquez la date d'obtention ou du dernier ${renewal.label}.`
+            : "Indiquez la date de fin de validité de la carte."
+          : !file
+            ? "Ajoutez une photo ou un PDF du document."
+            : null;
 
   async function handleSubmit(e) {
     e.preventDefault();
     if (missing) return toast.error(missing);
-    if (isDuplicateProDoc(docs, category, type, date)) {
+    if (isSsiap ? isDuplicateSsiap(docs, type, ssiapEnd) : isDuplicateProDoc(docs, category, type, date)) {
       return toast.error("Ce document est déjà dans votre dossier.");
     }
     setBusy(true);
     try {
-      await submitProDoc({ candidateId, category, type, file, number, date: date || null });
+      await submitProDoc({
+        candidateId,
+        category,
+        type,
+        file,
+        number,
+        date: isSsiap ? null : date || null,
+        ssiap: isSsiap
+          ? {
+              obtainedAt: date,
+              renewal: ssiapProof ? { type: ssiap.proofType, date: ssiap.proofDate, file: ssiap.proofFile } : null,
+              hours: ssiapPhase(ssiapEnd) === "soon" ? ssiap.hours : null,
+            }
+          : null,
+      });
       logActivity(candidateId, "submit_prodoc", { category, type: type.code });
       toast.success("Document envoyé.", {
         description:
@@ -447,6 +612,7 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
               setCategory(v);
               setTypeCode("");
               setDate("");
+              setSsiap(EMPTY_SSIAP);
             }}
             options={PRO_DOC_CATEGORIES.map((c) => ({ key: c.key, label: c.short }))}
           />
@@ -457,6 +623,7 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
               onValueChange={(v) => {
                 setTypeCode(v);
                 setDate("");
+                setSsiap(EMPTY_SSIAP);
               }}
             >
               <SelectTrigger id="prodoc-type" className="w-full">
@@ -488,7 +655,22 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
               />
             </div>
           )}
-          {type?.validity_years ? (
+          {isSsiap && (
+            <div className="flex flex-col gap-1.5 sm:max-w-xs">
+              <Label htmlFor="ssiap-obtained">Date d&apos;obtention du diplôme</Label>
+              <Input
+                id="ssiap-obtained"
+                type="date"
+                max={today}
+                value={date}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setSsiap((v) => ({ ...v, hours: "" }));
+                }}
+              />
+            </div>
+          )}
+          {type?.validity_years && !isSsiap ? (
             <div className="flex flex-col gap-1.5 sm:max-w-xs">
               <Label htmlFor="prodoc-date">
                 {renewal ? (
@@ -524,7 +706,8 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
               )}
             </div>
           ) : null}
-          <FilePicker label="Document" file={file} onChange={setFile} pdf />
+          <FilePicker label={isSsiap ? "Diplôme" : "Document"} file={file} onChange={setFile} pdf />
+          {isSsiap && date && date <= today && <SsiapFields obtainedAt={date} value={ssiap} onChange={setSsiap} />}
           {missing && <p className="text-muted-foreground text-sm">{missing}</p>}
           <SubmitButton busy={busy} disabled={!!missing}>
             Envoyer pour vérification

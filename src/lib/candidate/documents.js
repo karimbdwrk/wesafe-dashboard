@@ -9,6 +9,7 @@
 import { CERTIFICATIONS as CERTIFICATIONS_CONST } from "@/constants/certifications";
 import { CNAPS_CARDS } from "@/constants/cnapscards";
 import { DIPLOMAS as DIPLOMAS_CONST } from "@/constants/diplomas";
+import { ssiapExpiry } from "@/lib/candidate/ssiap";
 import { parseStorageUrl } from "@/lib/storage/signed-url";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -162,6 +163,10 @@ export async function submitSocialSecurity({ candidateId, type, file, ssn }) {
   if (error) throw error;
 }
 
+/** Date locale au format AAAA-MM-JJ (toISOString décalerait d'un jour en France). */
+const toIsoDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 const addYears = (date, years) => {
   const d = new Date(date);
   d.setFullYear(d.getFullYear() + years);
@@ -188,21 +193,40 @@ export function isDuplicateProDoc(docs, category, type, date) {
   );
 }
 
-export async function submitProDoc({ candidateId, category, type, file, number, date }) {
+/**
+ * @param ssiap SSIAP 1/2/3 : { obtainedAt, renewal: { type, date, file } | null, hours } —
+ *   échéance = document le plus récent + 3 ans (recalculée en base)
+ */
+export async function submitProDoc({ candidateId, category, type, file, number, date, ssiap }) {
   const cat = proDocCategory(category);
-  const url = await upload(
-    PRO_BUCKET,
-    `${candidateId}/${category}_${type.code}_${Date.now()}.${extensionOf(file)}`,
-    file,
-  );
-  const expiry = proDocExpiry(type, date);
+  const stamp = Date.now();
+  const [url, renewalUrl] = await Promise.all([
+    upload(PRO_BUCKET, `${candidateId}/${category}_${type.code}_${stamp}.${extensionOf(file)}`, file),
+    ssiap?.renewal
+      ? upload(
+          PRO_BUCKET,
+          `${candidateId}/${category}_${type.code}_${ssiap.renewal.type}_${stamp}.${extensionOf(ssiap.renewal.file)}`,
+          ssiap.renewal.file,
+        )
+      : null,
+  ]);
+  const expiry = ssiap ? ssiapExpiry(ssiap.obtainedAt, ssiap.renewal?.date) : proDocExpiry(type, date);
   const row = {
     user_id: candidateId,
     type: type.code,
-    expires_at: expiry ? expiry.toISOString().slice(0, 10) : null,
+    expires_at: expiry ? toIsoDate(expiry) : null,
     document_url: url,
     status: "pending",
     ...(category === "cnaps" ? { number: number.trim() } : {}),
+    ...(ssiap
+      ? {
+          obtained_at: ssiap.obtainedAt,
+          renewal_type: ssiap.renewal?.type ?? null,
+          renewal_date: ssiap.renewal?.date ?? null,
+          renewal_document_url: renewalUrl,
+          ssiap_hours: ssiap.hours ?? null,
+        }
+      : {}),
   };
   const { error } = await supabase.from(cat.table).insert(row);
   if (error) throw error;
@@ -231,8 +255,10 @@ export async function deleteProDoc(doc) {
     .select("id");
   if (error) throw error;
   if (!data?.length) throw new Error("Suppression refusée.");
-  const file = parseStorageUrl(doc.document_url);
-  if (file) await supabase.storage.from(file.bucket).remove([file.path]);
+  for (const url of [doc.document_url, doc.renewal_document_url]) {
+    const file = parseStorageUrl(url);
+    if (file) await supabase.storage.from(file.bucket).remove([file.path]);
+  }
 }
 
 export async function saveJobCategories(candidateId, jobIds) {

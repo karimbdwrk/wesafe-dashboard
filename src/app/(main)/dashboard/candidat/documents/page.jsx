@@ -45,6 +45,7 @@ import { DIPLOMAS, getDiplomaLabel } from "@/constants/diplomas";
 import { currentCandidateId, DOCUMENT_STATUS, documentStatus, fetchMyDocuments } from "@/lib/candidate/candidate";
 import { deleteProDoc, fetchSavedSsn, saveJobCategories } from "@/lib/candidate/documents";
 import { getJobDocumentChecklist, getSuggestedJobs } from "@/lib/candidate/job-documents";
+import { isSsiapDiploma, renewalTypeLabel, ssiapAdvice } from "@/lib/candidate/ssiap";
 import { openStorageFile } from "@/lib/storage/signed-url";
 import { logActivity } from "@/lib/supabase/activity";
 import { formatDate } from "@/lib/training/training";
@@ -118,6 +119,12 @@ function expiry(date) {
   if (days <= 60) return { tone: "warning", text: `Expire le ${formatDate(date)}` };
   return { tone: null, text: `Expire le ${formatDate(date)}` };
 }
+
+const ADVICE_TEXT = {
+  danger: "text-red-600 dark:text-red-400",
+  warning: "text-amber-600 dark:text-amber-400",
+  info: "text-primary",
+};
 
 const EXPIRY_CLASS = {
   danger: "text-red-600 dark:text-red-400",
@@ -491,6 +498,10 @@ export default function CandidateDocumentsPage() {
                   const status = documentStatus(d.status);
                   const tile = STATUS_TILE[status];
                   const exp = expiry(d.expires_at);
+                  const advice =
+                    d._category === "diploma" && isSsiapDiploma(d.type)
+                      ? ssiapAdvice(d.expires_at, d.ssiap_hours)
+                      : null;
                   return (
                     <li key={`${d._category}:${d.id}`} className="flex items-center gap-3.5 px-4 py-3.5">
                       <span
@@ -511,6 +522,15 @@ export default function CandidateDocumentsPage() {
                             </span>
                           )}
                         </p>
+                        {d.renewal_type && d.renewal_date && (
+                          <p className="text-muted-foreground text-xs">
+                            Dernière attestation : {renewalTypeLabel(d.renewal_type)?.toLowerCase()} du{" "}
+                            {formatDate(d.renewal_date)}
+                          </p>
+                        )}
+                        {advice && (
+                          <p className={cn("mt-0.5 font-medium text-xs", ADVICE_TEXT[advice.tone])}>{advice.label}</p>
+                        )}
                         <StatusPill map={DOCUMENT_STATUS} status={status} className="mt-1.5" />
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5">

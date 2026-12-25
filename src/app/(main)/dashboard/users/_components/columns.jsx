@@ -9,6 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  isSsiapDiploma,
+  needsRenewalProof,
+  renewalTypeLabel,
+  SSIAP_HOURS_OPTIONS,
+  ssiapAdvice,
+} from "@/lib/candidate/ssiap";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 import {
@@ -792,6 +799,16 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
     if (!open) setSignedUrl("");
   }, [open, doc.document_url]);
 
+  // SSIAP : dernière attestation de recyclage / remise à niveau (même bucket)
+  const [renewalUrl, setRenewalUrl] = useState("");
+  useEffect(() => {
+    if (open && doc.renewal_document_url) getSignedUrl(doc.renewal_document_url).then(setRenewalUrl);
+    if (!open) setRenewalUrl("");
+  }, [open, doc.renewal_document_url]);
+  const ssiap = tableName === "user_diplomas" && isSsiapDiploma(doc.type);
+  const advice = ssiap ? ssiapAdvice(doc.expires_at, doc.ssiap_hours) : null;
+  const hoursAnswer = SSIAP_HOURS_OPTIONS.find((o) => o.key === doc.ssiap_hours)?.label;
+
   const handleUpdate = async () => {
     const { error } = await supabase.from(tableName).update({ status }).eq("id", doc.id);
     if (error) {
@@ -819,8 +836,27 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
             expiryFact(doc.expires_at),
             doc.obtained_at ? { label: "Obtenu le", value: frDate(doc.obtained_at) } : null,
             doc.issued_at ? { label: "Délivré le", value: frDate(doc.issued_at) } : null,
+            hoursAnswer ? { label: "1 607 h sur 36 mois", value: hoursAnswer } : null,
           ]}
         />
+        {ssiap && doc.renewal_document_url && (
+          <DocumentPreview
+            url={renewalUrl}
+            kind={fileKind(doc.renewal_document_url)}
+            loading={!renewalUrl}
+            caption={`${renewalTypeLabel(doc.renewal_type) ?? "Attestation"} du ${frDate(doc.renewal_date)}`}
+          />
+        )}
+        {ssiap && doc.obtained_at && !doc.renewal_document_url && needsRenewalProof(doc.obtained_at) && (
+          <ReviewNote tone="warning">
+            Diplôme de plus de 3 ans envoyé sans attestation de recyclage ou de remise à niveau.
+          </ReviewNote>
+        )}
+        {advice && (
+          <ReviewNote tone={advice.tone === "info" ? "info" : "warning"}>
+            {advice.label}. {advice.detail}
+          </ReviewNote>
+        )}
         <DecisionPicker
           value={status}
           onChange={setStatus}

@@ -216,7 +216,8 @@ export async function fetchMyDocuments(candidateId) {
       .order("created_at", { ascending: false }),
     supabase
       .from("user_diplomas")
-      .select("id, type, status, obtained_at, expires_at, document_url, created_at")
+      // Toutes les colonnes : celles du recyclage SSIAP n'existent qu'après la migration 20270126090000
+      .select("*")
       .eq("user_id", candidateId)
       .order("created_at", { ascending: false }),
     supabase
