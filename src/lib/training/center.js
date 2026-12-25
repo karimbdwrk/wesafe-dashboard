@@ -309,13 +309,20 @@ export async function createMyCenter({
   // L'email de bienvenue part de la base à l'insertion de cette notification (send-training-email)
 }
 
-export const formatSiret = (s = "") =>
-  s
-    .replace(/\D/g, "")
-    .replace(/^(\d{3})(\d{3})(\d{3})(\d{0,5}).*/, "$1 $2 $3 $4")
-    .trim();
-export const formatNda = (s = "") =>
-  s
-    .replace(/\D/g, "")
-    .replace(/^(\d{2})(\d{2})(\d{0,7}).*/, "$1 $2 $3")
-    .trim();
+/** Chiffres regroupés au fil de la saisie (« 12345 » → « 123 45 » pour [3, 3…]). */
+function groupDigits(s, groups) {
+  const digits = String(s ?? "").replace(/\D/g, "");
+  const parts = [];
+  let i = 0;
+  for (const size of groups) {
+    if (i >= digits.length) break;
+    parts.push(digits.slice(i, i + size));
+    i += size;
+  }
+  return parts.join(" ");
+}
+
+/** SIRET lisible, même incomplet : « 123 456 789 00012 ». */
+export const formatSiret = (s = "") => groupDigits(s, [3, 3, 3, 5]);
+/** NDA lisible, même incomplet : « 84 69 1234569 » (région, département, numéro). */
+export const formatNda = (s = "") => groupDigits(s, [2, 2, 7]);

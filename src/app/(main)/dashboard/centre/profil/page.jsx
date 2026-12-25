@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { LogoUploader } from "@/app/(main)/dashboard/_components/logo-uploader";
 import { FormActions, PageSkeleton, StatusBanner, StatusPill } from "@/app/(main)/dashboard/_components/space-ui";
+import { DigitsInput } from "@/components/digits-input";
 import { PhoneInput } from "@/components/phone-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,8 +89,6 @@ export default function CenterProfilePage() {
   // SIRET et NDA ont servi à la vérification : un centre vérifié passe par le support.
   const identityLocked = center?.status === "verified";
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const digits = (key, max) => (e) =>
-    setForm((f) => ({ ...f, [key]: e.target.value.replace(/\D/g, "").slice(0, max) }));
 
   const dirty = JSON.stringify([form, address]) !== saved;
   const banner = centerBanner(center, documents);
@@ -280,13 +279,13 @@ export default function CenterProfilePage() {
                   SIRET
                   {identityLocked && <Lock className="size-3 text-muted-foreground" aria-label="Verrouillé" />}
                 </Label>
-                <Input
+                <DigitsInput
                   id="siret"
-                  inputMode="numeric"
-                  className="tabular-nums"
-                  placeholder="14 chiffres"
-                  value={identityLocked ? formatSiret(form.siret) : form.siret}
-                  onChange={digits("siret", 14)}
+                  placeholder="123 456 789 00012"
+                  value={form.siret}
+                  format={formatSiret}
+                  maxDigits={14}
+                  onChange={(siret) => setForm((f) => ({ ...f, siret }))}
                   disabled={identityLocked}
                 />
               </div>
@@ -295,13 +294,13 @@ export default function CenterProfilePage() {
                   Déclaration d&apos;activité (NDA)
                   {identityLocked && <Lock className="size-3 text-muted-foreground" aria-label="Verrouillé" />}
                 </Label>
-                <Input
+                <DigitsInput
                   id="nda"
-                  inputMode="numeric"
-                  className="tabular-nums"
-                  placeholder="11 chiffres"
-                  value={identityLocked ? formatNda(form.nda_number) : form.nda_number}
-                  onChange={digits("nda_number", 11)}
+                  placeholder="11 75 1234567"
+                  value={form.nda_number}
+                  format={formatNda}
+                  maxDigits={11}
+                  onChange={(nda_number) => setForm((f) => ({ ...f, nda_number }))}
                   disabled={identityLocked}
                 />
               </div>

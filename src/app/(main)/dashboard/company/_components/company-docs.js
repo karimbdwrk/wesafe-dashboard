@@ -1,3 +1,5 @@
+import { formatSiret as formatSiretDigits } from "@/lib/training/center";
+
 /*
  * Documents de l'entreprise (K-BIS, signature, tampon) et état du compte,
  * partagés par « Mon entreprise » et « Mes documents ».
@@ -90,6 +92,5 @@ export function companyBanner(company) {
 }
 
 export function formatSiret(value) {
-  const digits = (value ?? "").replace(/\D/g, "").slice(0, 14);
-  return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,5})$/, (_, a, b, c, d) => [a, b, c, d].filter(Boolean).join(" "));
+  return formatSiretDigits(value);
 }

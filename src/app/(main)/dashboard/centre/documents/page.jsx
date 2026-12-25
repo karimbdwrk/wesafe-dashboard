@@ -60,6 +60,16 @@ function statusText(doc) {
   }
 }
 
+/** Message d'erreur sous un champ, dans le style du site. */
+function FieldError({ id, children }) {
+  return (
+    <p id={id} role="alert" className="flex items-start gap-1.5 text-destructive text-sm">
+      <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 /** Formulaire d'envoi d'un document (fichier + dates selon le type). */
 function UploadForm({ def, center, current, onDone, onCancel }) {
   const [file, setFile] = useState(null);
@@ -70,6 +80,17 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
   const inputRef = useRef(null);
 
   const error = validateDocumentInput(def, { file, issuedAt, expiresAt });
+  // Erreurs par champ, chacune sous son champ (pas de bulle du navigateur) :
+  // les dates sont vérifiées avec un fichier fictif valide, le fichier avec des dates valides
+  const dateError = validateDocumentInput(def, { file: { type: "application/pdf", size: 1 }, issuedAt, expiresAt });
+  const errors = {
+    file: file ? validateDocumentInput({}, { file }) : "Choisissez un fichier.",
+    issued: /émission|moins de/.test(dateError) ? dateError : "",
+    expires: /fin de validité/.test(dateError) ? dateError : "",
+  };
+  // Une date saisie est vérifiée tout de suite ; un champ vide, à l'envoi
+  const filled = { file, issued: issuedAt, expires: expiresAt };
+  const showError = (field) => Boolean(errors[field] && (touched || filled[field]));
   const today = new Date().toISOString().slice(0, 10);
 
   async function handleSubmit(e) {
@@ -89,7 +110,7 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-2xl bg-muted/50 p-4">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 rounded-2xl bg-muted/50 p-4">
       <input
         ref={inputRef}
         id={`file-${def.code}`}
@@ -127,7 +148,7 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="flex items-center gap-3 rounded-xl border-2 border-border/70 border-dashed bg-card/60 p-3 text-left outline-none transition-[background-color,transform] duration-150 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99] active:duration-0"
+          className={`flex items-center gap-3 rounded-xl border-2 border-dashed bg-card/60 p-3 text-left ${showError("file") ? "border-destructive/60" : "border-border/70"} outline-none transition-[background-color,transform] duration-150 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99] active:duration-0`}
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <FileUp className="size-4" aria-hidden="true" />
@@ -138,6 +159,7 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
           </span>
         </button>
       )}
+      {showError("file") && <FieldError>{errors.file}</FieldError>}
       {(def.needsIssuedAt || def.needsExpiresAt) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {def.needsIssuedAt && (
@@ -149,7 +171,10 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
                 max={today}
                 value={issuedAt}
                 onChange={(e) => setIssuedAt(e.target.value)}
+                aria-invalid={showError("issued") || undefined}
+                aria-describedby={showError("issued") ? `issued-${def.code}-error` : undefined}
               />
+              {showError("issued") && <FieldError id={`issued-${def.code}-error`}>{errors.issued}</FieldError>}
             </div>
           )}
           {def.needsExpiresAt && (
@@ -161,15 +186,13 @@ function UploadForm({ def, center, current, onDone, onCancel }) {
                 min={today}
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
+                aria-invalid={showError("expires") || undefined}
+                aria-describedby={showError("expires") ? `expires-${def.code}-error` : undefined}
               />
+              {showError("expires") && <FieldError id={`expires-${def.code}-error`}>{errors.expires}</FieldError>}
             </div>
           )}
         </div>
-      )}
-      {touched && error && (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
       )}
       {current?.status === "pending" && (
         <p className="text-muted-foreground text-xs">Le document en attente sera remplacé par celui-ci.</p>
