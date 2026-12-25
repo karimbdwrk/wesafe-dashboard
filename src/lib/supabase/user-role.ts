@@ -41,3 +41,50 @@ export function clearUserRoleCookie() {
 export function homeForRole(role: UserRole): string {
   return role === "center" ? "/dashboard/centre" : "/dashboard/default";
 }
+
+/**
+ * Session locale d'un compte qui n'existe plus (supprimé de Supabase Auth, ou
+ * sans rôle, ou statut `deleted`) : la session reste dans le localStorage, le
+ * site affichait « Mon compte » et renvoyait le dashboard vers l'accueil sans
+ * déconnecter. Vérifie auprès du serveur et ferme la session locale dans ce
+ * cas. Une erreur réseau ne déconnecte pas (doute = on garde la session).
+ * Une seule vérification par compte et par chargement de page.
+ * @returns true si la session a été fermée.
+ */
+const orphanChecks = new Map<string, Promise<boolean>>();
+
+export function dropOrphanSession(userId: string): Promise<boolean> {
+  let check = orphanChecks.get(userId);
+  if (!check) {
+    check = isOrphanAccount(userId).then(async (orphan) => {
+      if (!orphan) return false;
+      clearUserRoleCookie();
+      await supabase.auth.signOut({ scope: "local" });
+      return true;
+    });
+    orphanChecks.set(userId, check);
+  }
+  return check;
+}
+
+async function isOrphanAccount(userId: string): Promise<boolean> {
+  // getUser interroge le serveur : compte supprimé ou jeton révoqué → 401 / 403
+  const { error: userError } = await supabase.auth.getUser();
+  if (userError) {
+    const status = (userError as { status?: number }).status;
+    return status === 401 || status === 403;
+  }
+  const results = await Promise.all([
+    supabase.from("profiles").select("profile_status").eq("id", userId).maybeSingle(),
+    supabase.from("admins").select("role").eq("id", userId).maybeSingle(),
+    supabase.from("companies").select("company_status").eq("id", userId).maybeSingle(),
+    supabase.from("training_centers").select("status").eq("id", userId).maybeSingle(),
+  ]);
+  if (results.some((r) => r.error)) return false;
+  const [profile, admin, company, center] = results.map((r) => r.data as Record<string, string> | null);
+  if (admin) return false;
+  if (profile) return profile.profile_status === "deleted";
+  if (company) return company.company_status === "deleted";
+  if (center) return center.status === "deleted";
+  return true;
+}

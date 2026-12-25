@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { WesafeLogo } from "@/components/wesafe-logo";
 import { persistPreference } from "@/lib/preferences/preferences-storage";
+import { dropOrphanSession } from "@/lib/supabase/user-role";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 import { supabase } from "../lib/supabase/supabaseClient";
@@ -65,6 +66,8 @@ export function Header() {
     const checkSession = async () => {
       const { data } = await supabase.auth.getSession();
       setSession(data.session);
+      // Compte supprimé ou sans rôle : la session locale est fermée (l'écouteur remet session à null)
+      if (data.session) dropOrphanSession(data.session.user.id);
     };
     checkSession();
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
