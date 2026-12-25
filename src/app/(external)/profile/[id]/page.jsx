@@ -29,6 +29,7 @@ import { getCategoryLabel } from "@/constants/categories";
 import { CERTIFICATIONS } from "@/constants/certifications";
 import { CNAPS_CARDS } from "@/constants/cnapscards";
 import { DIPLOMAS } from "@/constants/diplomas";
+import { HOBO_EMPLOYER_NOTE, hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -261,6 +262,18 @@ function StatusChip({ status, expired }) {
 }
 
 function DocRow({ kind, doc, icon }) {
+  // H0B0 : formation, recyclage seulement conseillé (jamais « Expiré »), habilitation par l'employeur
+  if (kind === "cert" && isHoboCertification(doc.type)) {
+    const hobo = hoboInfo(doc);
+    return (
+      <Row
+        icon={icon}
+        label={hobo.title}
+        value={[hobo.training, hobo.recycle, HOBO_EMPLOYER_NOTE].filter(Boolean).join(" · ")}
+        trailing={<StatusChip status={doc.status} />}
+      />
+    );
+  }
   const expired = isExpired(doc.expires_at);
   const details = [
     doc.number ? `N° ${doc.number}` : null,

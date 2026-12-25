@@ -28,6 +28,7 @@ import {
   submitProDoc,
   submitSocialSecurity,
 } from "@/lib/candidate/documents";
+import { dmy, HOBO_EMPLOYER_NOTE, hoboRecycleDate, isHoboCertification } from "@/lib/candidate/hobo";
 import {
   isSsiapDiploma,
   needsRenewalProof,
@@ -588,10 +589,12 @@ export function ProDocDialog({
   const [number, setNumber] = useState("");
   const [date, setDate] = useState("");
   const [ssiap, setSsiap] = useState(EMPTY_SSIAP);
+  const [employerFile, setEmployerFile] = useState(null); // H0B0 : titre d'habilitation (facultatif)
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setEmployerFile(null);
     const start = initialCategory ?? "cnaps";
     setCategory(start);
     // Document précis demandé (colonne Métiers) : présélectionné s'il existe dans la liste
@@ -621,6 +624,16 @@ export function ProDocDialog({
   const sstNeedsProof = isSst && sstNeedsMac(date);
   const sstProof = sstNeedsProof && ssiap.hasProof === "yes";
   const sstEnd = isSst && date ? sstExpiry(date, sstProof ? ssiap.proofDate || null : null) : null;
+  // H0B0 : formation (attestation + date de fin) ; recyclage conseillé = formation + 3 ans
+  const isHobo = category === "certification" && isHoboCertification(typeCode);
+  const hoboRecycle = isHobo && date ? hoboRecycleDate(date) : null;
+  const hoboMissing = !isHobo
+    ? null
+    : !date
+      ? "Indiquez la date de fin de formation."
+      : date > today
+        ? "La date de fin de formation ne peut pas être dans le futur."
+        : null;
   const sstMissing = !isSst
     ? null
     : !date
@@ -662,8 +675,8 @@ export function ProDocDialog({
 
   const missing = !type
     ? `Choisissez ${category === "cnaps" ? "l'activité de la carte" : category === "diploma" ? "le diplôme" : "la certification"}.`
-    : ssiapMissing || sstMissing
-      ? ssiapMissing || sstMissing
+    : ssiapMissing || sstMissing || hoboMissing
+      ? ssiapMissing || sstMissing || hoboMissing
       : category === "cnaps" && number.length !== 7
         ? `Saisissez les 7 derniers chiffres du numéro de carte (${number.length}/7).`
         : dateRequired && !date
@@ -693,7 +706,7 @@ export function ProDocDialog({
         type,
         file,
         number,
-        date: isSsiap || isSst ? null : date || null,
+        date: isSsiap || isSst || isHobo ? null : date || null,
         ssiap: isSsiap
           ? {
               obtainedAt: date,
@@ -704,6 +717,7 @@ export function ProDocDialog({
         sst: isSst
           ? { obtainedAt: date, mac: sstProof ? { date: ssiap.proofDate, file: ssiap.proofFile } : null }
           : null,
+        hobo: isHobo ? { trainingDate: date, employerFile } : null,
       });
       logActivity(candidateId, "submit_prodoc", { category, type: type.code });
       toast.success("Document envoyé.", {
@@ -782,10 +796,14 @@ export function ProDocDialog({
               />
             </div>
           )}
-          {(isSsiap || isSst) && (
+          {(isSsiap || isSst || isHobo) && (
             <div className="flex flex-col gap-1.5 sm:max-w-xs">
               <Label htmlFor="ssiap-obtained">
-                {isSst ? "Date d'obtention du certificat" : "Date d'obtention du diplôme"}
+                {isHobo
+                  ? "Date de fin de formation"
+                  : isSst
+                    ? "Date d'obtention du certificat"
+                    : "Date d'obtention du diplôme"}
               </Label>
               <Input
                 id="ssiap-obtained"
@@ -799,7 +817,7 @@ export function ProDocDialog({
               />
             </div>
           )}
-          {type?.validity_years && !isSsiap && !isSst ? (
+          {type?.validity_years && !isSsiap && !isSst && !isHobo ? (
             <div className="flex flex-col gap-1.5 sm:max-w-xs">
               <Label htmlFor="prodoc-date">
                 {renewal ? (
@@ -850,13 +868,41 @@ export function ProDocDialog({
               );
             })()}
           <FilePicker
-            label={category === "diploma" ? "Diplôme" : isSst ? "Certificat SST" : "Document"}
+            label={
+              category === "diploma"
+                ? "Diplôme"
+                : isSst
+                  ? "Certificat SST"
+                  : isHobo
+                    ? "Attestation ou avis après formation"
+                    : "Document"
+            }
             file={file}
             onChange={setFile}
             pdf
           />
           {isSsiap && date && date <= today && <SsiapFields obtainedAt={date} value={ssiap} onChange={setSsiap} />}
           {isSst && date && date <= today && <SstFields obtainedAt={date} value={ssiap} onChange={setSsiap} />}
+          {isHobo && (
+            <>
+              <FilePicker
+                label="Titre d'habilitation délivré par un employeur (facultatif)"
+                file={employerFile}
+                onChange={setEmployerFile}
+                pdf
+              />
+              {hoboRecycle && date <= today && (
+                <p className="text-muted-foreground text-sm">
+                  Recyclage conseillé le <span className="font-medium text-foreground">{dmy(hoboRecycle)}</span> (date
+                  de formation + 3 ans).
+                </p>
+              )}
+              <p className="rounded-2xl bg-muted/60 px-4 py-3 text-muted-foreground text-xs leading-relaxed">
+                La formation H0B0 ne vaut pas habilitation : {HOBO_EMPLOYER_NOTE.charAt(0).toLowerCase()}
+                {HOBO_EMPLOYER_NOTE.slice(1)}. Les entreprises verront cette mention sur votre profil.
+              </p>
+            </>
+          )}
           {missing && <p className="text-muted-foreground text-sm">{missing}</p>}
           <SubmitButton busy={busy} disabled={!!missing}>
             Envoyer pour vérification

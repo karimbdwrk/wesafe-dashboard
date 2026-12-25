@@ -55,6 +55,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Skeleton } from "@/components/ui/skeleton";
 import { CATEGORY } from "@/constants/categories";
 import { formatSalary } from "@/constants/salary";
+import { HOBO_EMPLOYER_NOTE, hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
 import { canGenerateContracts, canMessageCandidates } from "@/lib/company-plans";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -609,14 +610,28 @@ function CandidateProfileSheet({ open, onClose, profile }) {
             {!loadingDocs && certifications.length > 0 && (
               <div className="rounded-xl border bg-card p-4">
                 <ProfileSectionHeader icon={Award} title="Certifications" iconColor="#16a34a" iconBg="#dcfce7" />
-                {certifications.map((c) => (
-                  <DocCard
-                    key={c.id}
-                    title={CERT_LABELS[c.type] ?? c.type}
-                    expiresAt={c.expires_at}
-                    status={c.status}
-                  />
-                ))}
+                {certifications.map((c) => {
+                  // H0B0 : formation, recyclage conseillé (jamais « Expiré »), habilitation par l'employeur
+                  if (isHoboCertification(c.type)) {
+                    const hobo = hoboInfo(c);
+                    return (
+                      <DocCard
+                        key={c.id}
+                        title={hobo.title}
+                        subtitle={[hobo.training, hobo.recycle, HOBO_EMPLOYER_NOTE].filter(Boolean).join(" · ")}
+                        status={c.status}
+                      />
+                    );
+                  }
+                  return (
+                    <DocCard
+                      key={c.id}
+                      title={CERT_LABELS[c.type] ?? c.type}
+                      expiresAt={c.expires_at}
+                      status={c.status}
+                    />
+                  );
+                })}
               </div>
             )}
 

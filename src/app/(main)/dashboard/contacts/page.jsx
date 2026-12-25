@@ -37,6 +37,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { HOBO_EMPLOYER_NOTE, hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
 import { docDisplayLabel, getJobDocumentChecklist, requiredDocCodes } from "@/lib/candidate/job-documents";
 import { canUseDirectory } from "@/lib/company-plans";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -201,14 +202,30 @@ function ContactDetail({ contact, docs, onRemove }) {
       {otherDocs.length > 0 && (
         <DetailSection title="Autres documents">
           <ul className="divide-y divide-border/60">
-            {otherDocs.map((d) => (
-              <DocLine
-                key={d.id}
-                label={docDisplayLabel(d)}
-                map={VERIFICATION}
-                status={d.expires_at && new Date(d.expires_at) <= new Date() ? "expired" : d.status}
-              />
-            ))}
+            {otherDocs.map((d) => {
+              // H0B0 : formation (jamais « Expiré »), titre d'habilitation à délivrer par l'employeur
+              const hobo = d._category === "certification" && isHoboCertification(d.type) ? hoboInfo(d) : null;
+              return (
+                <DocLine
+                  key={d.id}
+                  label={
+                    hobo ? (
+                      <>
+                        {hobo.title}
+                        <span className="block text-muted-foreground text-xs">
+                          {[hobo.training, hobo.recycle].filter(Boolean).join(" · ")}
+                        </span>
+                        <span className="block text-muted-foreground text-xs">{HOBO_EMPLOYER_NOTE}</span>
+                      </>
+                    ) : (
+                      docDisplayLabel(d)
+                    )
+                  }
+                  map={VERIFICATION}
+                  status={!hobo && d.expires_at && new Date(d.expires_at) <= new Date() ? "expired" : d.status}
+                />
+              );
+            })}
           </ul>
         </DetailSection>
       )}
@@ -277,7 +294,7 @@ export default function ContactsPage() {
         const [cnaps, diplomas, certs] = await Promise.all([
           supabase.from("user_cnaps_cards").select(cols).in("user_id", ids),
           supabase.from("user_diplomas").select(cols).in("user_id", ids),
-          supabase.from("user_certifications").select(cols).in("user_id", ids),
+          supabase.from("user_certifications").select(`${cols}, issued_at`).in("user_id", ids),
         ]);
         const byUser = {};
         const push = (data, category) => {

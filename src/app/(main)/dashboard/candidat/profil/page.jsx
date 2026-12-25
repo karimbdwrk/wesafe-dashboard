@@ -42,6 +42,7 @@ import {
   PROFILE_STATUS,
   updateMyPreference,
 } from "@/lib/candidate/candidate";
+import { hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
 import { candidateChecklist, phoneToInput, uploadMyAvatar } from "@/lib/candidate/profile";
 import { useSignedUrl } from "@/lib/storage/signed-url";
 import { formatDate } from "@/lib/training/training";
@@ -588,13 +589,18 @@ export default function CandidateProfilePage() {
               ) : (
                 proDocs.map((d) => {
                   const status = documentStatus(d.status);
+                  // H0B0 : formation, recyclage seulement conseillé
+                  const hobo = d.kind === "Certificat" && isHoboCertification(d.type) ? hoboInfo(d) : null;
                   return (
                     <ListRow
                       key={`${d.kind}-${d.id}`}
                       icon={BadgeCheck}
                       iconTone={TILE_TONE[status]}
-                      title={d.label}
-                      subtitle={[d.kind, d.expires_at && `Expire le ${formatDate(d.expires_at)}`]
+                      title={hobo ? hobo.title : d.label}
+                      subtitle={(hobo
+                        ? [hobo.training, hobo.recycle]
+                        : [d.kind, d.expires_at && `Expire le ${formatDate(d.expires_at)}`]
+                      )
                         .filter(Boolean)
                         .join(" · ")}
                     >

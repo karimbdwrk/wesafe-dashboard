@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { HOBO_EMPLOYER_NOTE, hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
 import {
   isSsiapDiploma,
   needsRenewalProof,
@@ -806,6 +807,13 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
     if (open && doc.renewal_document_url) getSignedUrl(doc.renewal_document_url).then(setRenewalUrl);
     if (!open) setRenewalUrl("");
   }, [open, doc.renewal_document_url]);
+  // H0B0 : titre d'habilitation d'un employeur (facultatif)
+  const [employerUrl, setEmployerUrl] = useState("");
+  useEffect(() => {
+    if (open && doc.employer_title_url) getSignedUrl(doc.employer_title_url).then(setEmployerUrl);
+    if (!open) setEmployerUrl("");
+  }, [open, doc.employer_title_url]);
+  const hobo = tableName === "user_certifications" && isHoboCertification(doc.type) ? hoboInfo(doc) : null;
   const ssiap = tableName === "user_diplomas" && isSsiapDiploma(doc.type);
   const sst = tableName === "user_certifications" && isSstCertification(doc.type);
   const advice = ssiap ? ssiapAdvice(doc.expires_at, doc.ssiap_hours) : sst ? sstAdvice(doc.expires_at) : null;
@@ -827,7 +835,7 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ReviewContent
         icon={FileText}
-        title={doc.type || PRO_DOC_KIND[tableName] || "Document"}
+        title={hobo ? hobo.title : doc.type || PRO_DOC_KIND[tableName] || "Document"}
         subtitle={joinParts(ownerName, PRO_DOC_KIND[tableName])}
         onSave={handleUpdate}
       >
@@ -835,9 +843,13 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
         <FactList
           items={[
             doc.number ? { label: "Numéro", value: doc.number } : null,
-            expiryFact(doc.expires_at),
+            hobo ? null : expiryFact(doc.expires_at),
             doc.obtained_at ? { label: "Obtenu le", value: frDate(doc.obtained_at) } : null,
-            doc.issued_at ? { label: "Délivré le", value: frDate(doc.issued_at) } : null,
+            doc.issued_at && !hobo ? { label: "Délivré le", value: frDate(doc.issued_at) } : null,
+            hobo && doc.issued_at ? { label: "Fin de formation", value: frDate(doc.issued_at) } : null,
+            hobo?.recycle
+              ? { label: "Recyclage conseillé", value: hobo.recycle.replace("Recyclage conseillé le ", "") }
+              : null,
             hoursAnswer ? { label: "1 607 h sur 36 mois", value: hoursAnswer } : null,
           ]}
         />
@@ -849,6 +861,15 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
             caption={`${sst ? "MAC SST" : (renewalTypeLabel(doc.renewal_type) ?? "Attestation")} du ${frDate(doc.renewal_date)}`}
           />
         )}
+        {hobo && doc.employer_title_url && (
+          <DocumentPreview
+            url={employerUrl}
+            kind={fileKind(doc.employer_title_url)}
+            loading={!employerUrl}
+            caption="Titre d'habilitation délivré par un employeur"
+          />
+        )}
+        {hobo && <ReviewNote tone="info">Formation H0B0 : {HOBO_EMPLOYER_NOTE.toLowerCase()}.</ReviewNote>}
         {sst && doc.issued_at && !doc.renewal_document_url && sstNeedsMac(doc.issued_at) && (
           <ReviewNote tone="warning">Certificat de plus de 2 ans envoyé sans attestation de MAC SST.</ReviewNote>
         )}

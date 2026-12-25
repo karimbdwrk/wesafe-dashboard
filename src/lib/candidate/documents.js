@@ -9,6 +9,7 @@
 import { CERTIFICATIONS as CERTIFICATIONS_CONST } from "@/constants/certifications";
 import { CNAPS_CARDS } from "@/constants/cnapscards";
 import { DIPLOMAS as DIPLOMAS_CONST } from "@/constants/diplomas";
+import { hoboRecycleDate } from "@/lib/candidate/hobo";
 import { ssiapExpiry } from "@/lib/candidate/ssiap";
 import { sstExpiry } from "@/lib/candidate/sst";
 import { parseStorageUrl } from "@/lib/storage/signed-url";
@@ -225,8 +226,9 @@ export function isDuplicateProDoc(docs, category, type, date) {
  * @param ssiap SSIAP 1/2/3 : { obtainedAt, renewal: { type, date, file } | null, hours } —
  *   échéance = document le plus récent + 3 ans (recalculée en base)
  * @param sst SST : { obtainedAt, mac: { date, file } | null } — échéance = document le plus récent + 2 ans
+ * @param hobo H0B0 : { trainingDate, employerFile | null } — recyclage conseillé = formation + 3 ans
  */
-export async function submitProDoc({ candidateId, category, type, file, number, date, ssiap, sst }) {
+export async function submitProDoc({ candidateId, category, type, file, number, date, ssiap, sst, hobo }) {
   const cat = proDocCategory(category);
   const stamp = Date.now();
   const [url, renewalUrl] = await Promise.all([
@@ -243,13 +245,21 @@ export async function submitProDoc({ candidateId, category, type, file, number, 
             `${candidateId}/${category}_${type.code}_mac_${stamp}.${extensionOf(sst.mac.file)}`,
             sst.mac.file,
           )
-        : null,
+        : hobo?.employerFile
+          ? upload(
+              PRO_BUCKET,
+              `${candidateId}/${category}_${type.code}_employer_${stamp}.${extensionOf(hobo.employerFile)}`,
+              hobo.employerFile,
+            )
+          : null,
   ]);
   const expiry = ssiap
     ? ssiapExpiry(ssiap.obtainedAt, ssiap.renewal?.date)
     : sst
       ? sstExpiry(sst.obtainedAt, sst.mac?.date)
-      : proDocExpiry(type, date);
+      : hobo
+        ? hoboRecycleDate(hobo.trainingDate)
+        : proDocExpiry(type, date);
   const row = {
     user_id: candidateId,
     type: type.code,
@@ -269,6 +279,8 @@ export async function submitProDoc({ candidateId, category, type, file, number, 
     ...(sst
       ? { issued_at: sst.obtainedAt, renewal_date: sst.mac?.date ?? null, renewal_document_url: renewalUrl }
       : {}),
+    // H0B0 : date de fin de formation et titre d'habilitation d'un employeur (facultatif)
+    ...(hobo ? { issued_at: hobo.trainingDate, employer_title_url: renewalUrl } : {}),
   };
   const { error } = await supabase.from(cat.table).insert(row);
   if (error) throw error;
@@ -326,7 +338,7 @@ export async function deleteProDoc(doc) {
     .select("id");
   if (error) throw error;
   if (!data?.length) throw new Error("Suppression refusée.");
-  for (const url of [doc.document_url, doc.renewal_document_url]) {
+  for (const url of [doc.document_url, doc.renewal_document_url, doc.employer_title_url]) {
     const file = parseStorageUrl(url);
     if (file) await supabase.storage.from(file.bucket).remove([file.path]);
   }

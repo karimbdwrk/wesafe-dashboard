@@ -45,6 +45,7 @@ import { CNAPS_CARDS, getCnapsCardLabel } from "@/constants/cnapscards";
 import { DIPLOMAS, getDiplomaLabel } from "@/constants/diplomas";
 import { currentCandidateId, DOCUMENT_STATUS, documentStatus, fetchMyDocuments } from "@/lib/candidate/candidate";
 import { cnapsAdvice, deleteProDoc, fetchSavedSsn, saveJobCategories } from "@/lib/candidate/documents";
+import { HOBO_EMPLOYER_NOTE, hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
 import { getJobDocumentChecklist, getSuggestedJobs } from "@/lib/candidate/job-documents";
 import { isSsiapDiploma, renewalTypeLabel, ssiapAdvice } from "@/lib/candidate/ssiap";
 import { isSstCertification, sstAdvice } from "@/lib/candidate/sst";
@@ -559,7 +560,9 @@ export default function CandidateDocumentsPage() {
             ) : (
               <ListGroup>
                 {docs.map((d) => {
-                  const exp = expiry(d.expires_at);
+                  // H0B0 : formation, recyclage seulement conseillé (jamais « Expiré »)
+                  const hobo = d._category === "certification" && isHoboCertification(d.type) ? hoboInfo(d) : null;
+                  const exp = hobo ? null : expiry(d.expires_at);
                   // Vérifié ou en attente mais périmé : signalé comme expiré
                   const raw = documentStatus(d.status);
                   const status = exp?.tone === "danger" && raw !== "rejected" ? "expired" : raw;
@@ -571,7 +574,9 @@ export default function CandidateDocumentsPage() {
                         ? sstAdvice(d.expires_at)
                         : d._category === "cnaps"
                           ? cnapsAdvice(d.expires_at)
-                          : null;
+                          : hobo?.recycleDue
+                            ? { tone: "warning", label: "Recyclage conseillé" }
+                            : null;
                   return (
                     <li key={`${d._category}:${d.id}`} className="flex items-center gap-3.5 px-4 py-3.5">
                       <span
@@ -581,7 +586,7 @@ export default function CandidateDocumentsPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 font-medium text-[0.9375rem] leading-snug tracking-[-0.005em]">
-                          {d.label}
+                          {hobo ? hobo.title : d.label}
                         </p>
                         <p className="mt-0.5 text-muted-foreground text-sm">
                           {[d.kind, d.number && `N° ${d.number}`].filter(Boolean).join(" · ")}
@@ -598,6 +603,12 @@ export default function CandidateDocumentsPage() {
                             {formatDate(d.renewal_date)}
                           </p>
                         )}
+                        {hobo && (hobo.training || hobo.recycle) && (
+                          <p className="text-muted-foreground text-xs">
+                            {[hobo.training, hobo.recycle].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                        {hobo && <p className="text-muted-foreground text-xs">{HOBO_EMPLOYER_NOTE}</p>}
                         {d._category === "certification" && d.renewal_date && (
                           <p className="text-muted-foreground text-xs">
                             Dernier MAC SST : {formatDate(d.renewal_date)}
