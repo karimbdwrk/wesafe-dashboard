@@ -30,6 +30,7 @@ import { CERTIFICATIONS } from "@/constants/certifications";
 import { CNAPS_CARDS } from "@/constants/cnapscards";
 import { DIPLOMAS } from "@/constants/diplomas";
 import { HOBO_EMPLOYER_NOTE, hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
+import { getJobDocumentChecklist, requiredDocCodes } from "@/lib/candidate/job-documents";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -82,6 +83,8 @@ const STATUS = {
   pending: { label: "En vérification", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
   rejected: { label: "Refusé", className: "bg-red-500/10 text-red-700 dark:text-red-300" },
   expired: { label: "Expiré", className: "bg-red-500/10 text-red-700 dark:text-red-300" },
+  undated: { label: "Date manquante", className: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+  declared: { label: "Déclaré", className: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
   missing: { label: "Non fourni", className: "bg-muted text-muted-foreground" },
 };
 
@@ -261,6 +264,9 @@ function StatusChip({ status, expired }) {
   return <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 font-medium text-xs", s.className)}>{s.label}</span>;
 }
 
+const ITEM_ICONS = { cnaps: ShieldCheck, diploma: GraduationCap, certification: Award, license: Car };
+const KIND_ICONS = { cnaps: ShieldCheck, diploma: GraduationCap, cert: Award };
+
 function DocRow({ kind, doc, icon }) {
   // H0B0 : formation, recyclage seulement conseillé (jamais « Expiré »), habilitation par l'employeur
   if (kind === "cert" && isHoboCertification(doc.type)) {
@@ -269,7 +275,10 @@ function DocRow({ kind, doc, icon }) {
       <Row
         icon={icon}
         label={hobo.title}
-        value={[hobo.training, hobo.recycle, HOBO_EMPLOYER_NOTE].filter(Boolean).join(" · ")}
+        value={[[hobo.training, hobo.recycle].filter(Boolean).join(" · "), HOBO_EMPLOYER_NOTE]
+          .filter(Boolean)
+          .join("\n")}
+        multiline
         trailing={<StatusChip status={doc.status} />}
       />
     );
@@ -349,7 +358,7 @@ export default function ProfilePage() {
             status: "ready",
             isPublic: true,
             profile: pub,
-            cnaps: (pub.cnaps ?? []).filter((c) => !isExpired(c.expires_at)),
+            cnaps: pub.cnaps ?? [],
             diplomas: pub.diplomas ?? [],
             certs: pub.certs ?? [],
             experiences: pub.experiences ?? [],
@@ -363,7 +372,8 @@ export default function ProfilePage() {
       setState({
         status: "ready",
         profile: p,
-        cnaps: (cnaps.data ?? []).filter((c) => !isExpired(c.expires_at)),
+        // Cartes expirées gardées : signalées « Expiré » (à renouveler)
+        cnaps: cnaps.data ?? [],
         diplomas: diplomas.data ?? [],
         certs: certs.data ?? [],
         experiences: experiences.data ?? [],
@@ -411,6 +421,17 @@ export default function ProfilePage() {
   const place = [p.city, p.department_code ? `(${p.department_code})` : null].filter(Boolean).join(" ");
   const languages = toList(p.languages);
   const licenses = toList(p.driving_licenses);
+  // Documents du candidat pour la liste par métier (états expired / undated distincts de « non fourni »)
+  const docs = [
+    ...cnaps.map((d) => ({ ...d, _category: "cnaps", _kind: "cnaps" })),
+    ...diplomas.map((d) => ({ ...d, _category: "diploma", _kind: "diploma" })),
+    ...certs.map((d) => ({ ...d, _category: "certification", _kind: "cert" })),
+  ];
+  const checklist = getJobDocumentChecklist(p.job_categories, docs, p.driving_licenses);
+  const required = requiredDocCodes(p.job_categories);
+  const otherDocs = docs.filter(
+    (d) => d.status !== "rejected" && !required.has(`${d._category}:${String(d.type).toUpperCase()}`),
+  );
   const physique = [p.height && `${p.height} cm`, p.weight && `${p.weight} kg`].filter(Boolean).join(" · ");
 
   return (
@@ -494,26 +515,32 @@ export default function ProfilePage() {
             )}
           </Group>
 
-          {cnaps.length > 0 && (
-            <Group title="Cartes professionnelles CNAPS">
-              {cnaps.map((d) => (
-                <DocRow key={d.id} kind="cnaps" doc={d} icon={ShieldCheck} />
-              ))}
+          {/* Par métier : documents attendus et leur état (expiré ≠ non fourni), comme la fiche de l'app */}
+          {checklist.map((job) => (
+            <Group key={job.id} title={job.name ? `${job.label} · ${job.name}` : job.label}>
+              {job.items.length === 0 ? (
+                <Row icon={Briefcase} tone="info" label="Aucun document exigé" />
+              ) : (
+                job.items.map((item) => (
+                  <Row
+                    key={item.key}
+                    icon={ITEM_ICONS[item.key.split(":")[0]] ?? Award}
+                    tone="info"
+                    label={item.label}
+                    value={item.note}
+                    valueTone={item.state === "expired" ? "danger" : null}
+                    multiline
+                    trailing={<StatusChip status={item.state === "ok" ? "verified" : item.state} />}
+                  />
+                ))
+              )}
             </Group>
-          )}
+          ))}
 
-          {diplomas.length > 0 && (
-            <Group title="Diplômes">
-              {diplomas.map((d) => (
-                <DocRow key={d.id} kind="diploma" doc={d} icon={GraduationCap} />
-              ))}
-            </Group>
-          )}
-
-          {certs.length > 0 && (
-            <Group title="Certifications">
-              {certs.map((d) => (
-                <DocRow key={d.id} kind="cert" doc={d} icon={Award} />
+          {otherDocs.length > 0 && (
+            <Group title={checklist.length ? "Autres documents" : "Documents"}>
+              {otherDocs.map((d) => (
+                <DocRow key={`${d._kind}:${d.id}`} kind={d._kind} doc={d} icon={KIND_ICONS[d._kind]} />
               ))}
             </Group>
           )}
