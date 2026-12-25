@@ -50,6 +50,8 @@ const DOC_STATE = pills({
   ok: { tone: "success", label: "Vérifié" },
   pending: { tone: "warning", label: "En attente" },
   missing: { tone: "danger", label: "Manquant" },
+  expired: { tone: "danger", label: "Expiré" },
+  undated: { tone: "warning", label: "Date manquante" },
   declared: { tone: "info", label: "Déclaré" },
 });
 

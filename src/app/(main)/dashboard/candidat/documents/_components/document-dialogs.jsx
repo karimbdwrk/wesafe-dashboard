@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CATEGORY } from "@/constants/categories";
 import { COUNTRIES, getCountryByCode, normalizeCountry } from "@/constants/countries";
 import {
+  cnapsAdvice,
   fileError,
   formatSsn,
   ID_TYPES,
@@ -20,6 +21,7 @@ import {
   PRO_DOC_CATEGORIES,
   proDocCategory,
   proDocExpiry,
+  renewMySst,
   SOCIAL_DOC_TYPES,
   saveJobCategories,
   submitIdentity,
@@ -36,6 +38,8 @@ import {
   ssiapExpiry,
   ssiapPhase,
 } from "@/lib/candidate/ssiap";
+import { isSstCertification, sstAdvice, sstExpiry, sstNeedsMac } from "@/lib/candidate/sst";
+import { openStorageFile } from "@/lib/storage/signed-url";
 import { logActivity } from "@/lib/supabase/activity";
 import { cn } from "@/lib/utils";
 
@@ -377,11 +381,11 @@ export function SocialSecurityDialog({ open, onOpenChange, candidateId, savedSsn
 
 // ─── Carte CNAPS, diplôme, certification ───────────────────────────────────
 
-/** SSIAP déjà au dossier avec une échéance au moins aussi lointaine ? (une attestation plus récente est acceptée) */
-function isDuplicateSsiap(docs, type, newExpiry) {
+/** SSIAP ou SST déjà au dossier avec une échéance au moins aussi lointaine ? (une attestation plus récente est acceptée) */
+function isDuplicateRenewable(docs, category, type, newExpiry) {
   return docs.some(
     (d) =>
-      d._category === "diploma" &&
+      d._category === category &&
       String(d.type).toUpperCase() === type.code &&
       d.status !== "rejected" &&
       (!d.expires_at || !newExpiry || new Date(d.expires_at) >= newExpiry),
@@ -487,6 +491,87 @@ function SsiapFields({ obtainedAt, value, onChange }) {
   );
 }
 
+/**
+ * SST : dernier MAC SST si le certificat a plus de 2 ans, échéance calculée
+ * et conseil (src/lib/candidate/sst.js). Même état que le SSIAP (hasProof, proofDate, proofFile).
+ */
+function SstFields({ obtainedAt, value, onChange }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const set = (patch) => onChange({ ...value, ...patch });
+  const needsMac = sstNeedsMac(obtainedAt);
+  const macDate = needsMac && value.hasProof === "yes" ? value.proofDate : null;
+  const expiry = obtainedAt ? sstExpiry(obtainedAt, macDate) : null;
+  const advice = sstAdvice(expiry);
+  const expired = advice?.tone === "danger";
+
+  return (
+    <>
+      {needsMac && (
+        <fieldset className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4">
+          <legend className="sr-only">Dernier MAC SST</legend>
+          <div className="flex flex-col gap-1">
+            <p className="font-medium text-sm">Dernier MAC SST</p>
+            <p className="text-muted-foreground text-xs">
+              Votre certificat a plus de 2 ans : l&apos;échéance se calcule à partir de votre dernier MAC SST (maintien
+              et actualisation des compétences).
+            </p>
+          </div>
+          <Segmented
+            label="Avez-vous suivi un MAC SST ?"
+            value={value.hasProof || null}
+            onChange={(v) => set({ hasProof: v })}
+            options={[
+              { key: "yes", label: "J'en ai un" },
+              { key: "no", label: "Je n'en ai pas" },
+            ]}
+          />
+          {value.hasProof === "yes" && (
+            <>
+              <div className="flex flex-col gap-1.5 sm:max-w-xs">
+                <Label htmlFor="sst-mac-date">Date du MAC SST</Label>
+                <Input
+                  id="sst-mac-date"
+                  type="date"
+                  min={obtainedAt || undefined}
+                  max={today}
+                  value={value.proofDate}
+                  onChange={(e) => set({ proofDate: e.target.value })}
+                />
+              </div>
+              <FilePicker
+                label="Attestation MAC SST"
+                file={value.proofFile}
+                onChange={(f) => set({ proofFile: f })}
+                pdf
+              />
+            </>
+          )}
+          {value.hasProof === "no" && (
+            <p className="text-muted-foreground text-xs">
+              Vous pouvez continuer : l&apos;échéance est calculée à partir de la date du certificat.
+            </p>
+          )}
+        </fieldset>
+      )}
+
+      {expiry && (!needsMac || value.hasProof) && (
+        <div className="flex flex-col gap-3">
+          <p className={cn("text-sm", expired ? "text-destructive" : "text-muted-foreground")}>
+            {expired ? "Échéance dépassée depuis le " : "Échéance : "}
+            <span className="font-medium">{longDate(expiry)}</span> (document le plus récent + 2 ans).
+          </p>
+          {advice && (
+            <p className={cn("rounded-2xl px-4 py-3 text-sm leading-relaxed", ADVICE_CLASS[advice.tone])}>
+              <span className="font-medium">{advice.label}.</span> {advice.detail}
+              {expired && " Vous pouvez tout de même l'enregistrer."}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ProDocDialog({
   open,
   onOpenChange,
@@ -531,6 +616,28 @@ export function ProDocDialog({
   const ssiapNeedsProof = isSsiap && needsRenewalProof(date);
   const ssiapProof = ssiapNeedsProof && ssiap.hasProof === "yes";
   const ssiapEnd = isSsiap && date ? ssiapExpiry(date, ssiapProof ? ssiap.proofDate || null : null) : null;
+  // SST : certificat + dernier MAC SST (même état `ssiap` : hasProof, proofDate, proofFile)
+  const isSst = category === "certification" && isSstCertification(typeCode);
+  const sstNeedsProof = isSst && sstNeedsMac(date);
+  const sstProof = sstNeedsProof && ssiap.hasProof === "yes";
+  const sstEnd = isSst && date ? sstExpiry(date, sstProof ? ssiap.proofDate || null : null) : null;
+  const sstMissing = !isSst
+    ? null
+    : !date
+      ? "Indiquez la date d'obtention du certificat SST."
+      : date > today
+        ? "La date d'obtention ne peut pas être dans le futur."
+        : sstNeedsProof && !ssiap.hasProof
+          ? "Indiquez si vous avez suivi un MAC SST."
+          : sstProof && !ssiap.proofDate
+            ? "Indiquez la date du MAC SST."
+            : sstProof && ssiap.proofDate > today
+              ? "La date du MAC SST ne peut pas être dans le futur."
+              : sstProof && ssiap.proofDate < date
+                ? "Le MAC SST ne peut pas être antérieur au certificat."
+                : sstProof && !ssiap.proofFile
+                  ? "Ajoutez l'attestation du MAC SST."
+                  : null;
   const ssiapMissing = !isSsiap
     ? null
     : !date
@@ -555,8 +662,8 @@ export function ProDocDialog({
 
   const missing = !type
     ? `Choisissez ${category === "cnaps" ? "l'activité de la carte" : category === "diploma" ? "le diplôme" : "la certification"}.`
-    : ssiapMissing
-      ? ssiapMissing
+    : ssiapMissing || sstMissing
+      ? ssiapMissing || sstMissing
       : category === "cnaps" && number.length !== 7
         ? `Saisissez les 7 derniers chiffres du numéro de carte (${number.length}/7).`
         : dateRequired && !date
@@ -570,7 +677,12 @@ export function ProDocDialog({
   async function handleSubmit(e) {
     e.preventDefault();
     if (missing) return toast.error(missing);
-    if (isSsiap ? isDuplicateSsiap(docs, type, ssiapEnd) : isDuplicateProDoc(docs, category, type, date)) {
+    const duplicate = isSsiap
+      ? isDuplicateRenewable(docs, category, type, ssiapEnd)
+      : isSst
+        ? isDuplicateRenewable(docs, category, type, sstEnd)
+        : isDuplicateProDoc(docs, category, type, date);
+    if (duplicate) {
       return toast.error("Ce document est déjà dans votre dossier.");
     }
     setBusy(true);
@@ -581,13 +693,16 @@ export function ProDocDialog({
         type,
         file,
         number,
-        date: isSsiap ? null : date || null,
+        date: isSsiap || isSst ? null : date || null,
         ssiap: isSsiap
           ? {
               obtainedAt: date,
               renewal: ssiapProof ? { type: ssiap.proofType, date: ssiap.proofDate, file: ssiap.proofFile } : null,
               hours: ssiapPhase(ssiapEnd) === "soon" ? ssiap.hours : null,
             }
+          : null,
+        sst: isSst
+          ? { obtainedAt: date, mac: sstProof ? { date: ssiap.proofDate, file: ssiap.proofFile } : null }
           : null,
       });
       logActivity(candidateId, "submit_prodoc", { category, type: type.code });
@@ -667,9 +782,11 @@ export function ProDocDialog({
               />
             </div>
           )}
-          {isSsiap && (
+          {(isSsiap || isSst) && (
             <div className="flex flex-col gap-1.5 sm:max-w-xs">
-              <Label htmlFor="ssiap-obtained">Date d&apos;obtention du diplôme</Label>
+              <Label htmlFor="ssiap-obtained">
+                {isSst ? "Date d'obtention du certificat" : "Date d'obtention du diplôme"}
+              </Label>
               <Input
                 id="ssiap-obtained"
                 type="date"
@@ -682,7 +799,7 @@ export function ProDocDialog({
               />
             </div>
           )}
-          {type?.validity_years && !isSsiap ? (
+          {type?.validity_years && !isSsiap && !isSst ? (
             <div className="flex flex-col gap-1.5 sm:max-w-xs">
               <Label htmlFor="prodoc-date">
                 {renewal ? (
@@ -718,8 +835,28 @@ export function ProDocDialog({
               )}
             </div>
           ) : null}
-          <FilePicker label={category === "diploma" ? "Diplôme" : "Document"} file={file} onChange={setFile} pdf />
+          {category === "cnaps" &&
+            date &&
+            (() => {
+              // Carte expirée ou à renouveler sous 3 mois : signalé dès la saisie
+              const advice = cnapsAdvice(date);
+              return advice ? (
+                <p className={cn("rounded-2xl px-4 py-3 text-sm leading-relaxed", ADVICE_CLASS[advice.tone])}>
+                  <span className="font-medium">{advice.label}.</span> {advice.detail}
+                  {advice.tone === "danger" && " Vous pouvez tout de même l'enregistrer."}
+                </p>
+              ) : (
+                <p className="text-muted-foreground text-xs">Valable jusqu&apos;au {longDate(new Date(date))}.</p>
+              );
+            })()}
+          <FilePicker
+            label={category === "diploma" ? "Diplôme" : isSst ? "Certificat SST" : "Document"}
+            file={file}
+            onChange={setFile}
+            pdf
+          />
           {isSsiap && date && date <= today && <SsiapFields obtainedAt={date} value={ssiap} onChange={setSsiap} />}
+          {isSst && date && date <= today && <SstFields obtainedAt={date} value={ssiap} onChange={setSsiap} />}
           {missing && <p className="text-muted-foreground text-sm">{missing}</p>}
           <SubmitButton busy={busy} disabled={!!missing}>
             Envoyer pour vérification
@@ -824,6 +961,192 @@ export function JobsDialog({ open, onOpenChange, candidateId, jobIds, onDone }) 
             {selected.length
               ? `Enregistrer ${selected.length > 1 ? `mes ${selected.length} métiers` : "ce métier"}`
               : "Enregistrer"}
+          </SubmitButton>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Renouveler un SST déjà au dossier : le certificat reste affiché tel quel, on
+ * ajoute en dessous le dernier MAC SST (date + attestation) — et la date
+ * d'obtention si l'ancien envoi n'en a pas. RPC renew_my_sst.
+ */
+export function SstRenewDialog({ open, onOpenChange, candidateId, doc, onDone }) {
+  const [issuedAt, setIssuedAt] = useState("");
+  const [macDate, setMacDate] = useState("");
+  const [macFile, setMacFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setIssuedAt("");
+    setMacDate("");
+    setMacFile(null);
+  }, [open]);
+
+  if (!doc) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const obtained = doc.issued_at || issuedAt;
+  // Ancien envoi sans date : le MAC n'est demandé que si le certificat a plus de 2 ans
+  const macRequired = !!doc.issued_at || sstNeedsMac(obtained);
+  const latestMac = doc.renewal_date && (!macDate || doc.renewal_date > macDate) ? doc.renewal_date : macDate;
+  const expiry = obtained ? sstExpiry(obtained, latestMac || null) : null;
+  const advice = expiry ? sstAdvice(expiry) : null;
+  const hasMac = !!macDate || !!macFile;
+
+  const missing = !obtained
+    ? "Indiquez la date d'obtention du certificat."
+    : obtained > today
+      ? "La date d'obtention ne peut pas être dans le futur."
+      : macRequired && !macDate
+        ? "Indiquez la date du MAC SST."
+        : hasMac && !macDate
+          ? "Indiquez la date du MAC SST."
+          : macDate && macDate > today
+            ? "La date du MAC SST ne peut pas être dans le futur."
+            : macDate && macDate < obtained
+              ? "Le MAC SST ne peut pas être antérieur au certificat."
+              : macDate && doc.renewal_date && macDate <= doc.renewal_date
+                ? "Ce MAC SST n'est pas plus récent que celui déjà enregistré."
+                : hasMac && !macFile
+                  ? "Ajoutez l'attestation du MAC SST."
+                  : null;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (missing) return toast.error(missing);
+    setBusy(true);
+    try {
+      await renewMySst({
+        candidateId,
+        doc,
+        issuedAt: doc.issued_at ? null : issuedAt,
+        mac: macDate ? { date: macDate, file: macFile } : null,
+      });
+      logActivity(candidateId, "submit_prodoc", { category: "certification", type: "SST", renewal: !!macDate });
+      toast.success(macDate ? "MAC SST envoyé." : "Certificat complété.", {
+        description: "Notre équipe le vérifie.",
+      });
+      onOpenChange(false);
+      onDone();
+    } catch (err) {
+      console.error("[candidat] renouvellement SST :", err);
+      toast.error(err?.code === "P0001" ? err.message : "L'envoi n'a pas abouti. Réessayez.", {
+        description: err?.code === "P0001" ? undefined : err?.message,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const facts = [
+    doc.issued_at && ["Obtenu le", longDate(new Date(doc.issued_at))],
+    doc.renewal_date && ["Dernier MAC SST", longDate(new Date(doc.renewal_date))],
+    doc.expires_at && [
+      new Date(doc.expires_at) < new Date() ? "Expiré le" : "Expire le",
+      longDate(new Date(doc.expires_at)),
+    ],
+  ].filter(Boolean);
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{doc.issued_at ? "Renouveler mon SST" : "Compléter mon SST"}</DialogTitle>
+          <DialogDescription>
+            Votre certificat reste le même : ajoutez votre dernier MAC SST pour prolonger sa validité de 2 ans.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+          <section aria-label="Certificat SST" className="flex flex-col gap-3 rounded-2xl border border-border/60 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-medium text-sm">SST · Sauveteur Secouriste du Travail</p>
+                <p className="text-muted-foreground text-xs">Certificat déjà dans votre dossier</p>
+              </div>
+              {doc.document_url && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 rounded-full"
+                  onClick={() => openStorageFile(doc.document_url, "Certificat SST")}
+                >
+                  <FileText className="mr-1 size-3.5" aria-hidden="true" />
+                  Voir
+                </Button>
+              )}
+            </div>
+            {facts.length > 0 && (
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                {facts.map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className={cn("text-right", label === "Expiré le" && "font-medium text-destructive")}>
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {!doc.issued_at && (
+              <div className="flex flex-col gap-1.5 sm:max-w-xs">
+                <Label htmlFor="sst-renew-issued">Date d&apos;obtention du certificat</Label>
+                <Input
+                  id="sst-renew-issued"
+                  type="date"
+                  max={today}
+                  value={issuedAt}
+                  onChange={(e) => setIssuedAt(e.target.value)}
+                />
+              </div>
+            )}
+          </section>
+
+          <fieldset className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4">
+            <legend className="sr-only">MAC SST</legend>
+            <div className="flex flex-col gap-1">
+              <p className="font-medium text-sm">
+                Ajouter le MAC SST{" "}
+                {!macRequired && <span className="font-normal text-muted-foreground">(facultatif)</span>}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                Maintien et actualisation des compétences, à suivre tous les 2 ans. Il permet aussi de retrouver un SST
+                expiré.
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5 sm:max-w-xs">
+              <Label htmlFor="sst-renew-mac">Date du MAC SST</Label>
+              <Input
+                id="sst-renew-mac"
+                type="date"
+                min={obtained || undefined}
+                max={today}
+                value={macDate}
+                onChange={(e) => setMacDate(e.target.value)}
+              />
+            </div>
+            <FilePicker label="Attestation MAC SST" file={macFile} onChange={setMacFile} pdf />
+          </fieldset>
+
+          {expiry && (
+            <div className="flex flex-col gap-3">
+              <p className={cn("text-sm", advice?.tone === "danger" ? "text-destructive" : "text-muted-foreground")}>
+                {advice?.tone === "danger" ? "Échéance dépassée depuis le " : "Nouvelle échéance : "}
+                <span className="font-medium">{longDate(expiry)}</span> (document le plus récent + 2 ans).
+              </p>
+              {advice && (
+                <p className={cn("rounded-2xl px-4 py-3 text-sm leading-relaxed", ADVICE_CLASS[advice.tone])}>
+                  <span className="font-medium">{advice.label}.</span> {advice.detail}
+                </p>
+              )}
+            </div>
+          )}
+          {missing && <p className="text-muted-foreground text-sm">{missing}</p>}
+          <SubmitButton busy={busy} disabled={!!missing}>
+            Envoyer pour vérification
           </SubmitButton>
         </form>
       </DialogContent>

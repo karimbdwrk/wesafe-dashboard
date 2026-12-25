@@ -4,7 +4,8 @@
  * getJobDocumentChecklist) :
  *   • carte CNAPS, certification, permis : chacun est requis ;
  *   • diplôme : un seul de la liste suffit ;
- *   • refusé ou expiré = manquant ; SST enregistré sans date = manquant ;
+ *   • refusé = manquant ; expiré = « expired » (à renouveler : MAC SST, remise à
+ *     niveau SSIAP, nouvelle carte) ; SST enregistré sans date = « undated » ;
  *   • permis : déclaré par le candidat, sans justificatif vérifié.
  */
 import { CATEGORY } from "@/constants/categories";
@@ -36,7 +37,18 @@ const isExpired = (d) => !!d.expires_at && new Date(d.expires_at).getTime() <= D
 const isUndatedRenewal = (d) =>
   d._category === "certification" && !d.expires_at && RENEWABLE_CERTIFICATIONS.has(String(d.type).toUpperCase());
 
-/** « ok » (vérifié), « pending » (en vérification) ou « missing ». */
+/** Renouvellement attendu d'un document expiré (affiché dans la colonne Métiers). */
+const renewalNote = (category, code) => {
+  if (category === "certification" && code === "SST") return "Expiré · MAC SST à suivre";
+  if (category === "diploma" && /^SSIAP_[123]$/.test(code)) return "Expiré · remise à niveau obligatoire";
+  if (category === "cnaps") return "Expirée · carte à renouveler";
+  return "Expiré · à renouveler";
+};
+
+/**
+ * « ok » (vérifié), « pending » (en vérification), « expired » (envoyé mais
+ * périmé), « undated » (SST sans date) ou « missing » (rien d'exploitable).
+ */
 const docState = (docs, category, code) => {
   const matching = docs.filter(
     (d) =>
@@ -48,8 +60,20 @@ const docState = (docs, category, code) => {
   );
   if (matching.some((d) => d.status === "verified")) return "ok";
   if (matching.length) return "pending";
+  const sent = docs.filter(
+    (d) =>
+      d._category === category &&
+      String(d.type).toUpperCase() === code &&
+      (d.status === "verified" || d.status === "pending"),
+  );
+  if (sent.some(isExpired)) return "expired";
+  if (sent.some(isUndatedRenewal)) return "undated";
   return "missing";
 };
+
+/** Précision affichée sous un document exigé selon son état. */
+const stateNote = (state, category, code) =>
+  state === "expired" ? renewalNote(category, code) : state === "undated" ? "Date d'obtention manquante" : null;
 
 /** Codes exigés par les métiers, au format `${_category}:${CODE}`. */
 export function requiredDocCodes(jobIds) {
@@ -76,8 +100,8 @@ export function docDisplayLabel(doc) {
  * @param {string[]} jobIds  profiles.job_categories
  * @param {object[]} docs    documents avec _category (cnaps | diploma | certification), type, status, expires_at
  * @param {string|string[]} drivingLicenses  profiles.driving_licenses
- * @returns {{ id, label, name, items: { key, label, state, doc? }[] }[]}
- *   state : ok | pending | missing | declared
+ * @returns {{ id, label, name, items: { key, label, state, note?, doc? }[] }[]}
+ *   state : ok | pending | expired | undated | missing | declared
  *   doc : { category, types } du document à envoyer (types = codes acceptés), pour préremplir l'envoi
  */
 export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
@@ -93,14 +117,16 @@ export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
           key: `cnaps:${code}`,
           label: `Carte CNAPS ${acronym}`,
           state: docState(docs, "cnaps", code),
+          note: stateNote(docState(docs, "cnaps", code), "cnaps", code),
           doc: { category: "cnaps", types: [code] },
         });
       }
       if (req.diplomas.length) {
         const states = req.diplomas.map((c) => docState(docs, "diploma", c));
         const names = req.diplomas.map((c) => docLabel(DIPLOMAS, c));
-        // Diplôme validé ou en vérification : on affiche celui du candidat
-        const held = states.indexOf("ok") >= 0 ? states.indexOf("ok") : states.indexOf("pending");
+        // Diplôme validé ou en vérification : on affiche celui du candidat ; sinon un diplôme expiré
+        const pick = (st) => states.indexOf(st);
+        const held = [pick("ok"), pick("pending"), pick("expired")].find((i) => i >= 0) ?? -1;
         items.push({
           key: "diploma",
           label:
@@ -110,7 +136,12 @@ export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
                 ? `Diplôme ${names[0]}`
                 : `Diplôme : ${names.slice(0, -1).join(", ")} ou ${names[names.length - 1]}`,
           state: held >= 0 ? states[held] : "missing",
-          doc: { category: "diploma", types: req.diplomas },
+          note: held >= 0 ? stateNote(states[held], "diploma", req.diplomas[held]) : null,
+          // Diplôme expiré : l'envoi s'ouvre directement sur celui-là
+          doc: {
+            category: "diploma",
+            types: held >= 0 && states[held] === "expired" ? [req.diplomas[held]] : req.diplomas,
+          },
         });
       }
       for (const code of req.certifications) {
@@ -118,6 +149,7 @@ export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
           key: `certification:${code}`,
           label: docLabel(CERTIFICATIONS, code),
           state: docState(docs, "certification", code),
+          note: stateNote(docState(docs, "certification", code), "certification", code),
           doc: { category: "certification", types: [code] },
         });
       }

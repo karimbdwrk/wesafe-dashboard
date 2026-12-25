@@ -16,6 +16,7 @@ import {
   SSIAP_HOURS_OPTIONS,
   ssiapAdvice,
 } from "@/lib/candidate/ssiap";
+import { isSstCertification, sstAdvice, sstNeedsMac } from "@/lib/candidate/sst";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 import {
@@ -799,14 +800,15 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
     if (!open) setSignedUrl("");
   }, [open, doc.document_url]);
 
-  // SSIAP : dernière attestation de recyclage / remise à niveau (même bucket)
+  // SSIAP : dernière attestation de recyclage / remise à niveau ; SST : dernier MAC (même bucket)
   const [renewalUrl, setRenewalUrl] = useState("");
   useEffect(() => {
     if (open && doc.renewal_document_url) getSignedUrl(doc.renewal_document_url).then(setRenewalUrl);
     if (!open) setRenewalUrl("");
   }, [open, doc.renewal_document_url]);
   const ssiap = tableName === "user_diplomas" && isSsiapDiploma(doc.type);
-  const advice = ssiap ? ssiapAdvice(doc.expires_at, doc.ssiap_hours) : null;
+  const sst = tableName === "user_certifications" && isSstCertification(doc.type);
+  const advice = ssiap ? ssiapAdvice(doc.expires_at, doc.ssiap_hours) : sst ? sstAdvice(doc.expires_at) : null;
   const hoursAnswer = SSIAP_HOURS_OPTIONS.find((o) => o.key === doc.ssiap_hours)?.label;
 
   const handleUpdate = async () => {
@@ -839,13 +841,16 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
             hoursAnswer ? { label: "1 607 h sur 36 mois", value: hoursAnswer } : null,
           ]}
         />
-        {ssiap && doc.renewal_document_url && (
+        {(ssiap || sst) && doc.renewal_document_url && (
           <DocumentPreview
             url={renewalUrl}
             kind={fileKind(doc.renewal_document_url)}
             loading={!renewalUrl}
-            caption={`${renewalTypeLabel(doc.renewal_type) ?? "Attestation"} du ${frDate(doc.renewal_date)}`}
+            caption={`${sst ? "MAC SST" : (renewalTypeLabel(doc.renewal_type) ?? "Attestation")} du ${frDate(doc.renewal_date)}`}
           />
+        )}
+        {sst && doc.issued_at && !doc.renewal_document_url && sstNeedsMac(doc.issued_at) && (
+          <ReviewNote tone="warning">Certificat de plus de 2 ans envoyé sans attestation de MAC SST.</ReviewNote>
         )}
         {ssiap && doc.obtained_at && !doc.renewal_document_url && needsRenewalProof(doc.obtained_at) && (
           <ReviewNote tone="warning">

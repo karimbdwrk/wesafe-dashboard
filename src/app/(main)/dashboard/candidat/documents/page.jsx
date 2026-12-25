@@ -15,6 +15,7 @@ import {
   Loader2,
   MoreHorizontal,
   Plus,
+  RotateCw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -43,9 +44,10 @@ import { CERTIFICATIONS, getCertificationLabel } from "@/constants/certification
 import { CNAPS_CARDS, getCnapsCardLabel } from "@/constants/cnapscards";
 import { DIPLOMAS, getDiplomaLabel } from "@/constants/diplomas";
 import { currentCandidateId, DOCUMENT_STATUS, documentStatus, fetchMyDocuments } from "@/lib/candidate/candidate";
-import { deleteProDoc, fetchSavedSsn, saveJobCategories } from "@/lib/candidate/documents";
+import { cnapsAdvice, deleteProDoc, fetchSavedSsn, saveJobCategories } from "@/lib/candidate/documents";
 import { getJobDocumentChecklist, getSuggestedJobs } from "@/lib/candidate/job-documents";
 import { isSsiapDiploma, renewalTypeLabel, ssiapAdvice } from "@/lib/candidate/ssiap";
+import { isSstCertification, sstAdvice } from "@/lib/candidate/sst";
 import { openStorageFile } from "@/lib/storage/signed-url";
 import { logActivity } from "@/lib/supabase/activity";
 import { formatDate } from "@/lib/training/training";
@@ -61,7 +63,13 @@ import {
   StatusBanner,
   StatusPill,
 } from "../../_components/space-ui";
-import { IdentityDialog, JobsDialog, ProDocDialog, SocialSecurityDialog } from "./_components/document-dialogs";
+import {
+  IdentityDialog,
+  JobsDialog,
+  ProDocDialog,
+  SocialSecurityDialog,
+  SstRenewDialog,
+} from "./_components/document-dialogs";
 
 const ID_TYPES = {
   national_id: "Carte nationale d'identité",
@@ -107,6 +115,7 @@ const STATUS_TILE = {
   pending: { className: "bg-amber-500/10 text-amber-600 dark:text-amber-400", icon: Clock },
   rejected: { className: "bg-red-500/10 text-red-600 dark:text-red-400", icon: XCircle },
   missing: { className: "bg-muted text-muted-foreground", icon: FileText },
+  expired: { className: "bg-red-500/10 text-red-600 dark:text-red-400", icon: RotateCw },
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -198,7 +207,10 @@ function CardAction({ status, hasFile, locked, onSend }) {
   );
 }
 
-/** Pastille d'état d'un document exigé : coche, horloge, croix ou cercle vide. */
+/** États d'un document exigé qui demandent une action du candidat. */
+const ACTION_STATES = new Set(["missing", "expired", "undated"]);
+
+/** Pastille d'état d'un document exigé : coche, horloge, flèche de renouvellement ou cercle vide. */
 function RequirementMark({ state }) {
   const done = state === "ok" || state === "declared";
   return (
@@ -208,11 +220,14 @@ function RequirementMark({ state }) {
         done && "bg-green-500 text-white",
         state === "pending" && "bg-amber-500/15 text-amber-600 dark:text-amber-400",
         state === "missing" && "border-2 border-muted-foreground/30 border-dashed",
+        state === "expired" && "bg-red-500/12 text-red-600 dark:text-red-400",
+        state === "undated" && "bg-amber-500/15 text-amber-600 dark:text-amber-400",
       )}
       aria-hidden="true"
     >
       {done && <Check className="size-3.5" strokeWidth={3} />}
       {state === "pending" && <Clock className="size-3.5" />}
+      {(state === "expired" || state === "undated") && <RotateCw className="size-3.5" strokeWidth={2.5} />}
     </span>
   );
 }
@@ -255,7 +270,7 @@ function JobCard({ job, onMissing }) {
                     <span
                       className={cn(
                         "block text-sm",
-                        item.state === "missing" ? "font-medium" : "text-muted-foreground",
+                        ACTION_STATES.has(item.state) ? "font-medium" : "text-muted-foreground",
                       )}
                     >
                       {item.label}
@@ -263,12 +278,24 @@ function JobCard({ job, onMissing }) {
                     {item.state === "pending" && (
                       <span className="block text-amber-600 text-xs dark:text-amber-400">En vérification</span>
                     )}
+                    {item.note && (
+                      <span
+                        className={cn(
+                          "block text-xs",
+                          item.state === "expired"
+                            ? "text-red-600 dark:text-red-400"
+                            : "text-amber-600 dark:text-amber-400",
+                        )}
+                      >
+                        {item.note}
+                      </span>
+                    )}
                   </span>
                 </>
               );
               return (
                 <li key={item.key}>
-                  {item.state === "missing" ? (
+                  {ACTION_STATES.has(item.state) ? (
                     <button
                       type="button"
                       onClick={() => onMissing(item)}
@@ -276,7 +303,13 @@ function JobCard({ job, onMissing }) {
                     >
                       {body}
                       <span className="shrink-0 font-medium text-primary text-xs">
-                        {item.key.startsWith("license:") ? "Déclarer" : "Ajouter"}
+                        {item.key.startsWith("license:")
+                          ? "Déclarer"
+                          : item.state === "expired"
+                            ? "Renouveler"
+                            : item.state === "undated"
+                              ? "Compléter"
+                              : "Ajouter"}
                       </span>
                     </button>
                   ) : (
@@ -297,6 +330,7 @@ export default function CandidateDocumentsPage() {
   const [state, setState] = useState(null);
   const [dialog, setDialog] = useState(null); // identity | social | prodoc | jobs
   const [proDocPreset, setProDocPreset] = useState(null); // { category, type } depuis la colonne Métiers
+  const [sstDoc, setSstDoc] = useState(null); // SST à renouveler (MAC ajouté sur le même certificat)
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -389,12 +423,31 @@ export default function CandidateDocumentsPage() {
 
   function openMissing(item) {
     if (item.key.startsWith("license:")) router.push("/dashboard/candidat/profil/modifier");
-    else {
+    else if (item.state === "expired" || item.state === "undated") {
+      // Document déjà envoyé : renouvellement du plus récent du même type
+      const [category, code] = item.doc?.types?.length === 1 ? [item.doc.category, item.doc.types[0]] : [];
+      const sent = docs
+        .filter((d) => d._category === category && String(d.type).toUpperCase() === code && d.status !== "rejected")
+        .sort((a, b) => String(b.expires_at ?? "").localeCompare(String(a.expires_at ?? "")));
+      if (sent[0]) openRenewal(sent[0]);
+      else setDialog("prodoc");
+    } else {
       // Un seul document possible : présélectionné ; plusieurs diplômes au choix : catégorie seule
       const types = item.doc?.types ?? [];
       setProDocPreset(item.doc ? { category: item.doc.category, type: types.length === 1 ? types[0] : null } : null);
       setDialog("prodoc");
     }
+  }
+
+  /** Envoi d'un document plus récent du même type (carte, diplôme ou certificat périmé). */
+  function openRenewal(doc) {
+    if (doc._category === "certification" && isSstCertification(doc.type) && doc.status !== "rejected") {
+      setSstDoc(doc);
+      setDialog("sst");
+      return;
+    }
+    setProDocPreset({ category: doc._category, type: String(doc.type).toUpperCase() });
+    setDialog("prodoc");
   }
 
   function openProDoc() {
@@ -506,13 +559,19 @@ export default function CandidateDocumentsPage() {
             ) : (
               <ListGroup>
                 {docs.map((d) => {
-                  const status = documentStatus(d.status);
-                  const tile = STATUS_TILE[status];
                   const exp = expiry(d.expires_at);
+                  // Vérifié ou en attente mais périmé : signalé comme expiré
+                  const raw = documentStatus(d.status);
+                  const status = exp?.tone === "danger" && raw !== "rejected" ? "expired" : raw;
+                  const tile = STATUS_TILE[status];
                   const advice =
                     d._category === "diploma" && isSsiapDiploma(d.type)
                       ? ssiapAdvice(d.expires_at, d.ssiap_hours)
-                      : null;
+                      : d._category === "certification" && isSstCertification(d.type)
+                        ? sstAdvice(d.expires_at)
+                        : d._category === "cnaps"
+                          ? cnapsAdvice(d.expires_at)
+                          : null;
                   return (
                     <li key={`${d._category}:${d.id}`} className="flex items-center gap-3.5 px-4 py-3.5">
                       <span
@@ -539,10 +598,26 @@ export default function CandidateDocumentsPage() {
                             {formatDate(d.renewal_date)}
                           </p>
                         )}
+                        {d._category === "certification" && d.renewal_date && (
+                          <p className="text-muted-foreground text-xs">
+                            Dernier MAC SST : {formatDate(d.renewal_date)}
+                          </p>
+                        )}
                         {advice && (
                           <p className={cn("mt-0.5 font-medium text-xs", ADVICE_TEXT[advice.tone])}>{advice.label}</p>
                         )}
-                        <StatusPill map={DOCUMENT_STATUS} status={status} className="mt-1.5" />
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <StatusPill map={DOCUMENT_STATUS} status={status} />
+                          {(status === "expired" || advice?.tone === "warning") && (
+                            <button
+                              type="button"
+                              onClick={() => openRenewal(d)}
+                              className="font-medium text-primary text-xs transition-opacity hover:opacity-80 active:opacity-60"
+                            >
+                              Renouveler
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5">
                         {d.document_url && (
@@ -568,6 +643,14 @@ export default function CandidateDocumentsPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            {d._category === "certification" &&
+                              isSstCertification(d.type) &&
+                              d.status !== "rejected" && (
+                                <DropdownMenuItem onClick={() => openRenewal(d)}>
+                                  <RotateCw />
+                                  Ajouter un MAC SST
+                                </DropdownMenuItem>
+                              )}
                             <DropdownMenuItem variant="destructive" onClick={() => setToDelete(d)}>
                               <Trash2 />
                               Supprimer
@@ -668,6 +751,13 @@ export default function CandidateDocumentsPage() {
         initialCategory={proDocPreset?.category}
         initialType={proDocPreset?.type}
         isBeginner={profile.is_beginner}
+        onDone={load}
+      />
+      <SstRenewDialog
+        open={dialog === "sst"}
+        onOpenChange={(v) => !v && setDialog(null)}
+        candidateId={candidateId}
+        doc={sstDoc}
         onDone={load}
       />
       <JobsDialog

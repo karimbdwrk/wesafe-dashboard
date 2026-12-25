@@ -67,6 +67,8 @@ export const DOCUMENT_STATUS = badges({
   pending: { tone: "warning", label: "En cours de vérification" },
   rejected: { tone: "danger", label: "Refusé" },
   missing: { tone: "muted", label: "À envoyer" },
+  // Affichage seulement (pas un statut en base) : document vérifié ou en attente mais périmé
+  expired: { tone: "danger", label: "Expiré" },
 });
 
 export const documentStatus = (value) => (value && DOCUMENT_STATUS[value] ? value : "missing");
@@ -222,7 +224,8 @@ export async function fetchMyDocuments(candidateId) {
       .order("created_at", { ascending: false }),
     supabase
       .from("user_certifications")
-      .select(docCols)
+      // Toutes les colonnes : celles du MAC SST n'existent qu'après la migration 20270127090000
+      .select("*")
       .eq("user_id", candidateId)
       .order("created_at", { ascending: false }),
   ]);

@@ -10,6 +10,7 @@ import { CERTIFICATIONS as CERTIFICATIONS_CONST } from "@/constants/certificatio
 import { CNAPS_CARDS } from "@/constants/cnapscards";
 import { DIPLOMAS as DIPLOMAS_CONST } from "@/constants/diplomas";
 import { ssiapExpiry } from "@/lib/candidate/ssiap";
+import { sstExpiry } from "@/lib/candidate/sst";
 import { parseStorageUrl } from "@/lib/storage/signed-url";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -179,11 +180,38 @@ export function proDocExpiry(type, date) {
   return type?.renewal ? addYears(date, type.validity_years || 2) : new Date(date);
 }
 
+/**
+ * Carte CNAPS : renouvellement à demander au CNAPS au moins 3 mois avant
+ * l'échéance ; carte expirée = plus d'exercice possible. Miroir de cnapsAdvice
+ * dans wesafe-app/app/prodocs.jsx.
+ * @returns {{ tone: "danger" | "warning", label: string, detail: string } | null}
+ */
+export function cnapsAdvice(expiresAt) {
+  if (!expiresAt) return null;
+  const days = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+  if (days <= 0)
+    return {
+      tone: "danger",
+      label: "Carte expirée : envoyez votre nouvelle carte",
+      detail: "Vous ne pouvez plus exercer avec cette carte. Ajoutez la nouvelle dès que le CNAPS vous l'a délivrée.",
+    };
+  if (days <= 90)
+    return {
+      tone: "warning",
+      label: "Renouvellement à demander au CNAPS",
+      detail: "La demande se fait au moins 3 mois avant l'échéance. Ajoutez la nouvelle carte dès réception.",
+    };
+  return null;
+}
+
 const isExpired = (d) => !!d?.expires_at && new Date(d.expires_at).getTime() <= Date.now();
 
-/** Même document déjà au dossier (et non expiré) ? Un SST qui va plus loin que l'actuel est accepté. */
+/**
+ * Même document déjà au dossier (et non expiré) ? Un renouvellement qui va plus
+ * loin que l'actuel est accepté (SST, nouvelle carte CNAPS avant l'échéance).
+ */
 export function isDuplicateProDoc(docs, category, type, date) {
-  const newExpiry = type.renewal && date ? proDocExpiry(type, date) : null;
+  const newExpiry = date && (type.renewal || category === "cnaps") ? proDocExpiry(type, date) : null;
   return docs.some(
     (d) =>
       d._category === category &&
@@ -196,8 +224,9 @@ export function isDuplicateProDoc(docs, category, type, date) {
 /**
  * @param ssiap SSIAP 1/2/3 : { obtainedAt, renewal: { type, date, file } | null, hours } —
  *   échéance = document le plus récent + 3 ans (recalculée en base)
+ * @param sst SST : { obtainedAt, mac: { date, file } | null } — échéance = document le plus récent + 2 ans
  */
-export async function submitProDoc({ candidateId, category, type, file, number, date, ssiap }) {
+export async function submitProDoc({ candidateId, category, type, file, number, date, ssiap, sst }) {
   const cat = proDocCategory(category);
   const stamp = Date.now();
   const [url, renewalUrl] = await Promise.all([
@@ -208,9 +237,19 @@ export async function submitProDoc({ candidateId, category, type, file, number, 
           `${candidateId}/${category}_${type.code}_${ssiap.renewal.type}_${stamp}.${extensionOf(ssiap.renewal.file)}`,
           ssiap.renewal.file,
         )
-      : null,
+      : sst?.mac
+        ? upload(
+            PRO_BUCKET,
+            `${candidateId}/${category}_${type.code}_mac_${stamp}.${extensionOf(sst.mac.file)}`,
+            sst.mac.file,
+          )
+        : null,
   ]);
-  const expiry = ssiap ? ssiapExpiry(ssiap.obtainedAt, ssiap.renewal?.date) : proDocExpiry(type, date);
+  const expiry = ssiap
+    ? ssiapExpiry(ssiap.obtainedAt, ssiap.renewal?.date)
+    : sst
+      ? sstExpiry(sst.obtainedAt, sst.mac?.date)
+      : proDocExpiry(type, date);
   const row = {
     user_id: candidateId,
     type: type.code,
@@ -227,6 +266,9 @@ export async function submitProDoc({ candidateId, category, type, file, number, 
           ssiap_hours: ssiap.hours ?? null,
         }
       : {}),
+    ...(sst
+      ? { issued_at: sst.obtainedAt, renewal_date: sst.mac?.date ?? null, renewal_document_url: renewalUrl }
+      : {}),
   };
   const { error } = await supabase.from(cat.table).insert(row);
   if (error) throw error;
@@ -240,6 +282,35 @@ export async function submitProDoc({ candidateId, category, type, file, number, 
     entity_type: category,
     is_read: false,
     metadata: { user_id: candidateId, document_type: type.code, category, table: cat.table },
+  });
+}
+
+/**
+ * SST déjà au dossier : ajoute le dernier MAC SST (et la date d'obtention d'un
+ * ancien envoi qui n'en a pas) sur le même certificat, qui repasse en
+ * vérification. RPC renew_my_sst (migration 20270128090000 de l'app).
+ * @param mac { date, file } | null
+ */
+export async function renewMySst({ candidateId, doc, issuedAt, mac }) {
+  const macUrl = mac
+    ? await upload(PRO_BUCKET, `${candidateId}/certification_SST_mac_${Date.now()}.${extensionOf(mac.file)}`, mac.file)
+    : null;
+  const { error } = await supabase.rpc("renew_my_sst", {
+    p_certification_id: doc.id,
+    p_issued_at: doc.issued_at ? null : issuedAt || null,
+    p_mac_date: mac?.date ?? null,
+    p_mac_document_url: macUrl,
+  });
+  if (error) throw error;
+  await supabase.from("notifications").insert({
+    recipient_id: SUPERADMIN_ID,
+    actor_id: candidateId,
+    type: "document_created",
+    title: "Nouveau document à vérifier",
+    body: mac ? "Certification — MAC SST ajouté au SST" : "Certification — date du SST complétée",
+    entity_type: "certification",
+    is_read: false,
+    metadata: { user_id: candidateId, document_type: "SST", category: "certification", table: "user_certifications" },
   });
 }
 
