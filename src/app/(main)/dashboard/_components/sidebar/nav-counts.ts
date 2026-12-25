@@ -62,16 +62,15 @@ async function countsFor(role: Role, id: string): Promise<Record<string, number>
       supabase.rpc("admin_training_review_queue"),
     ]);
     const items: { kind?: string; owner_id?: string }[] = Array.isArray(queue.data) ? queue.data : [];
-    // Centres à traiter (même règle que le filtre « En attente » de la page) : statut ou document en attente
-    const centers = new Set(
-      items.filter((i) => i.kind === "center" || i.kind === "center_document").map((i) => i.owner_id),
-    );
+    // Comptes à traiter (même règle que le filtre « En attente » des pages) : un par centre / formateur
+    const owners = (kinds: string[]) =>
+      new Set(items.filter((i) => kinds.includes(i.kind ?? "")).map((i) => i.owner_id)).size;
     return {
       "/dashboard/messages": support.count ?? 0,
       "/dashboard/candidats": profiles ?? 0,
       "/dashboard/entreprises": companies.count ?? 0,
-      "/dashboard/formation/centres": centers.size,
-      "/dashboard/formation/validation": items.length,
+      "/dashboard/formation/centres": owners(["center", "center_document"]),
+      "/dashboard/formation/formateurs": owners(["trainer_document", "trainer_category"]),
     };
   }
   return {};

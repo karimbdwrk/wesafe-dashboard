@@ -129,8 +129,9 @@ function routeFor(n: Notification, role: UserRole | null): string | null {
     return null;
   }
   if (role === "admin" || role === "super_admin") {
+    if (entity.startsWith("trainer")) return "/dashboard/formation/formateurs?filtre=en-attente";
     if (TRAINING_REVIEW_ENTITIES.has(entity) || type === "training_center_created")
-      return "/dashboard/formation/validation";
+      return "/dashboard/formation/centres?filtre=en-attente";
     if (role === "super_admin" && type === "support_message") return "/dashboard/messages";
     return null;
   }

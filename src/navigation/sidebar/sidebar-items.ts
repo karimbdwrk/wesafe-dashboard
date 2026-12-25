@@ -7,7 +7,6 @@ import {
   Briefcase,
   Building2,
   ChartColumn,
-  ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileText,
@@ -142,11 +141,6 @@ export const trainingAdminSidebarGroup: NavGroup = {
   id: 13,
   label: "Formation",
   items: [
-    {
-      title: "Validation",
-      url: "/dashboard/formation/validation",
-      icon: ClipboardCheck,
-    },
     {
       title: "Formateurs",
       url: "/dashboard/formation/formateurs",

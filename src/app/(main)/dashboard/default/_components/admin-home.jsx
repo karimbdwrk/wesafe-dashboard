@@ -2,17 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import {
-  Building2,
-  Check,
-  FileText,
-  GraduationCap,
-  IdCard,
-  MessageSquare,
-  School,
-  ShieldCheck,
-  UserRound,
-} from "lucide-react";
+import { Building2, Check, GraduationCap, IdCard, MessageSquare, School, UserRound } from "lucide-react";
 
 import { LiveDateTime, useNow } from "@/app/(main)/dashboard/_components/live-clock";
 import {
@@ -50,10 +40,14 @@ async function loadTrainingQueue() {
   const { data } = await supabase.rpc("admin_training_review_queue");
   const items = data ?? [];
   const by = (kind) => items.filter((i) => i.kind === kind).length;
+  // Un compte à traiter par centre / formateur (pastilles du menu et filtres « En attente »)
+  const owners = (kinds) => new Set(items.filter((i) => kinds.includes(i.kind)).map((i) => i.owner_id)).size;
   return {
-    total: items.length,
-    centers: by("center"),
-    documents: by("center_document") + by("trainer_document"),
+    centers: owners(["center", "center_document"]),
+    centerStatus: by("center"),
+    centerDocuments: by("center_document"),
+    trainers: owners(["trainer_document", "trainer_category"]),
+    trainerDocuments: by("trainer_document"),
     specialties: by("trainer_category"),
   };
 }
@@ -241,47 +235,39 @@ export function AdminHome({ user, role }) {
           },
         ]
       : []),
-    // Super admin : une ligne résumée ; admin limité : le détail de sa file
+    // Une ligne par page où se prennent les décisions (fiches centre et formateur)
     ...(!showTraining
       ? []
-      : isSuper
-        ? [
-            {
-              href: "/dashboard/formation/validation",
-              icon: ShieldCheck,
-              title: "Formation",
-              count: training.total,
-              detail: training.total
-                ? [
-                    training.centers && plural(training.centers, "centre"),
-                    training.documents && plural(training.documents, "document"),
-                    training.specialties && plural(training.specialties, "spécialité"),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : null,
-            },
-          ]
-        : [
-            show("centers") && {
-              href: "/dashboard/formation/validation",
-              icon: School,
-              title: "Centres à valider",
-              count: training.centers,
-            },
-            {
-              href: "/dashboard/formation/validation",
-              icon: FileText,
-              title: "Documents des centres et formateurs",
-              count: training.documents,
-            },
-            show("trainers") && {
-              href: "/dashboard/formation/validation",
-              icon: GraduationCap,
-              title: "Spécialités des formateurs",
-              count: training.specialties,
-            },
-          ].filter(Boolean)),
+      : [
+          show("centers") && {
+            href: "/dashboard/formation/centres?filtre=en-attente",
+            icon: School,
+            title: "Centres de formation",
+            count: training.centers,
+            detail: training.centers
+              ? [
+                  training.centerStatus && plural(training.centerStatus, "centre à valider", "centres à valider"),
+                  training.centerDocuments && plural(training.centerDocuments, "document"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : null,
+          },
+          show("trainers") && {
+            href: "/dashboard/formation/formateurs?filtre=en-attente",
+            icon: GraduationCap,
+            title: "Formateurs",
+            count: training.trainers,
+            detail: training.trainers
+              ? [
+                  training.trainerDocuments && plural(training.trainerDocuments, "justificatif"),
+                  training.specialties && plural(training.specialties, "spécialité"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : null,
+          },
+        ].filter(Boolean)),
     ...(show("support")
       ? [
           {

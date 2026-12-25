@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import Link from "next/link";
-
 import { ChevronLeft, ChevronRight, Eye, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -492,11 +490,6 @@ export default function TrainingCentersPage() {
         description={`${plural(all.length, "centre")}${
           pending.length ? ` · ${plural(pending.length, "centre attend", "centres attendent")} une vérification` : ""
         }.`}
-        actions={
-          <Button asChild variant="outline" className="rounded-full">
-            <Link href="/dashboard/formation/validation">File de validation</Link>
-          </Button>
-        }
       />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
