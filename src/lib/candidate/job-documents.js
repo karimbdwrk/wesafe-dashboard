@@ -76,8 +76,9 @@ export function docDisplayLabel(doc) {
  * @param {string[]} jobIds  profiles.job_categories
  * @param {object[]} docs    documents avec _category (cnaps | diploma | certification), type, status, expires_at
  * @param {string|string[]} drivingLicenses  profiles.driving_licenses
- * @returns {{ id, label, name, items: { key, label, state }[] }[]}
+ * @returns {{ id, label, name, items: { key, label, state, doc? }[] }[]}
  *   state : ok | pending | missing | declared
+ *   doc : { category, types } du document à envoyer (types = codes acceptés), pour préremplir l'envoi
  */
 export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
   const licenses = parseLicenses(drivingLicenses);
@@ -88,7 +89,12 @@ export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
     if (req) {
       for (const acronym of req.cnaps) {
         const code = cnapsKeyFromAcronym(acronym);
-        items.push({ key: `cnaps:${code}`, label: `Carte CNAPS ${acronym}`, state: docState(docs, "cnaps", code) });
+        items.push({
+          key: `cnaps:${code}`,
+          label: `Carte CNAPS ${acronym}`,
+          state: docState(docs, "cnaps", code),
+          doc: { category: "cnaps", types: [code] },
+        });
       }
       if (req.diplomas.length) {
         const states = req.diplomas.map((c) => docState(docs, "diploma", c));
@@ -104,6 +110,7 @@ export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
                 ? `Diplôme ${names[0]}`
                 : `Diplôme : ${names.slice(0, -1).join(", ")} ou ${names[names.length - 1]}`,
           state: held >= 0 ? states[held] : "missing",
+          doc: { category: "diploma", types: req.diplomas },
         });
       }
       for (const code of req.certifications) {
@@ -111,6 +118,7 @@ export function getJobDocumentChecklist(jobIds, docs, drivingLicenses) {
           key: `certification:${code}`,
           label: docLabel(CERTIFICATIONS, code),
           state: docState(docs, "certification", code),
+          doc: { category: "certification", types: [code] },
         });
       }
       for (const code of req.driving_licenses) {

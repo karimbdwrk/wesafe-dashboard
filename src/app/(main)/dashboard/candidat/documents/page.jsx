@@ -296,6 +296,7 @@ export default function CandidateDocumentsPage() {
   const router = useRouter();
   const [state, setState] = useState(null);
   const [dialog, setDialog] = useState(null); // identity | social | prodoc | jobs
+  const [proDocPreset, setProDocPreset] = useState(null); // { category, type } depuis la colonne Métiers
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -388,7 +389,17 @@ export default function CandidateDocumentsPage() {
 
   function openMissing(item) {
     if (item.key.startsWith("license:")) router.push("/dashboard/candidat/profil/modifier");
-    else setDialog("prodoc");
+    else {
+      // Un seul document possible : présélectionné ; plusieurs diplômes au choix : catégorie seule
+      const types = item.doc?.types ?? [];
+      setProDocPreset(item.doc ? { category: item.doc.category, type: types.length === 1 ? types[0] : null } : null);
+      setDialog("prodoc");
+    }
+  }
+
+  function openProDoc() {
+    setProDocPreset(null);
+    setDialog("prodoc");
   }
 
   return (
@@ -397,7 +408,7 @@ export default function CandidateDocumentsPage() {
         title="Mes documents"
         description="Vos justificatifs, leur vérification par l'équipe WeSafe et ce qu'il manque pour vos métiers."
         actions={
-          <Button className="rounded-full" onClick={() => setDialog("prodoc")}>
+          <Button className="rounded-full" onClick={openProDoc}>
             <Plus className="mr-1.5 size-4" aria-hidden="true" />
             Ajouter un document
           </Button>
@@ -481,7 +492,7 @@ export default function CandidateDocumentsPage() {
             {docs.length === 0 ? (
               <button
                 type="button"
-                onClick={() => setDialog("prodoc")}
+                onClick={openProDoc}
                 className="flex flex-col items-center gap-2 rounded-2xl border-2 border-border/70 border-dashed px-6 py-10 text-center outline-none transition-[background-color,transform] duration-150 hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.99] [-webkit-tap-highlight-color:transparent]"
               >
                 <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -654,6 +665,8 @@ export default function CandidateDocumentsPage() {
         onOpenChange={(v) => !v && setDialog(null)}
         candidateId={candidateId}
         docs={docs}
+        initialCategory={proDocPreset?.category}
+        initialType={proDocPreset?.type}
         isBeginner={profile.is_beginner}
         onDone={load}
       />

@@ -487,7 +487,16 @@ function SsiapFields({ obtainedAt, value, onChange }) {
   );
 }
 
-export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCategory, isBeginner, onDone }) {
+export function ProDocDialog({
+  open,
+  onOpenChange,
+  candidateId,
+  docs,
+  initialCategory,
+  initialType,
+  isBeginner,
+  onDone,
+}) {
   const [category, setCategory] = useState("cnaps");
   const [typeCode, setTypeCode] = useState("");
   const [file, setFile] = useState(null);
@@ -498,13 +507,16 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
 
   useEffect(() => {
     if (!open) return;
-    setCategory(initialCategory ?? "cnaps");
-    setTypeCode("");
+    const start = initialCategory ?? "cnaps";
+    setCategory(start);
+    // Document précis demandé (colonne Métiers) : présélectionné s'il existe dans la liste
+    const code = String(initialType ?? "").toUpperCase();
+    setTypeCode(proDocCategory(start).types.some((t) => t.code === code) ? code : "");
     setFile(null);
     setNumber("");
     setDate("");
     setSsiap(EMPTY_SSIAP);
-  }, [open, initialCategory]);
+  }, [open, initialCategory, initialType]);
 
   const cat = proDocCategory(category);
   const type = cat.types.find((t) => t.code === typeCode) ?? null;
@@ -706,7 +718,7 @@ export function ProDocDialog({ open, onOpenChange, candidateId, docs, initialCat
               )}
             </div>
           ) : null}
-          <FilePicker label={isSsiap ? "Diplôme" : "Document"} file={file} onChange={setFile} pdf />
+          <FilePicker label={category === "diploma" ? "Diplôme" : "Document"} file={file} onChange={setFile} pdf />
           {isSsiap && date && date <= today && <SsiapFields obtainedAt={date} value={ssiap} onChange={setSsiap} />}
           {missing && <p className="text-muted-foreground text-sm">{missing}</p>}
           <SubmitButton busy={busy} disabled={!!missing}>
