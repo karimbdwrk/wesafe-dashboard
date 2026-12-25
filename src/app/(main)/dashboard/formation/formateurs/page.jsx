@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ChevronLeft, ChevronRight, Eye, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, GraduationCap, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -19,6 +19,16 @@ import {
   SplitView,
 } from "@/app/(main)/dashboard/_components/space-ui";
 import {
+  DecisionPicker,
+  documentDecisions,
+  expiryFact,
+  FactList,
+  ReasonField,
+  ReviewContent,
+  ReviewNote,
+  ReviewSection,
+} from "@/app/(main)/dashboard/users/_components/review-dialog";
+import {
   Avatar,
   CheckRow,
   ChipButton,
@@ -27,21 +37,15 @@ import {
   Missing,
 } from "@/app/(main)/dashboard/users/_components/users-browser";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { useAdminAccess } from "@/lib/admin-access";
 import { can } from "@/lib/admin-permissions";
 import { formatPhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase/supabaseClient";
-import { documentLabel, errorMessage, formatDate, openTrainingDocument } from "@/lib/training/training";
+import { documentLabel, errorMessage, formatDate } from "@/lib/training/training";
 
-import { ReasonDialog, RemoveTrainerDialog } from "../_components/training-ui";
+import { isFeminineLabel, TrainingDocumentDialog } from "../_components/document-review";
+import { RemoveTrainerDialog } from "../_components/training-ui";
 
 /*
  * Formateurs (back-office), même interface que les pages Candidats, Entreprises
@@ -127,138 +131,76 @@ const docHint = (doc, labels) =>
 
 // ─── Décisions ──────────────────────────────────────────────────────────────
 
-/** Un justificatif : consultation, et décision s'il est en attente. */
-function TrainerDocumentDialog({ doc, labels, canValidate, open, onOpenChange, onDone }) {
-  const [saving, setSaving] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
-  const label = documentLabel(doc.doc_type);
-
-  async function review(approve, reason = null) {
-    setSaving(true);
-    const { error } = await supabase.rpc("admin_review_trainer_document", {
-      p_document: doc.id,
-      p_approve: approve,
-      p_reason: reason,
-    });
-    setSaving(false);
-    if (error) {
-      toast.error(errorMessage(error));
-      return false;
-    }
-    toast.success(approve ? "Justificatif validé, le formateur est prévenu." : "Justificatif refusé.");
-    onOpenChange(false);
-    onDone();
-    return true;
-  }
-
-  return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{label}</DialogTitle>
-            <DialogDescription>
-              {doc.category_code
-                ? (labels[doc.category_code] ?? doc.category_code)
-                : "Valable pour toutes les spécialités"}
-            </DialogDescription>
-          </DialogHeader>
-          <InfoList
-            rows={[
-              ["Envoyé le", formatDate(doc.created_at)],
-              ["Numéro", doc.number],
-              ["Obtenu le", doc.issued_at && formatDate(doc.issued_at)],
-              ["Valable jusqu'au", doc.expires_at && formatDate(doc.expires_at)],
-              ["Motif du refus", doc.status === "rejected" ? doc.rejection_reason : null],
-            ]}
-          />
-          <Button
-            variant="outline"
-            className="w-fit rounded-full"
-            onClick={() => openTrainingDocument(doc.file_path, label)}
-          >
-            <Eye className="mr-1.5 size-4" aria-hidden="true" />
-            Voir le document
-          </Button>
-          {doc.status === "pending" && canValidate && (
-            <DialogFooter className="gap-2">
-              <Button
-                variant="destructive"
-                className="rounded-full"
-                disabled={saving}
-                onClick={() => setRejecting(true)}
-              >
-                Refuser
-              </Button>
-              <Button className="rounded-full" disabled={saving} onClick={() => review(true)}>
-                {saving && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-                Valider le justificatif
-              </Button>
-            </DialogFooter>
-          )}
-        </DialogContent>
-      </Dialog>
-      <ReasonDialog
-        open={rejecting}
-        onOpenChange={setRejecting}
-        title={`Refuser : ${label}`}
-        description="Le formateur verra ce motif et pourra envoyer un nouveau justificatif."
-        onConfirm={(reason) => review(false, reason)}
-      />
-    </>
-  );
-}
-
-/** Une spécialité : pièces qui la justifient, et décision si elle est en attente. */
+/**
+ * Une spécialité, dans la même modale que les documents : pièces qui la
+ * justifient (chacune s'ouvre pour décision), puis la décision. La RPC accepte
+ * aussi de revenir sur une décision (retirer une spécialité validée).
+ */
 function SpecialtyDialog({
   specialty,
   documents,
   idStatus,
   labels,
-  canValidate,
   trainerId,
+  trainerName,
   open,
   onOpenChange,
   onDone,
   onOpenDoc,
   onOpenCandidate,
 }) {
-  const [saving, setSaving] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
+  const [status, setStatus] = useState(specialty.status);
+  const [reason, setReason] = useState("");
   const related = documents.filter((d) => !d.category_code || specialty.members.includes(d.category_code));
   const id = ID_STATUS[idStatus];
 
-  async function review(approve, reason = null) {
-    setSaving(true);
+  useEffect(() => {
+    if (open) {
+      setStatus(specialty.status);
+      setReason("");
+    }
+  }, [open, specialty.status]);
+
+  const options = documentDecisions({ feminine: true }).filter(
+    (o) => o.key !== "pending" || specialty.status === "pending",
+  );
+
+  async function save() {
+    const approve = status === "verified";
     const { error } = await supabase.rpc("admin_review_trainer_category", {
       p_trainer: trainerId,
       p_category: specialty.code,
       p_approve: approve,
-      p_reason: reason,
+      p_reason: approve ? null : reason.trim(),
     });
-    setSaving(false);
     if (error) {
       toast.error(errorMessage(error));
-      return false;
+      return;
     }
-    toast.success(approve ? "Spécialité validée, le formateur est prévenu." : "Spécialité refusée.");
+    toast.success(
+      approve ? "Spécialité validée, le formateur est prévenu." : "Spécialité refusée, le formateur est prévenu.",
+    );
     onOpenChange(false);
     onDone();
-    return true;
   }
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{specialty.label}</DialogTitle>
-            <DialogDescription>
-              Validez d&apos;abord la pièce d&apos;identité et les justificatifs : l&apos;échéance de la spécialité est
-              celle du justificatif validé qui expire le plus tôt.
-            </DialogDescription>
-          </DialogHeader>
-          <ListGroup>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <ReviewContent
+        icon={GraduationCap}
+        title={specialty.label}
+        subtitle={[trainerName, "Spécialité"].join(" · ")}
+        module="trainers"
+        size="lg"
+        onSave={save}
+        canSave={status !== specialty.status && status !== "pending" && (status === "verified" || !!reason.trim())}
+      >
+        <ReviewNote>
+          Validez d&apos;abord la pièce d&apos;identité et les justificatifs : l&apos;échéance de la spécialité est
+          celle du justificatif validé qui expire le plus tôt.
+        </ReviewNote>
+        <ReviewSection title="Pièces justificatives">
+          <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl bg-muted/50">
             <CheckRow label="Pièce d'identité" hint="Vérifiée dans la fiche candidat">
               <ChipButton
                 status={id?.chip ?? "none"}
@@ -282,39 +224,24 @@ function SpecialtyDialog({
                 </CheckRow>
               ))
             )}
-          </ListGroup>
-          {specialty.status === "rejected" && specialty.rejection_reason && (
-            <p className="rounded-xl bg-muted p-3 text-sm">
-              <span className="font-medium">Motif du refus : </span>
-              {specialty.rejection_reason}
-            </p>
-          )}
-          {specialty.status === "pending" && canValidate && (
-            <DialogFooter className="gap-2">
-              <Button
-                variant="destructive"
-                className="rounded-full"
-                disabled={saving}
-                onClick={() => setRejecting(true)}
-              >
-                Refuser
-              </Button>
-              <Button className="rounded-full" disabled={saving} onClick={() => review(true)}>
-                {saving && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-                Valider la spécialité
-              </Button>
-            </DialogFooter>
-          )}
-        </DialogContent>
-      </Dialog>
-      <ReasonDialog
-        open={rejecting}
-        onOpenChange={setRejecting}
-        title={`Refuser : ${specialty.label}`}
-        description="Le formateur verra ce motif."
-        onConfirm={(reason) => review(false, reason)}
-      />
-    </>
+          </ul>
+        </ReviewSection>
+        <FactList items={[expiryFact(specialty.expires_at, "Valable jusqu'au")]} />
+        {specialty.status === "rejected" && specialty.rejection_reason && (
+          <ReviewNote tone="warning">Motif actuel : {specialty.rejection_reason}</ReviewNote>
+        )}
+        <DecisionPicker value={status} onChange={setStatus} options={options} current={specialty.status} />
+        {status === "rejected" && status !== specialty.status && (
+          <ReasonField
+            label="Motif du refus"
+            value={reason}
+            onChange={setReason}
+            placeholder="Ce que le formateur doit corriger…"
+            required
+          />
+        )}
+      </ReviewContent>
+    </Dialog>
   );
 }
 
@@ -327,7 +254,6 @@ function TrainerDetail({ trainer, labels, onChanged, onRemoved }) {
   const [openSpecialty, setOpenSpecialty] = useState(null);
   const [openDocId, setOpenDocId] = useState(null);
   const [removing, setRemoving] = useState(false);
-  const canValidate = can(access, "trainers", "validate");
   const profile = trainer.profiles ?? {};
   const name = fullName(profile);
 
@@ -484,8 +410,8 @@ function TrainerDetail({ trainer, labels, onChanged, onRemoved }) {
           documents={trainer.documents}
           idStatus={profile.id_verification_status}
           labels={labels}
-          canValidate={canValidate}
           trainerId={trainer.id}
+          trainerName={name}
           open={!!openSpecialty && !openDocId}
           onOpenChange={(o) => !o && setOpenSpecialty(null)}
           onDone={onChanged}
@@ -494,11 +420,16 @@ function TrainerDetail({ trainer, labels, onChanged, onRemoved }) {
         />
       )}
       {doc && (
-        <TrainerDocumentDialog
+        <TrainingDocumentDialog
           key={doc.id}
+          kind="trainer"
           doc={doc}
-          labels={labels}
-          canValidate={canValidate}
+          title={documentLabel(doc.doc_type)}
+          subtitle={[
+            name,
+            doc.category_code ? (labels[doc.category_code] ?? doc.category_code) : "Toutes les spécialités",
+          ].join(" · ")}
+          feminine={isFeminineLabel(documentLabel(doc.doc_type))}
           open={!!openDocId}
           onOpenChange={(o) => !o && setOpenDocId(null)}
           onDone={onChanged}

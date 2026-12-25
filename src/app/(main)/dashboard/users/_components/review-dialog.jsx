@@ -165,7 +165,7 @@ export function ReviewContent({
         </DialogClose>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6 [&>*]:shrink-0">{children}</div>
 
       {onSave && (
         <footer className="flex items-center justify-end gap-2 border-border/60 border-t bg-muted/30 px-6 py-3.5">

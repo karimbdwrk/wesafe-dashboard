@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ChevronLeft, ChevronRight, Eye, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, School } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -16,6 +16,12 @@ import {
   SplitView,
 } from "@/app/(main)/dashboard/_components/space-ui";
 import {
+  DecisionPicker,
+  ReasonField,
+  ReviewContent,
+  ReviewNote,
+} from "@/app/(main)/dashboard/users/_components/review-dialog";
+import {
   Avatar,
   CheckRow,
   ChipButton,
@@ -24,25 +30,18 @@ import {
   Missing,
 } from "@/app/(main)/dashboard/users/_components/users-browser";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { useAdminAccess } from "@/lib/admin-access";
 import { can } from "@/lib/admin-permissions";
 import { formatPhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { CENTER_DOCUMENTS, formatNda, formatSiret, getCurrentCenterDocument } from "@/lib/training/center";
-import { CENTER_PLAN_LABELS, errorMessage, formatDate, openTrainingDocument } from "@/lib/training/training";
+import { CENTER_PLAN_LABELS, errorMessage, formatDate } from "@/lib/training/training";
 
 import { AccountModeration } from "../../_components/account-moderation";
 import { GiftButton } from "../../_components/gift-dialog";
 import { OnboardingReminder } from "../../_components/onboarding-reminder";
-import { ReasonDialog } from "../_components/training-ui";
+import { isFeminineLabel, TrainingDocumentDialog } from "../_components/document-review";
 
 /*
  * Centres de formation (back-office), même interface que les pages Candidats
@@ -76,13 +75,6 @@ const ACTIONS = {
   suspended: ["verified", "pending"],
 };
 
-const ACTION_LABELS = {
-  verified: "Valider le centre",
-  rejected: "Refuser",
-  suspended: "Suspendre le centre",
-  pending: "Remettre en attente",
-};
-
 const NEEDS_REASON = new Set(["rejected", "suspended"]);
 
 /** Centre à traiter : statut en attente ou un document à vérifier. */
@@ -91,156 +83,82 @@ const isPendingCenter = (center, docs) =>
 
 // ─── Décisions ──────────────────────────────────────────────────────────────
 
-/** Statut du centre : actions possibles selon le statut actuel (motif pour refuser / suspendre). */
-function CenterStatusDialog({ center, open, onOpenChange, onDone }) {
-  const [saving, setSaving] = useState(null);
-  const [reasonFor, setReasonFor] = useState(null);
+const STATUS_DECISIONS = {
+  pending: { label: "En attente", description: "Le centre reste en cours de vérification." },
+  verified: { label: "Vérifié", description: "Le centre peut publier ses formations." },
+  rejected: { label: "Refusé", description: "Le motif est envoyé au centre." },
+  suspended: {
+    label: "Suspendu",
+    description: "Ses formations sont masquées ; il peut toujours se connecter pour régulariser sa situation.",
+  },
+};
 
-  async function setStatus(status, reason = null) {
-    setSaving(status);
+/** Statut du centre : statut actuel et changements possibles (motif pour refuser / suspendre). */
+function CenterStatusDialog({ center, open, onOpenChange, onDone }) {
+  const [selected, setSelected] = useState(center.status);
+  const [reason, setReason] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setSelected(center.status);
+      setReason("");
+    }
+  }, [open, center.status]);
+
+  const keys = [center.status, ...(ACTIONS[center.status] ?? [])];
+  const options = Object.keys(STATUS_DECISIONS)
+    .filter((k) => keys.includes(k))
+    .map((k) => ({ key: k, label: STATUS_DECISIONS[k].label }));
+  const needsReason = NEEDS_REASON.has(selected);
+
+  async function save() {
     const { error } = await supabase.rpc("admin_set_center_status", {
       p_center: center.id,
-      p_status: status,
-      p_reason: reason,
+      p_status: selected,
+      p_reason: needsReason ? reason.trim() : null,
     });
-    setSaving(null);
     if (error) {
       toast.error(errorMessage(error));
-      return false;
+      return;
     }
     toast.success("Statut du centre mis à jour, le centre est prévenu.");
     onOpenChange(false);
     onDone();
-    return true;
   }
 
-  const actions = ACTIONS[center.status] ?? [];
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Statut du centre</DialogTitle>
-            <DialogDescription>
-              {center.name} · actuellement {CENTER_CHIP[center.status]?.label.toLowerCase() ?? center.status}.
-            </DialogDescription>
-          </DialogHeader>
-          {center.rejection_reason && (
-            <p className="rounded-xl bg-muted p-3 text-sm">
-              <span className="font-medium">Motif : </span>
-              {center.rejection_reason}
-            </p>
-          )}
-          <p className="text-muted-foreground text-sm">
-            {actions.includes("suspended")
-              ? "Suspendre le centre masque ses formations ; il peut toujours se connecter pour régulariser sa situation."
-              : "Le centre ne peut être validé qu'avec ses 4 documents légaux validés et non expirés."}
-          </p>
-          <DialogFooter className="flex-wrap gap-2">
-            {actions.map((status) => (
-              <Button
-                key={status}
-                className="rounded-full"
-                variant={status === "verified" ? "default" : NEEDS_REASON.has(status) ? "destructive" : "outline"}
-                disabled={!!saving}
-                onClick={() => (NEEDS_REASON.has(status) ? setReasonFor(status) : setStatus(status))}
-              >
-                {saving === status && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-                {ACTION_LABELS[status]}
-              </Button>
-            ))}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <ReasonDialog
-        open={!!reasonFor}
-        onOpenChange={(o) => !o && setReasonFor(null)}
-        title={reasonFor === "suspended" ? "Suspendre le centre" : "Refuser le centre"}
-        description={
-          reasonFor === "suspended"
-            ? "Ses formations ne seront plus visibles tant que le centre est suspendu."
-            : center.name
-        }
-        confirmLabel={reasonFor === "suspended" ? "Suspendre" : "Refuser"}
-        onConfirm={(reason) => setStatus(reasonFor, reason)}
-      />
-    </>
-  );
-}
-
-/** Un document légal : consultation, et décision s'il est en attente. */
-function CenterDocumentDialog({ def, doc, canValidate, open, onOpenChange, onDone }) {
-  const [saving, setSaving] = useState(null);
-  const [rejecting, setRejecting] = useState(false);
-
-  async function review(approve, reason = null) {
-    setSaving(approve ? "approve" : "reject");
-    const { error } = await supabase.rpc("admin_review_center_document", {
-      p_document: doc.id,
-      p_approve: approve,
-      p_reason: reason,
-    });
-    setSaving(null);
-    if (error) {
-      toast.error(errorMessage(error));
-      return false;
-    }
-    toast.success(approve ? "Document validé, le centre est prévenu." : "Document refusé, le centre est prévenu.");
-    onOpenChange(false);
-    onDone();
-    return true;
-  }
-
-  const facts = [
-    ["Envoyé le", formatDate(doc.created_at)],
-    doc.issued_at && ["Émis le", formatDate(doc.issued_at)],
-    doc.expires_at && ["Valable jusqu'au", formatDate(doc.expires_at)],
-    doc.status === "rejected" && doc.rejection_reason && ["Motif du refus", doc.rejection_reason],
-  ].filter(Boolean);
-
-  return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{def.label}</DialogTitle>
-            <DialogDescription>{def.description}</DialogDescription>
-          </DialogHeader>
-          <InfoList rows={facts} />
-          <Button
-            variant="outline"
-            className="w-fit rounded-full"
-            onClick={() => openTrainingDocument(doc.file_path, def.label)}
-          >
-            <Eye className="mr-1.5 size-4" aria-hidden="true" />
-            Voir le document
-          </Button>
-          {doc.status === "pending" && canValidate && (
-            <DialogFooter className="gap-2">
-              <Button
-                variant="destructive"
-                className="rounded-full"
-                disabled={!!saving}
-                onClick={() => setRejecting(true)}
-              >
-                Refuser
-              </Button>
-              <Button className="rounded-full" disabled={!!saving} onClick={() => review(true)}>
-                {saving === "approve" && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-                Valider le document
-              </Button>
-            </DialogFooter>
-          )}
-        </DialogContent>
-      </Dialog>
-      <ReasonDialog
-        open={rejecting}
-        onOpenChange={setRejecting}
-        title={`Refuser : ${def.shortLabel}`}
-        description="Le centre verra ce motif et pourra envoyer une nouvelle version."
-        onConfirm={(reason) => review(false, reason)}
-      />
-    </>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <ReviewContent
+        icon={School}
+        title="Statut du centre"
+        subtitle={center.name}
+        module="centers"
+        onSave={save}
+        canSave={selected !== center.status && (!needsReason || !!reason.trim())}
+      >
+        {center.status === "pending" && (
+          <ReviewNote>
+            Le centre ne peut être validé qu&apos;avec ses 4 documents légaux validés et non expirés.
+          </ReviewNote>
+        )}
+        {center.rejection_reason && center.status !== "verified" && (
+          <ReviewNote tone="warning">Motif actuel : {center.rejection_reason}</ReviewNote>
+        )}
+        <div className="flex flex-col gap-2">
+          <DecisionPicker value={selected} onChange={setSelected} options={options} current={center.status} />
+          <p className="px-1 text-muted-foreground text-xs">{STATUS_DECISIONS[selected]?.description}</p>
+        </div>
+        {needsReason && (
+          <ReasonField
+            label={selected === "suspended" ? "Motif de la suspension" : "Motif du refus"}
+            value={reason}
+            onChange={setReason}
+            placeholder="Expliquer la raison au centre…"
+            required
+          />
+        )}
+      </ReviewContent>
+    </Dialog>
   );
 }
 
@@ -395,11 +313,13 @@ function CenterDetail({ center, documents, onChanged, onCenterChange }) {
 
       <CenterStatusDialog center={center} open={statusOpen} onOpenChange={setStatusOpen} onDone={onChanged} />
       {docDef && docOpen && (
-        <CenterDocumentDialog
+        <TrainingDocumentDialog
           key={docOpen.id}
-          def={docDef}
+          kind="center"
           doc={docOpen}
-          canValidate={canValidate}
+          title={docDef.label}
+          subtitle={[center.name, docDef.description].filter(Boolean).join(" · ")}
+          feminine={isFeminineLabel(docDef.label)}
           open={!!openDoc}
           onOpenChange={(o) => !o && setOpenDoc(null)}
           onDone={onChanged}

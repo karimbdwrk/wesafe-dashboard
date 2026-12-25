@@ -103,6 +103,14 @@ const CENTER_ROUTES: Record<string, string> = {
   trainer_invitation: "/dashboard/centre/formateurs",
 };
 
+/** Fiche back-office d'un compte, selon metadata.account_type des notifications de documents. */
+const ACCOUNT_PAGES: Record<string, string> = {
+  candidate: "/dashboard/candidats",
+  company: "/dashboard/entreprises",
+  center: "/dashboard/formation/centres",
+  trainer: "/dashboard/formation/formateurs",
+};
+
 const TRAINING_REVIEW_ENTITIES = new Set([
   "training_center_document",
   "trainer_document",
@@ -129,6 +137,16 @@ function routeFor(n: Notification, role: UserRole | null): string | null {
     return null;
   }
   if (role === "admin" || role === "super_admin") {
+    // Document à vérifier (triggers en base) : fiche du compte ; documents pro de l'app : metadata.user_id
+    if (type === "document_created") {
+      const meta = n.metadata ?? {};
+      const accountId = meta.account_id ?? meta.user_id;
+      if (accountId)
+        return `${ACCOUNT_PAGES[meta.account_type] ?? ACCOUNT_PAGES.candidate}?id=${encodeURIComponent(accountId)}`;
+    }
+    // Documents envoyés depuis l'app / le site : id du centre ou du formateur dans entity_id
+    if (type === "document_created" && n.entity_id && (entity === "trainer" || entity === "training_center"))
+      return `${ACCOUNT_PAGES[entity === "trainer" ? "trainer" : "center"]}?id=${encodeURIComponent(n.entity_id)}`;
     if (entity.startsWith("trainer")) return "/dashboard/formation/formateurs?filtre=en-attente";
     if (TRAINING_REVIEW_ENTITIES.has(entity) || type === "training_center_created")
       return "/dashboard/formation/centres?filtre=en-attente";
