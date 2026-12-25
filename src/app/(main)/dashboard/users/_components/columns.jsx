@@ -110,64 +110,82 @@ function proDocName(doc, tableName) {
   return { name: `certification ${label}`, feminine: true };
 }
 
-/** Notification (in-app + push par trigger) et e-mail au candidat après une décision sur un document pro. */
-async function sendDocumentStatusNotification({ doc, tableName, newStatus, reason }) {
+/**
+ * Notification (in-app, push par trigger) et e-mail au candidat après une
+ * décision sur l'un de ses documents : « Votre carte CNAPS APS a été refusée »
+ * + motif. `name` = nom du document en milieu de phrase, `feminine` = accord.
+ */
+async function notifyDocumentDecision({ recipientId, name, feminine, status, reason, entityType, entityId, contact }) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user || !doc.user_id) return;
-
-  const entityTypeMap = {
-    user_diplomas: "diploma_review",
-    user_certifications: "certification_review",
-    user_cnaps_cards: "cnaps_card_review",
-  };
-  const { name, feminine } = proDocName(doc, tableName);
+  if (!user || !recipientId) return;
   const e = feminine ? "e" : "";
-  const verb = { verified: `validé${e}`, rejected: `refusé${e}`, pending: `remis${e} en vérification` }[newStatus];
+  const verb = { verified: `validé${e}`, rejected: `refusé${e}`, pending: `remis${e} en vérification` }[status];
   const body =
-    newStatus === "rejected"
+    status === "rejected"
       ? `${reason ? `Motif : ${reason} ` : ""}Envoyez un nouveau document depuis vos documents.`
-      : newStatus === "verified"
+      : status === "verified"
         ? `Notre équipe a vérifié votre ${name}.`
         : `Notre équipe va de nouveau examiner votre ${name}.`;
 
   const { error } = await supabase.from("notifications").insert({
     actor_id: user.id,
-    recipient_id: doc.user_id,
+    recipient_id: recipientId,
     type: "document_status_update",
     title: `Votre ${name} a été ${verb ?? "mis à jour"}`,
     body,
-    entity_type: entityTypeMap[tableName] ?? "document_review",
-    entity_id: doc.id,
+    entity_type: entityType,
+    entity_id: entityId,
     is_read: false,
     metadata: { screen: "notifications", go: "documents" },
   });
   if (error) {
-    console.error("[sendDocumentStatusNotification]", error);
+    console.error("[notifyDocumentDecision]", error);
     toast.error("Le candidat n'a pas pu être notifié.");
   }
 
   try {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("email, firstname")
-      .eq("id", doc.user_id)
-      .maybeSingle();
+    // Adresse et prénom : ceux de la ligne affichée, sinon relus dans profiles
+    let profile = contact?.email ? contact : null;
+    if (!profile) {
+      const { data } = await supabase.from("profiles").select("email, firstname").eq("id", recipientId).maybeSingle();
+      profile = data;
+    }
     if (profile?.email) {
       await supabase.functions.invoke("send-document-status-email", {
         body: {
           email: profile.email,
           recipientName: profile.firstname || profile.email,
           documentLabel: name,
-          status: newStatus,
-          reason: newStatus === "rejected" ? reason : undefined,
+          feminine,
+          status,
+          reason: status === "rejected" ? reason : undefined,
         },
       });
     }
   } catch (err) {
-    console.error("[sendDocumentStatusNotification] Erreur envoi email:", err);
+    console.error("[notifyDocumentDecision] Erreur envoi email:", err);
   }
+}
+
+/** Décision sur un document pro (carte CNAPS, diplôme, certification). */
+function sendDocumentStatusNotification({ doc, tableName, newStatus, reason }) {
+  const entityTypeMap = {
+    user_diplomas: "diploma_review",
+    user_certifications: "certification_review",
+    user_cnaps_cards: "cnaps_card_review",
+  };
+  const { name, feminine } = proDocName(doc, tableName);
+  return notifyDocumentDecision({
+    recipientId: doc.user_id,
+    name,
+    feminine,
+    status: newStatus,
+    reason,
+    entityType: entityTypeMap[tableName] ?? "document_review",
+    entityId: doc.id,
+  });
 }
 
 async function getSignedUrl(url) {
@@ -281,6 +299,12 @@ const SS_DOC_LABELS = {
   other: "Autre document",
 };
 
+/** Justificatif de sécurité sociale en milieu de phrase (féminins ; « Autre document » → texte générique). */
+const SS_DOC_NAMES = {
+  carte_vitale: "carte Vitale",
+  social_security_certificate: "attestation de sécurité sociale",
+};
+
 export function SocialSecurityModal({ row, onChange }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(row.original.social_security_verification_status ?? "pending");
@@ -289,6 +313,7 @@ export function SocialSecurityModal({ row, onChange }) {
   const [signedUrl, setSignedUrl] = useState("");
   const [loadingUrl, setLoadingUrl] = useState(false);
 
+  const [reason, setReason] = useState("");
   const docUrl = row.original.social_security_document_url;
   const ssDocLabel = SS_DOC_LABELS[row.original.social_security_doc_type] || "document Sécurité Sociale";
 
@@ -306,42 +331,24 @@ export function SocialSecurityModal({ row, onChange }) {
       toast.error("Erreur lors de la mise à jour");
       return;
     }
+    const changed = row.original.social_security_verification_status !== status;
     row.original.social_security_verification_status = status;
     toast.success("Statut mis à jour !");
     setOpen(false);
     onChange?.();
-    // Notification in-app + email
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user && row.original.id) {
-      const statusMsg = { verified: "validé", rejected: "refusé", pending: "en attente" }[status] ?? status;
-      await supabase.from("notifications").insert({
-        actor_id: user.id,
-        recipient_id: row.original.id,
-        type: "document_status_update",
-        title: `Votre ${ssDocLabel} a été mis à jour`,
-        body: `Le statut de votre ${ssDocLabel} est désormais : ${statusMsg}.`,
-        entity_type: "social_security_review",
-        entity_id: row.original.id,
-        is_read: false,
-        metadata: { screen: "notifications" },
-      });
-      if (row.original.email) {
-        try {
-          await supabase.functions.invoke("send-document-status-email", {
-            body: {
-              email: row.original.email,
-              recipientName: row.original.firstname || row.original.email,
-              documentLabel: ssDocLabel,
-              status,
-            },
-          });
-        } catch (err) {
-          console.error("[SocialSecurityModal] Erreur envoi email:", err);
-        }
-      }
-    }
+    // Numéro corrigé sans changer de statut : pas de notification
+    if (!changed) return;
+    await notifyDocumentDecision({
+      recipientId: row.original.id,
+      // « carte Vitale », « attestation de sécurité sociale »…
+      name: SS_DOC_NAMES[row.original.social_security_doc_type] ?? "justificatif de sécurité sociale",
+      feminine: row.original.social_security_doc_type in SS_DOC_NAMES,
+      status,
+      reason: reason.trim() || undefined,
+      entityType: "social_security_review",
+      entityId: row.original.id,
+      contact: row.original,
+    });
   };
 
   return (
@@ -351,6 +358,7 @@ export function SocialSecurityModal({ row, onChange }) {
         setOpen(isOpen);
         if (isOpen) {
           setStatus(row.original.social_security_verification_status ?? "pending");
+          setReason("");
           setSocialSecurityNumber("");
           supabase
             .from("profile_sensitive")
@@ -379,6 +387,7 @@ export function SocialSecurityModal({ row, onChange }) {
         title="Sécurité sociale"
         subtitle={joinParts(personName(row.original), SS_DOC_LABELS[row.original.social_security_doc_type])}
         onSave={handleChange}
+        canSave={status !== "rejected" || !!reason.trim()}
       >
         <DocumentPreview url={signedUrl} kind={fileKind(docUrl)} loading={loadingUrl} caption={ssDocLabel} />
         <ReviewField label="Numéro de sécurité sociale" htmlFor={`ss-${row.original.id}`}>
@@ -398,6 +407,15 @@ export function SocialSecurityModal({ row, onChange }) {
           options={documentDecisions()}
           current={row.original.social_security_verification_status}
         />
+        {status === "rejected" && (
+          <ReasonField
+            label="Motif du refus"
+            value={reason}
+            onChange={setReason}
+            placeholder="Expliquer au candidat ce qui ne va pas (envoyé dans la notification et l'e-mail)…"
+            required
+          />
+        )}
       </ReviewContent>
     </Dialog>
   );
@@ -509,6 +527,13 @@ function flagEmoji(code) {
   return String.fromCodePoint(...codePoints);
 }
 
+/** Pièce d'identité en milieu de phrase, avec son genre (notification et e-mail). */
+const ID_TYPE_NAMES = {
+  national_id: { name: "carte nationale d'identité", feminine: true },
+  passport: { name: "passeport", feminine: false },
+  residence_permit: { name: "titre de séjour", feminine: false },
+};
+
 const ID_TYPE_LABELS = {
   national_id: "Carte nationale d'identité",
   passport: "Passeport",
@@ -523,6 +548,7 @@ export function IdVerificationModal({ row, onChange }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(row.original.id_verification_status);
   const [validityDate, setValidityDate] = useState(row.original.id_validity_date);
+  const [reason, setReason] = useState("");
   const [nationalityQuery, setNationalityQuery] = useState("");
   const [nationalitySuggestions, setNationalitySuggestions] = useState([]);
   const [selectedNationality, setSelectedNationality] = useState(null);
@@ -632,43 +658,23 @@ export function IdVerificationModal({ row, onChange }) {
     }
     toast.success("Données mises à jour !");
     setOpen(false);
+    const changed = row.original.id_verification_status !== status;
     row.original.id_verification_status = status;
     row.original.id_validity_date = validityDate || null;
     row.original.nationality = selectedNationalityCode;
     onChange?.();
-    // Notification in-app
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user && row.original.id) {
-      const idDocLabel = ID_TYPE_LABELS[idType] || "pièce d'identité";
-      const statusMsg = { verified: "validé", rejected: "refusé", pending: "en attente" }[status] ?? status;
-      await supabase.from("notifications").insert({
-        actor_id: user.id,
-        recipient_id: row.original.id,
-        type: "document_status_update",
-        title: `Votre ${idDocLabel} a été mis à jour`,
-        body: `Le statut de votre ${idDocLabel} est désormais : ${statusMsg}.`,
-        entity_type: "identity_review",
-        entity_id: row.original.id,
-        is_read: false,
-        metadata: { screen: "notifications" },
-      });
-      if (row.original.email) {
-        try {
-          await supabase.functions.invoke("send-document-status-email", {
-            body: {
-              email: row.original.email,
-              recipientName: row.original.firstname || row.original.email,
-              documentLabel: idDocLabel,
-              status,
-            },
-          });
-        } catch (err) {
-          console.error("[IdVerificationModal] Erreur envoi email:", err);
-        }
-      }
-    }
+    // Date ou nationalité corrigée sans changer de statut : pas de notification
+    if (!changed) return;
+    const idName = ID_TYPE_NAMES[idType] ?? { name: "pièce d'identité", feminine: true };
+    await notifyDocumentDecision({
+      recipientId: row.original.id,
+      ...idName,
+      status,
+      reason: reason.trim() || undefined,
+      entityType: "identity_review",
+      entityId: row.original.id,
+      contact: row.original,
+    });
   };
 
   const expired = validityDate && validityDate < toIsoDay(new Date());
@@ -681,6 +687,7 @@ export function IdVerificationModal({ row, onChange }) {
         if (isOpen) {
           setStatus(row.original.id_verification_status);
           setValidityDate(row.original.id_validity_date);
+          setReason("");
           const urls = pages.map((p) => p.url).filter(Boolean);
           if (urls.length > 0) {
             setLoadingUrls(true);
@@ -703,6 +710,7 @@ export function IdVerificationModal({ row, onChange }) {
         title="Pièce d'identité"
         subtitle={joinParts(personName(row.original), ID_TYPE_LABELS[idType])}
         onSave={handleChange}
+        canSave={status !== "rejected" || !!reason.trim()}
         size={pages.length > 1 ? "lg" : "md"}
       >
         {pages.length > 0 ? (
@@ -793,6 +801,15 @@ export function IdVerificationModal({ row, onChange }) {
           options={documentDecisions({ feminine: true })}
           current={row.original.id_verification_status}
         />
+        {status === "rejected" && (
+          <ReasonField
+            label="Motif du refus"
+            value={reason}
+            onChange={setReason}
+            placeholder="Expliquer au candidat ce qui ne va pas (envoyé dans la notification et l'e-mail)…"
+            required
+          />
+        )}
       </ReviewContent>
     </Dialog>
   );
@@ -851,7 +868,8 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
       return;
     }
     toast.success("Statut mis à jour !");
-    await sendDocumentStatusNotification({ doc, tableName, newStatus: status, reason: reason.trim() || undefined });
+    if (status !== doc.status)
+      await sendDocumentStatusNotification({ doc, tableName, newStatus: status, reason: reason.trim() || undefined });
     onOpenChange(false);
     onUpdated({ ...doc, status });
   };
