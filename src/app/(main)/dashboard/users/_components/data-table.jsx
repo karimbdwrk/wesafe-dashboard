@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 import { DataTableColumnHeader } from "../../../../../components/data-table/data-table-column-header";
 import { withDndColumn } from "../../../../../components/data-table/table-utils";
+import { companyRecap, DocumentRecap } from "./account-review";
 import { dashboardColumns } from "./columns";
 import { CompanyEditSheet, ProfileEditSheet } from "./edit-sheets";
 import {
@@ -1334,6 +1335,7 @@ export function DataTable({
               companyRejectReason.trim() !== (selectedCompany?.reject_message ?? "").trim())
           }
         >
+          {selectedCompany && <DocumentRecap groups={companyRecap(selectedCompany)} />}
           <div className="flex flex-col gap-2">
             <DecisionPicker
               value={newStatus}

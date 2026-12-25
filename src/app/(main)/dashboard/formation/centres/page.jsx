@@ -16,6 +16,11 @@ import {
   SplitView,
 } from "@/app/(main)/dashboard/_components/space-ui";
 import {
+  AccountStatusPanel,
+  centerRecap,
+  DocumentRecap,
+} from "@/app/(main)/dashboard/users/_components/account-review";
+import {
   DecisionPicker,
   ReasonField,
   ReviewContent,
@@ -94,7 +99,7 @@ const STATUS_DECISIONS = {
 };
 
 /** Statut du centre : statut actuel et changements possibles (motif pour refuser / suspendre). */
-function CenterStatusDialog({ center, open, onOpenChange, onDone }) {
+function CenterStatusDialog({ center, documents, open, onOpenChange, onDone }) {
   const [selected, setSelected] = useState(center.status);
   const [reason, setReason] = useState("");
 
@@ -136,11 +141,10 @@ function CenterStatusDialog({ center, open, onOpenChange, onDone }) {
         onSave={save}
         canSave={selected !== center.status && (!needsReason || !!reason.trim())}
       >
-        {center.status === "pending" && (
-          <ReviewNote>
-            Le centre ne peut être validé qu&apos;avec ses 4 documents légaux validés et non expirés.
-          </ReviewNote>
-        )}
+        <DocumentRecap
+          groups={centerRecap(CENTER_DOCUMENTS, documents)}
+          note="Le centre ne peut être validé qu'avec tous ses documents légaux validés et non expirés."
+        />
         {center.rejection_reason && center.status !== "verified" && (
           <ReviewNote tone="warning">Motif actuel : {center.rejection_reason}</ReviewNote>
         )}
@@ -201,26 +205,22 @@ function CenterDetail({ center, documents, onChanged, onCenterChange }) {
         ]}
       />
 
-      <DetailSection title="Vérifications">
+      <AccountStatusPanel
+        status={status}
+        hint="Un centre vérifié peut publier ses formations."
+        groups={centerRecap(CENTER_DOCUMENTS, documents)}
+        onReview={statusChangeable ? () => setStatusOpen(true) : undefined}
+        disabledHint={
+          blocked
+            ? "Compte bloqué : débloquez l'accès pour changer le statut."
+            : !canValidate
+              ? "Vous n'avez pas le droit de valider les centres."
+              : null
+        }
+      />
+
+      <DetailSection title="Documents légaux">
         <ListGroup>
-          <CheckRow
-            label="Centre"
-            hint={
-              blocked
-                ? "Compte bloqué : débloquez l'accès pour changer le statut"
-                : "Un centre vérifié peut publier ses formations"
-            }
-          >
-            {statusChangeable ? (
-              <ChipButton
-                status={status?.chip ?? "none"}
-                label={status?.label ?? "Non défini"}
-                onClick={() => setStatusOpen(true)}
-              />
-            ) : (
-              <Pill className="bg-muted text-muted-foreground">{status?.label ?? center.status}</Pill>
-            )}
-          </CheckRow>
           {CENTER_DOCUMENTS.map((def) => {
             const doc = getCurrentCenterDocument(documents, def.code);
             const chip = doc && DOC_CHIP[doc.status];
@@ -311,7 +311,13 @@ function CenterDetail({ center, documents, onChanged, onCenterChange }) {
         </DetailSection>
       )}
 
-      <CenterStatusDialog center={center} open={statusOpen} onOpenChange={setStatusOpen} onDone={onChanged} />
+      <CenterStatusDialog
+        center={center}
+        documents={documents}
+        open={statusOpen}
+        onOpenChange={setStatusOpen}
+        onDone={onChanged}
+      />
       {docDef && docOpen && (
         <TrainingDocumentDialog
           key={docOpen.id}

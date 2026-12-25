@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { HOBO_EMPLOYER_NOTE, hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
+import { docDisplayLabel } from "@/lib/candidate/job-documents";
 import {
   isSsiapDiploma,
   needsRenewalProof,
@@ -96,7 +97,21 @@ async function sendProfileStatusNotification({ profile, newStatus, rejectReason 
   }
 }
 
-async function sendDocumentStatusNotification({ doc, tableName, newStatus }) {
+/** Catégorie des documents pro selon leur table (référentiels de job-documents). */
+const PRO_DOC_CATEGORY = { user_cnaps_cards: "cnaps", user_diplomas: "diploma", user_certifications: "certification" };
+
+/** Nom lisible d'un document pro (« carte CNAPS APS », « diplôme TFP APS »…) et son genre. */
+function proDocName(doc, tableName) {
+  if (tableName === "user_certifications" && isHoboCertification(doc.type))
+    return { name: "formation H0B0", feminine: true };
+  const label = docDisplayLabel({ _category: PRO_DOC_CATEGORY[tableName], type: doc.type });
+  if (tableName === "user_cnaps_cards") return { name: label.replace(/^Carte/, "carte"), feminine: true };
+  if (tableName === "user_diplomas") return { name: `diplôme ${label}`, feminine: false };
+  return { name: `certification ${label}`, feminine: true };
+}
+
+/** Notification (in-app + push par trigger) et e-mail au candidat après une décision sur un document pro. */
+async function sendDocumentStatusNotification({ doc, tableName, newStatus, reason }) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -107,51 +122,46 @@ async function sendDocumentStatusNotification({ doc, tableName, newStatus }) {
     user_certifications: "certification_review",
     user_cnaps_cards: "cnaps_card_review",
   };
+  const { name, feminine } = proDocName(doc, tableName);
+  const e = feminine ? "e" : "";
+  const verb = { verified: `validé${e}`, rejected: `refusé${e}`, pending: `remis${e} en vérification` }[newStatus];
+  const body =
+    newStatus === "rejected"
+      ? `${reason ? `Motif : ${reason} ` : ""}Envoyez un nouveau document depuis vos documents.`
+      : newStatus === "verified"
+        ? `Notre équipe a vérifié votre ${name}.`
+        : `Notre équipe va de nouveau examiner votre ${name}.`;
 
-  const docLabelMap = {
-    user_diplomas: "diplôme",
-    user_certifications: "certification",
-    user_cnaps_cards: "carte CNAPS",
-  };
-
-  const statusLabelMap = {
-    verified: "Vérifié",
-    rejected: "Refusé",
-    pending: "En attente",
-  };
-
-  const entityType = entityTypeMap[tableName] ?? "document_review";
-  const docLabel = docLabelMap[tableName] ?? "document";
-  const statusText = statusLabelMap[newStatus] ?? newStatus;
-  const documentLabel = doc.type || docLabel;
-
-  await supabase.from("notifications").insert({
+  const { error } = await supabase.from("notifications").insert({
     actor_id: user.id,
     recipient_id: doc.user_id,
     type: "document_status_update",
-    title: `Votre ${documentLabel} a été mis à jour`,
-    body: `Le statut de votre ${documentLabel} est désormais : ${statusText}.`,
-    entity_type: entityType,
+    title: `Votre ${name} a été ${verb ?? "mis à jour"}`,
+    body,
+    entity_type: entityTypeMap[tableName] ?? "document_review",
     entity_id: doc.id,
     is_read: false,
-    metadata: { screen: "notifications" },
+    metadata: { screen: "notifications", go: "documents" },
   });
+  if (error) {
+    console.error("[sendDocumentStatusNotification]", error);
+    toast.error("Le candidat n'a pas pu être notifié.");
+  }
 
-  // Récupérer l'email du profil pour l'envoi de l'e-mail
   try {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("email, first_name")
+      .select("email, firstname")
       .eq("id", doc.user_id)
-      .single();
-
+      .maybeSingle();
     if (profile?.email) {
       await supabase.functions.invoke("send-document-status-email", {
         body: {
           email: profile.email,
-          recipientName: profile.first_name || profile.email,
-          documentLabel,
+          recipientName: profile.firstname || profile.email,
+          documentLabel: name,
           status: newStatus,
+          reason: newStatus === "rejected" ? reason : undefined,
         },
       });
     }
@@ -322,7 +332,7 @@ export function SocialSecurityModal({ row, onChange }) {
           await supabase.functions.invoke("send-document-status-email", {
             body: {
               email: row.original.email,
-              recipientName: row.original.first_name || row.original.email,
+              recipientName: row.original.firstname || row.original.email,
               documentLabel: ssDocLabel,
               status,
             },
@@ -400,12 +410,27 @@ const PROFILE_DECISIONS = [
   { key: "suspended", label: "Suspendu", description: "Le profil est temporairement suspendu." },
 ];
 
-export function StatusModal({ row, updateRowStatus }) {
-  const [open, setOpen] = useState(false);
+/**
+ * Décision sur le statut d'un profil. Sans `open`, la pastille de statut sert
+ * de déclencheur (colonne du tableau) ; avec `open` / `onOpenChange`, la modale
+ * est pilotée par la fiche (encart « Statut du compte ») et affiche `recap`.
+ */
+export function StatusModal({ row, updateRowStatus, open: openProp, onOpenChange, recap }) {
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (value) => (controlled ? onOpenChange?.(value) : setOpenState(value));
   const [selected, setSelected] = useState(row.original.profile_status ?? "pending");
   const [rejectReason, setRejectReason] = useState(row.original.reject_message ?? "");
 
   const current = PROFILE_DECISIONS.find((d) => d.key === selected) ?? PROFILE_DECISIONS[0];
+
+  // À chaque ouverture, repartir du statut enregistré
+  useEffect(() => {
+    if (!open) return;
+    setSelected(row.original.profile_status ?? "pending");
+    setRejectReason(row.original.reject_message ?? "");
+  }, [open, row.original.profile_status, row.original.reject_message]);
 
   const handleChange = async () => {
     if (selected === "rejected" && !rejectReason.trim()) return;
@@ -427,24 +452,17 @@ export function StatusModal({ row, updateRowStatus }) {
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(isOpen) => {
-        setOpen(isOpen);
-        if (isOpen) {
-          setSelected(row.original.profile_status ?? "pending");
-          setRejectReason(row.original.reject_message ?? "");
-        }
-      }}
-    >
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          {getProfileStatusBadge(row.original.profile_status)}
-        </button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <button
+            type="button"
+            className="group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {getProfileStatusBadge(row.original.profile_status)}
+          </button>
+        </DialogTrigger>
+      )}
       <ReviewContent
         icon={UserCheck}
         title="Statut du profil"
@@ -458,6 +476,7 @@ export function StatusModal({ row, updateRowStatus }) {
             peut pas postuler aux offres tant qu&apos;il n&apos;a pas de carte pro.
           </ReviewNote>
         )}
+        {recap}
         <div className="flex flex-col gap-2">
           <DecisionPicker
             value={selected}
@@ -640,7 +659,7 @@ export function IdVerificationModal({ row, onChange }) {
           await supabase.functions.invoke("send-document-status-email", {
             body: {
               email: row.original.email,
-              recipientName: row.original.first_name || row.original.email,
+              recipientName: row.original.firstname || row.original.email,
               documentLabel: idDocLabel,
               status,
             },
@@ -787,6 +806,12 @@ const PRO_DOC_KIND = {
 
 function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOpenChange }) {
   const [status, setStatus] = useState(doc.status);
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setStatus(doc.status);
+    setReason("");
+  }, [open, doc.status]);
   const [signedUrl, setSignedUrl] = useState("");
   const [loadingUrl, setLoadingUrl] = useState(false);
 
@@ -826,7 +851,7 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
       return;
     }
     toast.success("Statut mis à jour !");
-    await sendDocumentStatusNotification({ doc, tableName, newStatus: status });
+    await sendDocumentStatusNotification({ doc, tableName, newStatus: status, reason: reason.trim() || undefined });
     onOpenChange(false);
     onUpdated({ ...doc, status });
   };
@@ -835,9 +860,16 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ReviewContent
         icon={FileText}
-        title={hobo ? hobo.title : doc.type || PRO_DOC_KIND[tableName] || "Document"}
+        title={
+          hobo
+            ? hobo.title
+            : doc.type
+              ? docDisplayLabel({ _category: PRO_DOC_CATEGORY[tableName], type: doc.type })
+              : PRO_DOC_KIND[tableName] || "Document"
+        }
         subtitle={joinParts(ownerName, PRO_DOC_KIND[tableName])}
         onSave={handleUpdate}
+        canSave={status !== "rejected" || !!reason.trim()}
       >
         <DocumentPreview url={signedUrl} kind={fileKind(doc.document_url)} loading={loadingUrl} />
         <FactList
@@ -889,6 +921,15 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
           options={documentDecisions({ feminine: tableName !== "user_diplomas" })}
           current={doc.status}
         />
+        {status === "rejected" && (
+          <ReasonField
+            label="Motif du refus"
+            value={reason}
+            onChange={setReason}
+            placeholder="Expliquer au candidat ce qui ne va pas (envoyé dans la notification et l'e-mail)…"
+            required
+          />
+        )}
       </ReviewContent>
     </Dialog>
   );

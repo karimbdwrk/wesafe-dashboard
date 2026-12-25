@@ -25,6 +25,7 @@ import { can } from "@/lib/admin-permissions";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
+import { AccountStatusPanel, companyRecap, DocumentRecap, useCandidateRecap } from "./account-review";
 import { IdVerificationModal, SocialSecurityModal, StatusChip, StatusModal, UserDocumentsSheet } from "./columns";
 
 /**
@@ -55,6 +56,14 @@ const COMPANY_STATUS = {
   rejected: { chip: "rejected", label: "Refusée" },
   suspended: { chip: "suspended", label: "Suspendue" },
   deleted: { chip: "none", label: "Supprimée" },
+};
+
+const PROFILE_STATUS = {
+  verified: { chip: "verified", label: "Profil validé" },
+  pending: { chip: "pending", label: "À valider" },
+  rejected: { chip: "rejected", label: "Refusé" },
+  suspended: { chip: "suspended", label: "Suspendu" },
+  deleted: { chip: "none", label: "Supprimé" },
 };
 
 const DOC_STATUS = {
@@ -181,7 +190,15 @@ const BeginnerPill = () => <Pill className="bg-emerald-500/12 text-emerald-700 d
 
 // ─── Fiches ──────────────────────────────────────────────────────────────────
 
-function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
+function CandidateDetail({ profile, onProfilesChange, onProDocsChange: notifyProDocs }) {
+  // Documents pro relus pour le récapitulatif après chaque décision
+  const [docsVersion, setDocsVersion] = useState(0);
+  const onProDocsChange = (...args) => {
+    setDocsVersion((v) => v + 1);
+    notifyProDocs?.(...args);
+  };
+  const recap = useCandidateRecap(profile, docsVersion);
+  const [statusOpen, setStatusOpen] = useState(false);
   // Les modales modifient row.original puis appellent onChange : on clone la
   // ligne pour que la liste (filtre « En attente ») se mette à jour.
   const row = { original: profile };
@@ -232,18 +249,26 @@ function CandidateDetail({ profile, onProfilesChange, onProDocsChange }) {
         </p>
       )}
 
-      <DetailSection title="Vérifications">
+      <AccountStatusPanel
+        status={PROFILE_STATUS[profile.profile_status] ?? PROFILE_STATUS.pending}
+        hint="Un profil validé peut postuler aux offres."
+        groups={recap.groups}
+        loading={recap.loading}
+        onReview={() => setStatusOpen(true)}
+        readOnly={!can(access, "candidates", "validate")}
+      />
+      <StatusModal
+        row={row}
+        open={statusOpen}
+        onOpenChange={setStatusOpen}
+        recap={<DocumentRecap {...recap} />}
+        updateRowStatus={(status) =>
+          onProfilesChange((prev) => prev.map((p) => (p.id === profile.id ? { ...p, profile_status: status } : p)))
+        }
+      />
+
+      <DetailSection title="Documents">
         <ListGroup>
-          <CheckRow label="Profil" hint="Ouvre l'accès aux candidatures une fois vérifié">
-            <StatusModal
-              row={row}
-              updateRowStatus={(status) =>
-                onProfilesChange((prev) =>
-                  prev.map((p) => (p.id === profile.id ? { ...p, profile_status: status } : p)),
-                )
-              }
-            />
-          </CheckRow>
           <CheckRow label="Pièce d'identité" hint={ID_TYPES[profile.id_type]}>
             {profile.id_type ? <IdVerificationModal row={row} onChange={touch} /> : <Missing>Non envoyée</Missing>}
           </CheckRow>
@@ -389,15 +414,16 @@ function CompanyDetail({ company, onCompaniesChange }) {
         onEdit={can(access, "companies", "update") ? () => emit("openCompanySheet", company) : undefined}
       />
 
-      <DetailSection title="Vérifications">
+      <AccountStatusPanel
+        status={status}
+        hint="Une entreprise active peut publier des offres."
+        groups={companyRecap(company)}
+        onReview={() => emit("openCompanyStatusDialog", company)}
+        readOnly={!can(access, "companies", "validate")}
+      />
+
+      <DetailSection title="Documents">
         <ListGroup>
-          <CheckRow label="Compte" hint="Une entreprise active peut publier des offres">
-            <ChipButton
-              status={status?.chip ?? "none"}
-              label={status?.label ?? "Non défini"}
-              onClick={() => emit("openCompanyStatusDialog", company)}
-            />
-          </CheckRow>
           <CheckRow label="Extrait K-BIS">
             {company.kbis_url ? (
               <ChipButton

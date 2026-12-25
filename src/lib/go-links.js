@@ -96,6 +96,13 @@ export function notificationPath(n, role) {
     case "onboarding":
       // Relance d'un dossier d'inscription incomplet : page où compléter (profil ou documents)
       return goLinkPath([meta.go === "documents" ? "documents" : "profil"], role);
+    // Décision de l'équipe sur un document du candidat (identité, sécurité sociale, documents pro)
+    case "cnaps_card_review":
+    case "diploma_review":
+    case "certification_review":
+    case "identity_review":
+    case "social_security_review":
+      return goLinkPath(["documents"], role);
     case "training_center_document":
       return "/dashboard/centre/documents";
     case "training_center":
