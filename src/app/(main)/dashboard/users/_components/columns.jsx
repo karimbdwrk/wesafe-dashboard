@@ -827,8 +827,8 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
   useEffect(() => {
     if (!open) return;
     setStatus(doc.status);
-    setReason("");
-  }, [open, doc.status]);
+    setReason(doc.rejection_reason ?? "");
+  }, [open, doc.status, doc.rejection_reason]);
   const [signedUrl, setSignedUrl] = useState("");
   const [loadingUrl, setLoadingUrl] = useState(false);
 
@@ -862,16 +862,23 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
   const hoursAnswer = SSIAP_HOURS_OPTIONS.find((o) => o.key === doc.ssiap_hours)?.label;
 
   const handleUpdate = async () => {
-    const { error } = await supabase.from(tableName).update({ status }).eq("id", doc.id);
+    const rejectionReason = status === "rejected" ? reason.trim() || null : null;
+    // Motif gardé sur le document (migration 20270131090000) ; avant elle, statut seul
+    let { error } = await supabase
+      .from(tableName)
+      .update({ status, rejection_reason: rejectionReason })
+      .eq("id", doc.id);
+    if (error && (error.code === "PGRST204" || String(error.message).includes("rejection_reason")))
+      ({ error } = await supabase.from(tableName).update({ status }).eq("id", doc.id));
     if (error) {
       toast.error("Erreur lors de la mise à jour");
       return;
     }
     toast.success("Statut mis à jour !");
     if (status !== doc.status)
-      await sendDocumentStatusNotification({ doc, tableName, newStatus: status, reason: reason.trim() || undefined });
+      await sendDocumentStatusNotification({ doc, tableName, newStatus: status, reason: rejectionReason ?? undefined });
     onOpenChange(false);
-    onUpdated({ ...doc, status });
+    onUpdated({ ...doc, status, rejection_reason: rejectionReason });
   };
 
   return (
@@ -889,6 +896,9 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
         onSave={handleUpdate}
         canSave={status !== "rejected" || !!reason.trim()}
       >
+        {doc.status === "rejected" && doc.rejection_reason && (
+          <ReviewNote tone="warning">Motif du refus envoyé : {doc.rejection_reason}</ReviewNote>
+        )}
         <DocumentPreview url={signedUrl} kind={fileKind(doc.document_url)} loading={loadingUrl} />
         <FactList
           items={[
@@ -956,9 +966,10 @@ function DocumentStatusDialog({ doc, tableName, ownerName, onUpdated, open, onOp
 const DOC_ROW_LABELS = { pending: "À vérifier", verified: "Validé", rejected: "Refusé" };
 
 /** Ligne d'un document dans la liste groupée du panneau. */
-function DocRow({ doc, onClick }) {
+function DocRow({ doc, tableName, onClick }) {
   const expiry = expiryFact(doc.expires_at);
   const meta = [
+    doc.status === "rejected" && doc.rejection_reason ? `Refusé : ${doc.rejection_reason}` : null,
     doc.number ? `N° ${doc.number}` : null,
     expiry ? `${expiry.label} ${expiry.value}` : null,
     !expiry && doc.obtained_at ? `Obtenu le ${frDate(doc.obtained_at)}` : null,
@@ -973,7 +984,9 @@ function DocRow({ doc, onClick }) {
         <FileText className="size-4.5" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-sm">{doc.type || "Document"}</span>
+        <span className="block truncate font-medium text-sm">
+          {doc.type ? docDisplayLabel({ _category: PRO_DOC_CATEGORY[tableName], type: doc.type }) : "Document"}
+        </span>
         {meta.length > 0 && (
           <span
             className={`block truncate text-xs ${expiry?.tone === "danger" ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}
@@ -1141,7 +1154,7 @@ export function UserDocumentsSheet({ userId, tableName, typeLabel, badgeLabel, v
             ) : (
               <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-card">
                 {docs.map((doc) => (
-                  <DocRow key={doc.id} doc={doc} onClick={() => setSelectedDoc(doc)} />
+                  <DocRow key={doc.id} doc={doc} tableName={tableName} onClick={() => setSelectedDoc(doc)} />
                 ))}
               </div>
             )}

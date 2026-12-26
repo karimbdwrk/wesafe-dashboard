@@ -202,7 +202,6 @@ export async function fetchMyProfile(candidateId) {
 
 /** Dossier du candidat : statut du profil, identité, sécurité sociale, métiers et documents pro. */
 export async function fetchMyDocuments(candidateId) {
-  const docCols = "id, type, status, issued_at, expires_at, document_url, created_at";
   const [{ data: profile, error }, cnaps, diplomas, certifications] = await Promise.all([
     supabase
       .from("profiles")
@@ -213,7 +212,8 @@ export async function fetchMyDocuments(candidateId) {
       .single(),
     supabase
       .from("user_cnaps_cards")
-      .select(`${docCols}, number`)
+      // Toutes les colonnes : rejection_reason n'existe qu'après la migration 20270131090000
+      .select("*")
       .eq("user_id", candidateId)
       .order("created_at", { ascending: false }),
     supabase

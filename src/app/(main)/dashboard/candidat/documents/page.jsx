@@ -617,6 +617,11 @@ export default function CandidateDocumentsPage() {
                         {advice && (
                           <p className={cn("mt-0.5 font-medium text-xs", ADVICE_TEXT[advice.tone])}>{advice.label}</p>
                         )}
+                        {d.status === "rejected" && d.rejection_reason && (
+                          <p className="mt-0.5 text-red-600 text-xs dark:text-red-400">
+                            Motif du refus : {d.rejection_reason}
+                          </p>
+                        )}
                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <StatusPill map={DOCUMENT_STATUS} status={status} />
                           {(status === "expired" || advice?.tone === "warning") && (
