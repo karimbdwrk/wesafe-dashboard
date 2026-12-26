@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { lastMinutePriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import { billingDetails, checkoutError, taxedPayment } from "@/lib/stripe/checkout";
+import { billingDetails, checkoutError, checkoutPage, checkoutResponse, taxedPayment } from "@/lib/stripe/checkout";
 import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supabase/request-auth";
@@ -13,7 +13,7 @@ import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supaba
  */
 export async function POST(req: Request) {
   try {
-    const { companyId, jobId } = await req.json();
+    const { companyId, jobId, embedded } = await req.json();
 
     if (!companyId || !jobId) {
       return NextResponse.json({ error: "companyId et jobId sont requis." }, { status: 400 });
@@ -29,17 +29,18 @@ export async function POST(req: Request) {
     if (!customerId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
 
     const appUrl = getAppUrl(req);
+    const successUrl = `${appUrl}/dashboard/my-jobs?lastminute_success=true`;
+    const cancelUrl = `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}`;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "payment",
       ...(await taxedPayment({ price: await lastMinutePriceId("unit"), quantity: 1 })),
       ...billingDetails,
-      success_url: `${appUrl}/dashboard/my-jobs?lastminute_success=true`,
-      cancel_url: `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}`,
+      ...checkoutPage(embedded, successUrl, cancelUrl),
       metadata: { company_id: companyId, job_id: jobId, type: "lastminute_oneshot" },
     });
 
-    return NextResponse.json({ url: session.url });
+    return checkoutResponse(session, cancelUrl);
   } catch (err) {
     return checkoutError("create-lastminute-oneshot", err);
   }

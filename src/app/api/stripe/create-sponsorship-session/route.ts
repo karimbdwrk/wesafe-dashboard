@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { cents, SPONSORSHIP, type SponsorshipKey } from "@/lib/billing/plans";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import { billingDetails, checkoutError, taxedPayment } from "@/lib/stripe/checkout";
+import { billingDetails, checkoutError, checkoutPage, checkoutResponse, taxedPayment } from "@/lib/stripe/checkout";
 import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supabase/request-auth";
@@ -10,7 +10,7 @@ import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supaba
 /** Sponsoring d'une annonce : prix HT de la grille (SPONSORSHIP) + TVA 20 %. */
 export async function POST(req: Request) {
   try {
-    const { companyId, jobId, duration } = await req.json();
+    const { companyId, jobId, duration, embedded } = await req.json();
 
     if (!companyId || !jobId || !duration) {
       return NextResponse.json({ error: "companyId, jobId et duration sont requis." }, { status: 400 });
@@ -31,6 +31,8 @@ export async function POST(req: Request) {
     if (!customerId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
 
     const appUrl = getAppUrl(req);
+    const successUrl = `${appUrl}/dashboard/my-jobs?sponsorship_success=true&job_id=${jobId}`;
+    const cancelUrl = `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}&source=sponsoring`;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "payment",
@@ -44,12 +46,11 @@ export async function POST(req: Request) {
         quantity: 1,
       })),
       ...billingDetails,
-      success_url: `${appUrl}/dashboard/my-jobs?sponsorship_success=true&job_id=${jobId}`,
-      cancel_url: `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}&source=sponsoring`,
+      ...checkoutPage(embedded, successUrl, cancelUrl),
       metadata: { company_id: companyId, job_id: jobId, type: "job_sponsorship", sponsorship_duration: duration },
     });
 
-    return NextResponse.json({ url: session.url });
+    return checkoutResponse(session, cancelUrl);
   } catch (err) {
     return checkoutError("create-sponsorship-session", err);
   }

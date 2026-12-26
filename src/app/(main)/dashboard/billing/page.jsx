@@ -8,6 +8,7 @@ import { Check, CreditCard, Loader2, Minus, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader, PageSkeleton, Pill, SectionTitle, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
+import { useCheckout } from "@/components/billing/checkout-dialog";
 import { Button } from "@/components/ui/button";
 import { euros, ht, ttcOf } from "@/lib/billing/format";
 import { COMPANY_PLANS, LAST_MINUTE, yearlyFreeMonths } from "@/lib/billing/plans";
@@ -70,6 +71,7 @@ export default function BillingPage() {
   const [creditsLoading, setCreditsLoading] = useState(null); // "pack" | "unit"
   const [units, setUnits] = useState(1);
   const [lots, setLots] = useState([]);
+  const checkout = useCheckout();
 
   useEffect(() => {
     if (searchParams.get("success") === "true") {
@@ -108,36 +110,24 @@ export default function BillingPage() {
     if (!company?.id) return;
     setCheckoutLoading(planKey);
     logActivity(company.id, "subscription_checkout_start", { planKey, cycle: yearly ? "yearly" : "monthly" });
-    const res = await postWithAuth("/api/stripe/create-checkout-session", {
-      companyId: company.id,
-      planKey,
-      cycle: yearly ? "yearly" : "monthly",
-    });
-    const data = await res.json();
-    if (data.url) {
-      window.location.href = data.url;
-    } else {
-      toast.error(data.error ?? "Erreur lors de la création de la session.");
-      setCheckoutLoading(null);
-    }
+    await checkout.start(
+      "/api/stripe/create-checkout-session",
+      { companyId: company.id, planKey, cycle: yearly ? "yearly" : "monthly" },
+      { title: "Souscrire à votre formule" },
+    );
+    setCheckoutLoading(null);
   }
 
   async function handleBuyCredits(kind) {
     if (!company?.id) return;
     setCreditsLoading(kind);
     logActivity(company.id, "credits_purchase_start", { kind, quantity: kind === "unit" ? units : PACK.credits });
-    const res = await postWithAuth("/api/stripe/buy-credits", {
-      companyId: company.id,
-      kind,
-      quantity: kind === "unit" ? units : 1,
-    });
-    const data = await res.json();
-    if (data.url) {
-      window.location.href = data.url;
-    } else {
-      toast.error(data.error ?? "Erreur lors de la création de la session.");
-      setCreditsLoading(null);
-    }
+    await checkout.start(
+      "/api/stripe/buy-credits",
+      { companyId: company.id, kind, quantity: kind === "unit" ? units : 1 },
+      { title: "Acheter des crédits Last Minute" },
+    );
+    setCreditsLoading(null);
   }
 
   async function handlePortal() {
@@ -167,6 +157,7 @@ export default function BillingPage() {
   return (
     <div className="flex flex-col gap-10">
       <PageHeader title="Facturation" description="Votre abonnement, vos paiements et vos crédits Last Minute." />
+      {checkout.dialog}
 
       {/* Offre actuelle + crédits */}
       <section className="grid gap-4 md:grid-cols-2">

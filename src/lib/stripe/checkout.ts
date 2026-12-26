@@ -39,3 +39,28 @@ export function checkoutError(route: string, err: unknown) {
     { status: config ? 503 : 500 },
   );
 }
+
+/**
+ * Où se fait le paiement :
+ * - `embedded` (demandé par le site) : formulaire Stripe intégré à la page (`ui_mode: embedded_page`),
+ *   Stripe renvoie sur `successUrl` une fois payé ; fermer le formulaire = annulation, gérée par la page ;
+ * - sinon : page Stripe (ancien fonctionnement, gardé en repli).
+ */
+export function checkoutPage(
+  embedded: unknown,
+  successUrl: string,
+  cancelUrl: string,
+): Pick<Stripe.Checkout.SessionCreateParams, "locale" | "ui_mode" | "return_url" | "success_url" | "cancel_url"> {
+  return embedded === true
+    ? { locale: "fr", ui_mode: "embedded_page", return_url: successUrl }
+    : { locale: "fr", success_url: successUrl, cancel_url: cancelUrl };
+}
+
+/** Réponse au navigateur : secret du formulaire intégré (+ page d'annulation), ou lien de la page Stripe. */
+export function checkoutResponse(session: Stripe.Checkout.Session, cancelUrl: string) {
+  if (session.ui_mode === "embedded_page" && session.client_secret) {
+    const cancel = new URL(cancelUrl);
+    return Response.json({ clientSecret: session.client_secret, cancelPath: `${cancel.pathname}${cancel.search}` });
+  }
+  return Response.json({ url: session.url });
+}

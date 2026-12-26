@@ -20,7 +20,6 @@ import { regions } from "@/constants/regions";
 import { ht, ttcOf } from "@/lib/billing/format";
 import { LAST_MINUTE, SPONSORSHIP } from "@/lib/billing/plans";
 import { logActivity } from "@/lib/supabase/activity";
-import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -284,7 +283,15 @@ const SPONSORSHIP_PRICES = Object.fromEntries(
   Object.entries(SPONSORSHIP).map(([key, s]) => [key, { amount: s.priceHT, label: s.label }]),
 );
 
-export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCreditsUsed, onSaved, onCancel }) {
+export function JobForm({
+  companyId,
+  initialData,
+  lastMinuteCredits = 0,
+  onCreditsUsed,
+  onSaved,
+  onCancel,
+  onCheckout,
+}) {
   const isEdit = !!initialData;
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
@@ -572,31 +579,33 @@ export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCredi
       onCreditsUsed?.();
     }
 
-    // Last Minute one-shot: redirect to Stripe
+    // Last Minute sans crédit : paiement d'un crédit à l'unité (fenêtre de paiement de la page)
     if (!isEdit && form.isLastMinute && lastMinuteCredits === 0) {
-      const res = await postWithAuth("/api/stripe/create-lastminute-oneshot", { companyId, jobId: savedJob.id });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
+      const opened = await onCheckout?.(
+        "/api/stripe/create-lastminute-oneshot",
+        { companyId, jobId: savedJob.id },
+        { title: "Publier votre offre Last Minute" },
+      );
+      if (opened) {
+        onSaved(savedJob, isNew);
         return;
       }
     }
 
-    // Sponsorship: redirect to Stripe (new or edit)
+    // Sponsoring : paiement dans la fenêtre de la page (création ou modification)
     if (isSponsored && sponsorshipDuration) {
       logActivity(companyId, "job_sponsor", {
         jobId: savedJob.id,
         jobTitle: savedJob.title,
         duration: sponsorshipDuration,
       });
-      const res = await postWithAuth("/api/stripe/create-sponsorship-session", {
-        companyId,
-        jobId: savedJob.id,
-        duration: sponsorshipDuration,
-      });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
+      const opened = await onCheckout?.(
+        "/api/stripe/create-sponsorship-session",
+        { companyId, jobId: savedJob.id, duration: sponsorshipDuration },
+        { title: "Sponsoriser votre annonce" },
+      );
+      if (opened) {
+        onSaved(savedJob, isNew);
         return;
       }
     }

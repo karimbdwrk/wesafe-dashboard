@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { isPaidCompanyPlanKey } from "@/lib/billing/plans";
 import { companyPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import { billingDetails, checkoutError, subscriptionTax } from "@/lib/stripe/checkout";
+import { billingDetails, checkoutError, checkoutPage, checkoutResponse, subscriptionTax } from "@/lib/stripe/checkout";
 import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
@@ -11,7 +11,7 @@ import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-aut
 /** Souscription d'une formule entreprise (prix HT + TVA 20 %). */
 export async function POST(req: Request) {
   try {
-    const { companyId, planKey, cycle = "monthly" } = await req.json();
+    const { companyId, planKey, cycle = "monthly", embedded } = await req.json();
 
     if (!companyId || !isPaidCompanyPlanKey(planKey) || (cycle !== "monthly" && cycle !== "yearly")) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
@@ -35,18 +35,19 @@ export async function POST(req: Request) {
     const appUrl = getAppUrl(req);
     const metadata = { company_id: companyId, plan_key: planKey, cycle };
     const tax = await subscriptionTax();
+    const successUrl = `${appUrl}/dashboard/billing?success=true&plan=${planKey}`;
+    const cancelUrl = `${appUrl}/dashboard/billing?cancelled=true`;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
       line_items: [{ price: await companyPriceId(planKey, cycle), quantity: 1 }],
       ...billingDetails,
-      success_url: `${appUrl}/dashboard/billing?success=true&plan=${planKey}`,
-      cancel_url: `${appUrl}/dashboard/billing?cancelled=true`,
+      ...checkoutPage(embedded, successUrl, cancelUrl),
       metadata,
       subscription_data: { ...tax.subscription_data, metadata },
     });
 
-    return NextResponse.json({ url: session.url });
+    return checkoutResponse(session, cancelUrl);
   } catch (err) {
     return checkoutError("create-checkout-session", err);
   }

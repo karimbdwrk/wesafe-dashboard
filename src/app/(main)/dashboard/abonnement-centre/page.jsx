@@ -15,6 +15,7 @@ import {
   SectionTitle,
   Segmented,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { useCheckout } from "@/components/billing/checkout-dialog";
 import { Button } from "@/components/ui/button";
 import { CENTER_PLANS, getCenterPlan, yearlyFreeMonthsOf } from "@/constants/centerPlans";
 import { euros, ttcOf } from "@/lib/billing/format";
@@ -56,6 +57,7 @@ export default function CenterSubscriptionPage() {
   const [yearly, setYearly] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(null);
   const [portalLoading, setPortalLoading] = useState(false);
+  const checkout = useCheckout();
 
   const load = useCallback(async () => {
     const {
@@ -114,12 +116,12 @@ export default function CenterSubscriptionPage() {
   async function handleCheckout(planKey) {
     if (!center?.id) return;
     setCheckoutLoading(planKey);
-    const ok = await redirectTo("/api/stripe/center-checkout", {
-      centerId: center.id,
-      planKey,
-      cycle: yearly ? "yearly" : "monthly",
-    });
-    if (!ok) setCheckoutLoading(null);
+    await checkout.start(
+      "/api/stripe/center-checkout",
+      { centerId: center.id, planKey, cycle: yearly ? "yearly" : "monthly" },
+      { title: "Abonnement de votre centre" },
+    );
+    setCheckoutLoading(null);
   }
 
   async function handlePortal() {
@@ -137,6 +139,7 @@ export default function CenterSubscriptionPage() {
 
   return (
     <div className="flex flex-col gap-8">
+      {checkout.dialog}
       <PageHeader
         title="Abonnement"
         description="Les limites portent sur les sessions publiées en même temps, jamais sur les réservations."

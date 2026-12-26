@@ -17,6 +17,7 @@ import {
   SplitView,
   StatusPill,
 } from "@/app/(main)/dashboard/_components/space-ui";
+import { useCheckout } from "@/components/billing/checkout-dialog";
 import { ShareJobButton } from "@/components/jobs/share-job-button";
 import {
   AlertDialog,
@@ -34,7 +35,6 @@ import { ht } from "@/lib/billing/format";
 import { SPONSORSHIP } from "@/lib/billing/plans";
 import { fetchJobQuota } from "@/lib/job-quota";
 import { logActivity } from "@/lib/supabase/activity";
-import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
 import {
@@ -152,6 +152,7 @@ export default function CompanyJobsPage() {
   const pendingSponsorRef = useRef(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [sponsoringJob, setSponsoringJob] = useState(null);
+  const checkout = useCheckout();
   const [sponsorDuration, setSponsorDuration] = useState(null);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("all");
@@ -361,13 +362,12 @@ export default function CompanyJobsPage() {
       jobTitle: sponsoringJob.title,
       duration: sponsorDuration,
     });
-    const res = await postWithAuth("/api/stripe/create-sponsorship-session", {
-      companyId,
-      jobId: sponsoringJob.id,
-      duration: sponsorDuration,
-    });
-    const data = await res.json();
-    if (data.url) window.location.href = data.url;
+    const opened = await checkout.start(
+      "/api/stripe/create-sponsorship-session",
+      { companyId, jobId: sponsoringJob.id, duration: sponsorDuration },
+      { title: "Sponsoriser votre annonce" },
+    );
+    if (opened) setSponsoringJob(null);
   }
 
   function handleSaved(saved, isNew) {
@@ -410,6 +410,7 @@ export default function CompanyJobsPage() {
 
   return (
     <div className="flex flex-col gap-6 lg:h-[calc(100dvh-7rem)]">
+      {checkout.dialog}
       <PageHeader
         title="Offres d'emploi"
         description={quota}
@@ -558,6 +559,7 @@ export default function CompanyJobsPage() {
             onCreditsUsed={() => setLastMinuteCredits((c) => Math.max(0, c - 1))}
             onSaved={handleSaved}
             onCancel={() => setSheetOpen(false)}
+            onCheckout={checkout.start}
           />
         </SheetContent>
       </Sheet>
