@@ -156,7 +156,7 @@ export const MODULE_KEYS = MODULES.map((m) => m.key);
 const BY_KEY = Object.fromEntries(MODULES.map((m) => [m.key, m]));
 
 /** Pages réservées aux super admins, quels que soient les droits. */
-export const SUPER_ADMIN_PATHS = ["/dashboard/demo", "/dashboard/administrateurs"];
+export const SUPER_ADMIN_PATHS = ["/dashboard/demo", "/dashboard/administrateurs", "/dashboard/version-app"];
 
 /**
  * Nettoie un objet de droits : rubriques et actions connues seulement, et

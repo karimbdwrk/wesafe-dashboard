@@ -23,6 +23,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   TestTubeDiagonal,
   UserCheck,
@@ -436,6 +437,11 @@ export const sidebarItems: NavGroup[] = [
         title: "Démo",
         url: "/dashboard/demo",
         icon: TestTubeDiagonal,
+      },
+      {
+        title: "Version de l'app",
+        url: "/dashboard/version-app",
+        icon: Smartphone,
       },
       {
         title: "Réglages",
