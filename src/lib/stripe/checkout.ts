@@ -7,11 +7,13 @@ import { BillingConfigError, vatTaxRateId } from "@/lib/billing/stripe-prices";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
-/** Options de facturation communes (client déjà créé). */
+/** Options de facturation communes (client déjà créé) : à étendre dans toutes les sessions. */
 export const billingDetails = {
   billing_address_collection: "required",
   tax_id_collection: { enabled: true },
   customer_update: { name: "auto", address: "auto" },
+  // Moyens de paiement retirés du formulaire, quels que soient les réglages du compte Stripe
+  excluded_payment_method_types: ["klarna"],
 } satisfies Partial<Stripe.Checkout.SessionCreateParams>;
 
 /** Abonnement : TVA sur toutes les lignes, y compris après un changement de formule. */
