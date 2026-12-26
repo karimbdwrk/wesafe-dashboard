@@ -10,7 +10,7 @@ import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supaba
 /** Sponsoring d'une annonce : prix HT de la grille (SPONSORSHIP) + TVA 20 %. */
 export async function POST(req: Request) {
   try {
-    const { companyId, jobId, duration, embedded } = await req.json();
+    const { companyId, jobId, duration, elements } = await req.json();
 
     if (!companyId || !jobId || !duration) {
       return NextResponse.json({ error: "companyId, jobId et duration sont requis." }, { status: 400 });
@@ -46,11 +46,11 @@ export async function POST(req: Request) {
         quantity: 1,
       })),
       ...billingDetails,
-      ...checkoutPage(embedded, successUrl, cancelUrl),
+      ...checkoutPage(elements, successUrl, cancelUrl),
       metadata: { company_id: companyId, job_id: jobId, type: "job_sponsorship", sponsorship_duration: duration },
     });
 
-    return checkoutResponse(session, cancelUrl);
+    return checkoutResponse(session, cancelUrl, { table: "companies", id: companyId });
   } catch (err) {
     return checkoutError("create-sponsorship-session", err);
   }

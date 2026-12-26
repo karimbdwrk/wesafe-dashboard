@@ -16,7 +16,7 @@ import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-aut
  */
 export async function POST(req: Request) {
   try {
-    const { companyId, kind = "pack", quantity = 1, returnTo, embedded } = await req.json();
+    const { companyId, kind = "pack", quantity = 1, returnTo, elements } = await req.json();
     const units = Number(quantity);
     if (
       !companyId ||
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       mode: "payment",
       ...(await taxedPayment({ price: await lastMinutePriceId(kind), quantity: kind === "pack" ? 1 : units })),
       ...billingDetails,
-      ...checkoutPage(embedded, successUrl, cancelUrl),
+      ...checkoutPage(elements, successUrl, cancelUrl),
       metadata: {
         company_id: companyId,
         type: "lastminute_credits",
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
       },
     });
 
-    return checkoutResponse(session, cancelUrl);
+    return checkoutResponse(session, cancelUrl, { table: "companies", id: companyId });
   } catch (err) {
     return checkoutError("buy-credits", err);
   }

@@ -4,6 +4,8 @@
 import type Stripe from "stripe";
 
 import { BillingConfigError, vatTaxRateId } from "@/lib/billing/stripe-prices";
+import { stripe } from "@/lib/stripe/stripe";
+import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /** Options de facturation communes (client déjà créé). */
 export const billingDetails = {
@@ -42,25 +44,85 @@ export function checkoutError(route: string, err: unknown) {
 
 /**
  * Où se fait le paiement :
- * - `embedded` (demandé par le site) : formulaire Stripe intégré à la page (`ui_mode: embedded_page`),
- *   Stripe renvoie sur `successUrl` une fois payé ; fermer le formulaire = annulation, gérée par la page ;
+ * - `elements` (demandé par le site) : page de paiement du site (/dashboard/paiement), formulaire
+ *   entièrement à nous, Stripe ne fournit que le champ de paiement (`ui_mode: elements`) ;
+ *   une fois payé, Stripe renvoie sur `successUrl` ; « Retour » = annulation, gérée par la page ;
  * - sinon : page Stripe (ancien fonctionnement, gardé en repli).
  */
 export function checkoutPage(
-  embedded: unknown,
+  elements: unknown,
   successUrl: string,
   cancelUrl: string,
 ): Pick<Stripe.Checkout.SessionCreateParams, "locale" | "ui_mode" | "return_url" | "success_url" | "cancel_url"> {
-  return embedded === true
-    ? { locale: "fr", ui_mode: "embedded_page", return_url: successUrl }
+  return elements === true
+    ? { locale: "fr", ui_mode: "elements", return_url: successUrl }
     : { locale: "fr", success_url: successUrl, cancel_url: cancelUrl };
 }
 
-/** Réponse au navigateur : secret du formulaire intégré (+ page d'annulation), ou lien de la page Stripe. */
-export function checkoutResponse(session: Stripe.Checkout.Session, cancelUrl: string) {
-  if (session.ui_mode === "embedded_page" && session.client_secret) {
+/** Compte qui paie : sa fiche sert à préremplir l'adresse de facturation. */
+export type PayingAccount = { table: "companies" | "training_centers"; id: string };
+
+type BillingDefaults = {
+  name: string | null;
+  address: { line1: string; line2: string | null; postal_code: string; city: string; country: string } | null;
+};
+
+/** Coordonnées déjà connues : client Stripe (paiements précédents), sinon fiche du compte. */
+async function billingDefaults(session: Stripe.Checkout.Session, account?: PayingAccount): Promise<BillingDefaults> {
+  const out: BillingDefaults = { name: null, address: null };
+  const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+  if (customerId) {
+    try {
+      const customer = await stripe.customers.retrieve(customerId);
+      if (!customer.deleted) {
+        out.name = customer.name ?? null;
+        const a = customer.address;
+        if (a?.line1 && a.postal_code && a.city) {
+          out.address = {
+            line1: a.line1,
+            line2: a.line2 ?? null,
+            postal_code: a.postal_code,
+            city: a.city,
+            country: a.country ?? "FR",
+          };
+        }
+      }
+    } catch {
+      // préremplissage facultatif
+    }
+  }
+  if (account && (!out.address || !out.name)) {
+    const { data } = await supabaseAdmin
+      .from(account.table)
+      .select("name, street, address_complement, postcode, city")
+      .eq("id", account.id)
+      .maybeSingle();
+    out.name ??= data?.name ?? null;
+    if (!out.address && data?.street && data.postcode && data.city) {
+      out.address = {
+        line1: data.street,
+        line2: data.address_complement ?? null,
+        postal_code: data.postcode,
+        city: data.city,
+        country: "FR",
+      };
+    }
+  }
+  return out;
+}
+
+/**
+ * Réponse au navigateur : secret de la session + page d'annulation + coordonnées connues
+ * (page de paiement du site), ou lien de la page Stripe.
+ */
+export async function checkoutResponse(session: Stripe.Checkout.Session, cancelUrl: string, account?: PayingAccount) {
+  if (session.ui_mode === "elements" && session.client_secret) {
     const cancel = new URL(cancelUrl);
-    return Response.json({ clientSecret: session.client_secret, cancelPath: `${cancel.pathname}${cancel.search}` });
+    return Response.json({
+      clientSecret: session.client_secret,
+      cancelPath: `${cancel.pathname}${cancel.search}`,
+      defaults: await billingDefaults(session, account),
+    });
   }
   return Response.json({ url: session.url });
 }

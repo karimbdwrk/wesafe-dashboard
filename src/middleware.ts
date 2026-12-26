@@ -21,8 +21,8 @@ const CANDIDATE_ROUTES = ["/dashboard/candidat"];
 // Espace centre de formation. Un centre n'a accès qu'à ces routes.
 const CENTER_ROUTES = ["/dashboard/centre", "/dashboard/abonnement-centre"];
 
-// Pages ouvertes à tous les rôles (dont les centres)
-const SHARED_ROUTES = ["/dashboard/reglages"];
+// Pages ouvertes à tous les rôles (dont les centres) ; paiement : entreprises et centres
+const SHARED_ROUTES = ["/dashboard/reglages", "/dashboard/paiement"];
 
 const matches = (pathname: string, routes: string[]) =>
   routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));

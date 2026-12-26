@@ -11,7 +11,7 @@ import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-aut
 /** Souscription d'une formule entreprise (prix HT + TVA 20 %). */
 export async function POST(req: Request) {
   try {
-    const { companyId, planKey, cycle = "monthly", embedded } = await req.json();
+    const { companyId, planKey, cycle = "monthly", elements } = await req.json();
 
     if (!companyId || !isPaidCompanyPlanKey(planKey) || (cycle !== "monthly" && cycle !== "yearly")) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
@@ -42,12 +42,12 @@ export async function POST(req: Request) {
       mode: "subscription",
       line_items: [{ price: await companyPriceId(planKey, cycle), quantity: 1 }],
       ...billingDetails,
-      ...checkoutPage(embedded, successUrl, cancelUrl),
+      ...checkoutPage(elements, successUrl, cancelUrl),
       metadata,
       subscription_data: { ...tax.subscription_data, metadata },
     });
 
-    return checkoutResponse(session, cancelUrl);
+    return checkoutResponse(session, cancelUrl, { table: "companies", id: companyId });
   } catch (err) {
     return checkoutError("create-checkout-session", err);
   }

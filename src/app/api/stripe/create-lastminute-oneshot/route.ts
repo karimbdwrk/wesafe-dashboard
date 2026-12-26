@@ -13,7 +13,7 @@ import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supaba
  */
 export async function POST(req: Request) {
   try {
-    const { companyId, jobId, embedded } = await req.json();
+    const { companyId, jobId, elements } = await req.json();
 
     if (!companyId || !jobId) {
       return NextResponse.json({ error: "companyId et jobId sont requis." }, { status: 400 });
@@ -36,11 +36,11 @@ export async function POST(req: Request) {
       mode: "payment",
       ...(await taxedPayment({ price: await lastMinutePriceId("unit"), quantity: 1 })),
       ...billingDetails,
-      ...checkoutPage(embedded, successUrl, cancelUrl),
+      ...checkoutPage(elements, successUrl, cancelUrl),
       metadata: { company_id: companyId, job_id: jobId, type: "lastminute_oneshot" },
     });
 
-    return checkoutResponse(session, cancelUrl);
+    return checkoutResponse(session, cancelUrl, { table: "companies", id: companyId });
   } catch (err) {
     return checkoutError("create-lastminute-oneshot", err);
   }

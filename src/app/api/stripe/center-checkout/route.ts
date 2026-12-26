@@ -11,7 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 /** Session Checkout d'un abonnement centre (center_plus | center_premium). */
 export async function POST(req: Request) {
   try {
-    const { centerId, planKey, cycle = "monthly", embedded } = await req.json();
+    const { centerId, planKey, cycle = "monthly", elements } = await req.json();
 
     if (!centerId || !isCenterPlanKey(planKey) || (cycle !== "monthly" && cycle !== "yearly")) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
@@ -65,12 +65,12 @@ export async function POST(req: Request) {
       mode: "subscription",
       line_items: [{ price: priceId, quantity: 1 }],
       ...billingDetails,
-      ...checkoutPage(embedded, successUrl, cancelUrl),
+      ...checkoutPage(elements, successUrl, cancelUrl),
       metadata,
       subscription_data: { ...tax.subscription_data, metadata },
     });
 
-    return checkoutResponse(session, cancelUrl);
+    return checkoutResponse(session, cancelUrl, { table: "training_centers", id: centerId });
   } catch (err) {
     return checkoutError("center-checkout", err);
   }

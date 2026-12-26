@@ -17,7 +17,6 @@ import {
   SplitView,
   StatusPill,
 } from "@/app/(main)/dashboard/_components/space-ui";
-import { useCheckout } from "@/components/billing/checkout-dialog";
 import { ShareJobButton } from "@/components/jobs/share-job-button";
 import {
   AlertDialog,
@@ -33,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ht } from "@/lib/billing/format";
 import { SPONSORSHIP } from "@/lib/billing/plans";
+import { useStartCheckout } from "@/lib/billing/start-checkout";
 import { fetchJobQuota } from "@/lib/job-quota";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -152,7 +152,7 @@ export default function CompanyJobsPage() {
   const pendingSponsorRef = useRef(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [sponsoringJob, setSponsoringJob] = useState(null);
-  const checkout = useCheckout();
+  const startCheckout = useStartCheckout();
   const [sponsorDuration, setSponsorDuration] = useState(null);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("all");
@@ -362,7 +362,7 @@ export default function CompanyJobsPage() {
       jobTitle: sponsoringJob.title,
       duration: sponsorDuration,
     });
-    const opened = await checkout.start(
+    const opened = await startCheckout(
       "/api/stripe/create-sponsorship-session",
       { companyId, jobId: sponsoringJob.id, duration: sponsorDuration },
       { title: "Sponsoriser votre annonce" },
@@ -410,7 +410,6 @@ export default function CompanyJobsPage() {
 
   return (
     <div className="flex flex-col gap-6 lg:h-[calc(100dvh-7rem)]">
-      {checkout.dialog}
       <PageHeader
         title="Offres d'emploi"
         description={quota}
@@ -559,7 +558,7 @@ export default function CompanyJobsPage() {
             onCreditsUsed={() => setLastMinuteCredits((c) => Math.max(0, c - 1))}
             onSaved={handleSaved}
             onCancel={() => setSheetOpen(false)}
-            onCheckout={checkout.start}
+            onCheckout={startCheckout}
           />
         </SheetContent>
       </Sheet>
