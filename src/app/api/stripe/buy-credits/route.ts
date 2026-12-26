@@ -1,81 +1,57 @@
 import { NextResponse } from "next/server";
 
+import { LAST_MINUTE } from "@/lib/billing/plans";
+import { lastMinutePriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
+import { billingDetails, checkoutError, taxedPayment } from "@/lib/stripe/checkout";
+import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
-import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
-const CREDITS_PER_PACK = 10;
-
+/**
+ * Achat de crédits Last Minute (valables 12 mois, registre en base via le webhook) :
+ *   { kind: "pack" }                 pack de 10 crédits (50 € HT)
+ *   { kind: "unit", quantity: 1-20 } crédits à l'unité (6 € HT)
+ * `returnTo` : page du site où revenir (offres ou facturation).
+ */
 export async function POST(req: Request) {
   try {
-    const { companyId } = await req.json();
-
-    if (!companyId) {
-      return NextResponse.json({ error: "companyId manquant." }, { status: 400 });
+    const { companyId, kind = "pack", quantity = 1, returnTo } = await req.json();
+    const units = Number(quantity);
+    if (
+      !companyId ||
+      (kind !== "pack" && kind !== "unit") ||
+      (kind === "unit" && (!Number.isInteger(units) || units < 1 || units > LAST_MINUTE.maxUnitsPerPurchase))
+    ) {
+      return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
     }
 
     const denied = (await forbidUnlessOwner(req, companyId)) ?? refuseDemoPayment(companyId);
     if (denied) return denied;
 
-    const priceId = process.env.STRIPE_PRICE_LASTMINUTE_PACK;
-    if (!priceId) {
-      return NextResponse.json({ error: "Prix Last Minute non configuré." }, { status: 500 });
-    }
+    const customerId = await ensureCompanyCustomer(companyId);
+    if (!customerId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
 
-    const { data: company, error } = await supabaseAdmin
-      .from("companies")
-      .select("id, name, email, stripe_customer_id")
-      .eq("id", companyId)
-      .single();
-
-    if (error || !company) {
-      return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
-    }
-
-    let customerId = company.stripe_customer_id;
-
-    // Un customer_id stocké avant un changement de clé Stripe (test → live) n'existe plus
-    // dans le mode courant : on vérifie qu'il est toujours valide avant de le réutiliser.
-    if (customerId) {
-      try {
-        await stripe.customers.retrieve(customerId);
-      } catch {
-        customerId = null;
-      }
-    }
-
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        name: company.name ?? undefined,
-        email: company.email ?? undefined,
-        metadata: { company_id: companyId },
-      });
-      customerId = customer.id;
-      await supabaseAdmin.from("companies").update({ stripe_customer_id: customerId }).eq("id", companyId);
-    }
-
+    const credits = kind === "pack" ? LAST_MINUTE.pack.credits : units;
     const appUrl = getAppUrl(req);
-
+    const back = returnTo === "my-jobs" ? "/dashboard/my-jobs" : "/dashboard/billing";
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "payment",
-      line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${appUrl}/dashboard/billing?credits_success=true`,
-      cancel_url: `${appUrl}/dashboard/billing?cancelled=true`,
+      ...(await taxedPayment({ price: await lastMinutePriceId(kind), quantity: kind === "pack" ? 1 : units })),
+      ...billingDetails,
+      success_url: `${appUrl}${back}?credits_success=true`,
+      cancel_url: `${appUrl}${back}?cancelled=true`,
       metadata: {
         company_id: companyId,
         type: "lastminute_credits",
-        credits_amount: String(CREDITS_PER_PACK),
+        credits_amount: String(credits),
+        credits_kind: kind,
       },
     });
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
-    console.error("[buy-credits] Erreur:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erreur lors de la création de la session de paiement." },
-      { status: 500 },
-    );
+    return checkoutError("buy-credits", err);
   }
 }

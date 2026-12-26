@@ -5,20 +5,14 @@ export const dynamic = "force-dynamic";
 
 import type Stripe from "stripe";
 
+import { SPONSORSHIP, type SponsorshipKey } from "@/lib/billing/plans";
 import { recordCenterCheckout, recordCenterInvoice, syncCenterSubscription } from "@/lib/stripe/center-billing";
-import { recordCompanyInvoice, syncCompanyPlan } from "@/lib/stripe/company-billing";
+import { recordCompanyInvoice, syncCompanySubscription } from "@/lib/stripe/company-billing";
 import { handleChargeRefunded } from "@/lib/stripe/refunds";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
-// Formule à la souscription (session Checkout). Les changements suivants passent
-// par syncCompanyPlan, qui lit le prix de l'abonnement.
-function resolveSubscriptionStatus(stripeStatus: Stripe.Subscription["status"], planKey: string | null): string {
-  if (stripeStatus !== "active" && stripeStatus !== "trialing") return "standard";
-  if (planKey === "premium") return "premium";
-  if (planKey === "standard_plus") return "standard_plus";
-  return "standard";
-}
+const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
 
 export async function POST(req: Request) {
   const body = await req.text();
@@ -82,57 +76,83 @@ export async function POST(req: Request) {
             credits_deducted: 0,
             description: `Achat pack ${creditsToAdd} crédits Last Minute${paymentIntentId ? ` (Stripe PI ID: ${paymentIntentId})` : ""}`,
             event_type: "payment_intent.succeeded",
-            stripe_customer_id: session.customer as string | null,
+            stripe_customer_id: idOf(session.customer),
           });
           if (txError) console.error("[webhook] transaction insert error:", txError);
         }
       } else if (session.mode === "payment" && paymentType === "lastminute_oneshot") {
+        // 1 crédit acheté (6 € HT, valable 12 mois), consommé tout de suite pour cette offre
         const jobId = session.metadata?.job_id;
-        if (jobId) {
-          await supabaseAdmin.from("jobs").update({ isLastMinute: true, status: "published" }).eq("id", jobId);
+        const stripeRef = idOf(session.payment_intent) ?? session.id;
+        const { data: existing } = await supabaseAdmin
+          .from("credit_grants")
+          .select("id")
+          .eq("stripe_ref", stripeRef)
+          .maybeSingle();
+        if (jobId && !existing) {
+          const { data: job } = await supabaseAdmin
+            .from("jobs")
+            .select("id, title, last_minute_charged")
+            .eq("id", jobId)
+            .eq("company_id", companyId)
+            .maybeSingle();
+          const { error: grantError } = await supabaseAdmin.rpc("credit_grant_purchase", {
+            p_company: companyId,
+            p_quantity: 1,
+            p_stripe_ref: stripeRef,
+          });
+          if (grantError) {
+            console.error("[webhook] crédit à l'unité:", grantError);
+            return NextResponse.json({ error: "Attribution du crédit impossible." }, { status: 500 });
+          }
+          if (job && !job.last_minute_charged) {
+            const { error: consumeError } = await supabaseAdmin.rpc("credit_consume", {
+              p_company: companyId,
+              p_job: jobId,
+              p_title: job.title ?? "",
+            });
+            if (consumeError) console.error("[webhook] consommation du crédit:", consumeError);
+            // Serveur : publication sans nouveau débit (last_minute_charged posé en base)
+            await supabaseAdmin.from("jobs").update({ isLastMinute: true, status: "published" }).eq("id", jobId);
+          }
           await supabaseAdmin.from("transactions").insert({
             company_id: companyId,
-            amount: 5.0,
+            amount: (session.amount_total ?? 0) / 100,
             currency: "EUR",
             transaction_type: "payment",
             credits_added: 0,
             credits_deducted: 0,
-            description: "Paiement one-shot Last Minute (5€)",
+            description: `Crédit Last Minute à l'unité pour une offre (Stripe ${stripeRef})`,
             event_type: "last_minute_oneshot_payment",
-            stripe_customer_id: session.customer as string | null,
+            stripe_customer_id: idOf(session.customer),
           });
         }
       } else if (session.mode === "payment" && paymentType === "job_sponsorship") {
         const jobId = session.metadata?.job_id;
-        const duration = session.metadata?.sponsorship_duration;
-        if (jobId && duration) {
+        const offer = SPONSORSHIP[session.metadata?.sponsorship_duration as SponsorshipKey];
+        if (jobId && offer) {
           const d = new Date();
-          if (duration === "1w") d.setDate(d.getDate() + 7);
-          else if (duration === "2w") d.setDate(d.getDate() + 14);
-          else if (duration === "1m") d.setMonth(d.getMonth() + 1);
+          d.setDate(d.getDate() + offer.days);
           await supabaseAdmin
             .from("jobs")
             .update({ sponsorship_date: d.toISOString().split("T")[0] })
             .eq("id", jobId);
-          const amountMap: Record<string, number> = { "1w": 9.99, "2w": 17.99, "1m": 29.99 };
           await supabaseAdmin.from("transactions").insert({
             company_id: companyId,
-            amount: amountMap[duration] ?? 0,
+            amount: (session.amount_total ?? 0) / 100,
             currency: "EUR",
             transaction_type: "payment",
             credits_added: 0,
             credits_deducted: 0,
-            description: `Sponsoring d'annonce (${duration === "1w" ? "1 semaine" : duration === "2w" ? "2 semaines" : "1 mois"})`,
+            description: `Sponsoring d'annonce (${offer.label})`,
             event_type: "sponsored_job_payment",
-            stripe_customer_id: session.customer as string | null,
+            stripe_customer_id: idOf(session.customer),
           });
         }
-      } else {
+      } else if (session.mode === "subscription") {
         const planKey = session.metadata?.plan_key ?? null;
-        await supabaseAdmin
-          .from("companies")
-          .update({ subscription_status: resolveSubscriptionStatus("active", planKey) })
-          .eq("id", companyId);
+        const subscriptionId = idOf(session.subscription);
+        if (subscriptionId) await syncCompanySubscription(subscriptionId, companyId);
         const planLabels: Record<string, string> = {
           premium: "Abonnement Premium",
           standard_plus: "Abonnement Standard+",
@@ -146,42 +166,39 @@ export async function POST(req: Request) {
           credits_deducted: 0,
           description: planLabels[planKey ?? ""] ?? "Abonnement Standard",
           event_type: "subscription_payment",
-          stripe_customer_id: session.customer as string | null,
+          stripe_customer_id: idOf(session.customer),
         });
       }
       break;
     }
 
-    case "customer.subscription.updated": {
-      const sub = event.data.object as Stripe.Subscription;
-      if (sub.metadata?.center_id) {
-        await syncCenterSubscription(sub, sub.metadata.center_id);
-        break;
-      }
-      // Formule d'après le prix (un changement d'offre via le portail ne met pas à jour plan_key)
-      const companyId = sub.metadata?.company_id;
-      if (companyId) await syncCompanyPlan(sub, companyId);
-      break;
-    }
-
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
       if (sub.metadata?.center_id) {
         await syncCenterSubscription(sub, sub.metadata.center_id);
         break;
       }
-      // Retour en « standard », sauf si l'entreprise a un autre abonnement en cours
+      // Formule d'après le prix (un changement d'offre via le portail ne met pas à jour plan_key),
+      // suivi de l'abonnement et crédits mensuels d'un Premium annuel ou offert
       const companyId = sub.metadata?.company_id;
-      if (companyId) await syncCompanyPlan(sub, companyId);
+      if (companyId) await syncCompanySubscription(sub, companyId);
       break;
     }
 
     case "invoice.paid": {
-      // Renouvellements et changements d'offre (journal finance), centres et entreprises.
+      // Renouvellements et changements d'offre (journal finance), centres et entreprises ;
+      // facture d'un Premium mensuel payée → 5 crédits Last Minute pour la période.
       const invoice = event.data.object as Stripe.Invoice;
-      const metadata = invoice.parent?.subscription_details?.metadata;
+      const details = invoice.parent?.subscription_details;
+      const metadata = details?.metadata;
       if (metadata?.center_id) await recordCenterInvoice(invoice, metadata.center_id);
-      else if (metadata?.company_id) await recordCompanyInvoice(invoice, metadata.company_id);
+      else if (metadata?.company_id) {
+        await recordCompanyInvoice(invoice, metadata.company_id);
+        const subscriptionId = idOf(details?.subscription);
+        if (subscriptionId) await syncCompanySubscription(subscriptionId, metadata.company_id, { invoicePaid: true });
+      }
       break;
     }
 

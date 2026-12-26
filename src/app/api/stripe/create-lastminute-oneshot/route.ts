@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 
+import { lastMinutePriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
+import { billingDetails, checkoutError, taxedPayment } from "@/lib/stripe/checkout";
+import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supabase/request-auth";
-import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
+/**
+ * Publier une offre Last Minute sans crédit disponible : achat d'1 crédit à l'unité
+ * (6 € HT), consommé par le webhook pour cette offre, qui est alors publiée.
+ */
 export async function POST(req: Request) {
   try {
     const { companyId, jobId } = await req.json();
@@ -19,68 +25,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Offre introuvable." }, { status: 404 });
     }
 
-    const { data: company, error } = await supabaseAdmin
-      .from("companies")
-      .select("id, name, email, stripe_customer_id")
-      .eq("id", companyId)
-      .single();
-
-    if (error || !company) {
-      return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
-    }
-
-    let customerId = company.stripe_customer_id;
-
-    // Un customer_id stocké avant un changement de clé Stripe (test → live) n'existe plus
-    // dans le mode courant : on vérifie qu'il est toujours valide avant de le réutiliser.
-    if (customerId) {
-      try {
-        await stripe.customers.retrieve(customerId);
-      } catch {
-        customerId = null;
-      }
-    }
-
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        name: company.name ?? undefined,
-        email: company.email ?? undefined,
-        metadata: { company_id: companyId },
-      });
-      customerId = customer.id;
-      await supabaseAdmin.from("companies").update({ stripe_customer_id: customerId }).eq("id", companyId);
-    }
+    const customerId = await ensureCompanyCustomer(companyId);
+    if (!customerId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
 
     const appUrl = getAppUrl(req);
-
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "payment",
-      line_items: [
-        {
-          price_data: {
-            currency: "eur",
-            unit_amount: 500,
-            product_data: { name: "Offre Last Minute (one-shot)" },
-          },
-          quantity: 1,
-        },
-      ],
+      ...(await taxedPayment({ price: await lastMinutePriceId("unit"), quantity: 1 })),
+      ...billingDetails,
       success_url: `${appUrl}/dashboard/my-jobs?lastminute_success=true`,
       cancel_url: `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}`,
-      metadata: {
-        company_id: companyId,
-        job_id: jobId,
-        type: "lastminute_oneshot",
-      },
+      metadata: { company_id: companyId, job_id: jobId, type: "lastminute_oneshot" },
     });
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
-    console.error("[create-lastminute-oneshot] Erreur:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erreur lors de la création de la session de paiement." },
-      { status: 500 },
-    );
+    return checkoutError("create-lastminute-oneshot", err);
   }
 }

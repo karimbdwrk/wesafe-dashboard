@@ -7,8 +7,9 @@
  *   identiques à celles-ci (test `plans.test.ts`, contrôle en ligne `npm run check:plans`).
  * - App mobile : lit cette grille via GET /api/billing/plans (copie de secours
  *   générée par `npm run sync:plans` dans wesafe-app/constants/billingPlans.json).
- * - Stripe : identifiants des prix dans les variables d'environnement nommées ici
- *   (lues côté serveur par src/lib/billing/stripe-prices.ts).
+ * - Stripe : chaque prix porte une clé de recherche (lookup_key) nommée ici ; les prix
+ *   sont créés par scripts/stripe-setup.ts (test puis live) et retrouvés par le
+ *   serveur avec src/lib/billing/stripe-prices.ts. Prix HT, TVA ajoutée par Stripe.
  *
  * `null` = illimité. Aucun autre fichier ne doit contenir de prix ou de quota.
  */
@@ -17,6 +18,9 @@ export const VAT_RATE = 0.2;
 
 /** Montant TTC d'un prix HT, arrondi au centime. */
 export const ttc = (ht: number) => Math.round(ht * (1 + VAT_RATE) * 100) / 100;
+
+/** Taux de TVA Stripe (créé par scripts/stripe-setup.ts, retrouvé par cette métadonnée `wesafe_key`). */
+export const STRIPE_VAT_KEY = "wesafe_vat_fr_20";
 
 /** Montant en centimes (Stripe). */
 export const cents = (amount: number) => Math.round(amount * 100);
@@ -53,8 +57,8 @@ export interface CompanyPlan {
   prioritySupport: boolean;
   /** Génération et signature de contrats. */
   contracts: boolean;
-  /** Variables d'environnement des prix Stripe (formules payantes). */
-  stripePriceEnv: Record<BillingCycle, string> | null;
+  /** Clés de recherche des prix Stripe (formules payantes). */
+  stripeLookupKey: Record<BillingCycle, string> | null;
 }
 
 export const COMPANY_PLANS: Record<CompanyPlanKey, CompanyPlan> = {
@@ -72,7 +76,7 @@ export const COMPANY_PLANS: Record<CompanyPlanKey, CompanyPlan> = {
     directory: false,
     prioritySupport: false,
     contracts: false,
-    stripePriceEnv: null,
+    stripeLookupKey: null,
   },
   standard_plus: {
     key: "standard_plus",
@@ -88,7 +92,7 @@ export const COMPANY_PLANS: Record<CompanyPlanKey, CompanyPlan> = {
     directory: true,
     prioritySupport: true,
     contracts: false,
-    stripePriceEnv: { monthly: "STRIPE_PRICE_STANDARD_PLUS_MONTHLY", yearly: "STRIPE_PRICE_STANDARD_PLUS_YEARLY" },
+    stripeLookupKey: { monthly: "wesafe_standard_plus_monthly", yearly: "wesafe_standard_plus_yearly" },
   },
   premium: {
     key: "premium",
@@ -104,7 +108,7 @@ export const COMPANY_PLANS: Record<CompanyPlanKey, CompanyPlan> = {
     directory: true,
     prioritySupport: true,
     contracts: true,
-    stripePriceEnv: { monthly: "STRIPE_PRICE_PREMIUM_MONTHLY", yearly: "STRIPE_PRICE_PREMIUM_YEARLY" },
+    stripeLookupKey: { monthly: "wesafe_premium_monthly", yearly: "wesafe_premium_yearly" },
   },
 };
 
@@ -148,7 +152,7 @@ export interface CenterPlan {
   reminders: boolean;
   /** Mise en avant dans le catalogue et recyclages ciblés. */
   catalogBoost: boolean;
-  stripePriceEnv: Record<BillingCycle, string> | null;
+  stripeLookupKey: Record<BillingCycle, string> | null;
 }
 
 export const CENTER_PLANS: Record<CenterPlanKey, CenterPlan> = {
@@ -166,7 +170,7 @@ export const CENTER_PLANS: Record<CenterPlanKey, CenterPlan> = {
     attendanceSheet: false,
     reminders: false,
     catalogBoost: false,
-    stripePriceEnv: null,
+    stripeLookupKey: null,
   },
   center_plus: {
     key: "center_plus",
@@ -182,7 +186,7 @@ export const CENTER_PLANS: Record<CenterPlanKey, CenterPlan> = {
     attendanceSheet: true,
     reminders: true,
     catalogBoost: false,
-    stripePriceEnv: { monthly: "STRIPE_PRICE_CENTER_PLUS_MONTHLY", yearly: "STRIPE_PRICE_CENTER_PLUS_YEARLY" },
+    stripeLookupKey: { monthly: "wesafe_center_plus_monthly", yearly: "wesafe_center_plus_yearly" },
   },
   center_premium: {
     key: "center_premium",
@@ -198,7 +202,7 @@ export const CENTER_PLANS: Record<CenterPlanKey, CenterPlan> = {
     attendanceSheet: true,
     reminders: true,
     catalogBoost: true,
-    stripePriceEnv: { monthly: "STRIPE_PRICE_CENTER_PREMIUM_MONTHLY", yearly: "STRIPE_PRICE_CENTER_PREMIUM_YEARLY" },
+    stripeLookupKey: { monthly: "wesafe_center_premium_monthly", yearly: "wesafe_center_premium_yearly" },
   },
 };
 
@@ -222,7 +226,9 @@ export const LAST_MINUTE = {
   pack: { credits: 10, priceHT: 50 },
   /** Validité des crédits achetés, en mois après l'achat. */
   purchaseValidityMonths: 12,
-  stripePriceEnv: { unit: "STRIPE_PRICE_LASTMINUTE_UNIT", pack: "STRIPE_PRICE_LASTMINUTE_PACK" },
+  /** Achat à l'unité : quantité maximale par paiement. */
+  maxUnitsPerPurchase: 20,
+  stripeLookupKey: { unit: "wesafe_lastminute_unit", pack: "wesafe_lastminute_pack" },
 } as const;
 
 export type SponsorshipKey = "1w" | "2w" | "1m";

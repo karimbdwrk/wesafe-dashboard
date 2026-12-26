@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { centerPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { isCenterPlanKey, liveSubscriptions, storedCenterCustomer } from "@/lib/stripe/center-billing";
+import { billingDetails, checkoutError, subscriptionTax } from "@/lib/stripe/checkout";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
@@ -19,10 +20,7 @@ export async function POST(req: Request) {
     const denied = (await forbidUnlessOwner(req, centerId)) ?? refuseDemoPayment(centerId);
     if (denied) return denied;
 
-    const priceId = centerPriceId(planKey, cycle);
-    if (!priceId) {
-      return NextResponse.json({ error: "Price ID non configuré pour cette offre." }, { status: 500 });
-    }
+    const priceId = await centerPriceId(planKey, cycle);
 
     const { data: center, error } = await supabaseAdmin
       .from("training_centers")
@@ -59,22 +57,20 @@ export async function POST(req: Request) {
     const appUrl = getAppUrl(req);
     const metadata = { account_type: "center", center_id: centerId, plan_key: planKey, cycle };
 
+    const tax = await subscriptionTax();
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
       line_items: [{ price: priceId, quantity: 1 }],
+      ...billingDetails,
       success_url: `${appUrl}/dashboard/abonnement-centre?success=true&plan=${planKey}`,
       cancel_url: `${appUrl}/dashboard/abonnement-centre?cancelled=true`,
       metadata,
-      subscription_data: { metadata },
+      subscription_data: { ...tax.subscription_data, metadata },
     });
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
-    console.error("[center-checkout] Erreur:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erreur lors de la création de la session de paiement." },
-      { status: 500 },
-    );
+    return checkoutError("center-checkout", err);
   }
 }

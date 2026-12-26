@@ -2,7 +2,7 @@
 import type Stripe from "stripe";
 
 import { COMPANY_PLANS } from "@/lib/billing/plans";
-import { centerPriceId, companyPriceId } from "@/lib/billing/stripe-prices";
+import { centerPriceId, companyPriceId, vatTaxRateId } from "@/lib/billing/stripe-prices";
 import {
   CENTER_PLAN_LABELS,
   type CenterPlanKey,
@@ -10,7 +10,7 @@ import {
   storedCenterCustomer,
   syncCenterSubscription,
 } from "@/lib/stripe/center-billing";
-import { type CompanyPlanKey, companyPlanOf, syncCompanyPlan } from "@/lib/stripe/company-billing";
+import { type CompanyPlanKey, companyPlanOf, syncCompanySubscription } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -105,8 +105,7 @@ export async function companySubscriptionState(companyId: string): Promise<Subsc
 }
 
 export async function giftCompanyMonths(companyId: string, plan: CompanyPlanKey, months: number) {
-  const priceId = companyPriceId(plan, "monthly");
-  if (!priceId) throw new GiftError("Prix Stripe mensuel non configuré pour cette formule.");
+  const priceId = await companyPriceId(plan, "monthly");
   const customerId = await companyCustomer(companyId, true);
   if (!customerId) throw new GiftError("Client Stripe introuvable.");
 
@@ -127,13 +126,15 @@ export async function giftCompanyMonths(companyId: string, plan: CompanyPlanKey,
     sub = await stripe.subscriptions.create({
       customer: customerId,
       items: [{ price: priceId }],
+      default_tax_rates: [await vatTaxRateId()],
       trial_end: addMonths(Math.floor(Date.now() / 1000), months),
       trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
       payment_settings: { save_default_payment_method: "on_subscription" },
       metadata: { company_id: companyId, plan_key: plan, cycle: "monthly", gift: "true" },
     });
   }
-  await syncCompanyPlan(sub, companyId);
+  // Formule, suivi et crédits Last Minute du mois si Premium offert
+  await syncCompanySubscription(sub, companyId);
   return { label: `${months} mois ${COMPANY_LABELS[plan]}`, state: stateOf(sub, plan) };
 }
 
@@ -168,7 +169,7 @@ async function centerSubscription(customerId: string | null) {
   return data.find((s) => ACTIVE.includes(s.status));
 }
 
-const centerPlanOf = (sub: Stripe.Subscription) => centerPlanFromPrice(sub.items.data[0]?.price?.id)?.plan ?? null;
+const centerPlanOf = (sub: Stripe.Subscription) => centerPlanFromPrice(sub.items.data[0]?.price)?.plan ?? null;
 
 export async function centerSubscriptionState(centerId: string): Promise<SubscriptionState> {
   const sub = await centerSubscription(await centerCustomer(centerId, false));
@@ -176,8 +177,7 @@ export async function centerSubscriptionState(centerId: string): Promise<Subscri
 }
 
 export async function giftCenterMonths(centerId: string, plan: CenterPlanKey, months: number) {
-  const priceId = centerPriceId(plan, "monthly");
-  if (!priceId) throw new GiftError("Prix Stripe mensuel non configuré pour cette offre.");
+  const priceId = await centerPriceId(plan, "monthly");
   const customerId = await centerCustomer(centerId, true);
   if (!customerId) throw new GiftError("Client Stripe introuvable.");
 
@@ -198,6 +198,7 @@ export async function giftCenterMonths(centerId: string, plan: CenterPlanKey, mo
     sub = await stripe.subscriptions.create({
       customer: customerId,
       items: [{ price: priceId }],
+      default_tax_rates: [await vatTaxRateId()],
       trial_end: addMonths(Math.floor(Date.now() / 1000), months),
       trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
       payment_settings: { save_default_payment_method: "on_subscription" },

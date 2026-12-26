@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAppUrl } from "@/lib/stripe/app-url";
+import { companyPortalConfiguration } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
 
     const session = await stripe.billingPortal.sessions.create({
       customer: company.stripe_customer_id,
+      configuration: await companyPortalConfiguration(),
       return_url: `${appUrl}/dashboard/billing`,
     });
 

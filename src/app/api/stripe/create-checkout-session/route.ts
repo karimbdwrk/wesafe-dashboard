@@ -3,10 +3,12 @@ import { NextResponse } from "next/server";
 import { isPaidCompanyPlanKey } from "@/lib/billing/plans";
 import { companyPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
+import { billingDetails, checkoutError, subscriptionTax } from "@/lib/stripe/checkout";
+import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
-import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
+/** Souscription d'une formule entreprise (prix HT + TVA 20 %). */
 export async function POST(req: Request) {
   try {
     const { companyId, planKey, cycle = "monthly" } = await req.json();
@@ -18,63 +20,34 @@ export async function POST(req: Request) {
     const denied = (await forbidUnlessOwner(req, companyId)) ?? refuseDemoPayment(companyId);
     if (denied) return denied;
 
-    const priceId = companyPriceId(planKey, cycle);
-    if (!priceId) {
-      return NextResponse.json({ error: "Price ID non configuré pour ce plan." }, { status: 500 });
-    }
+    const customerId = await ensureCompanyCustomer(companyId);
+    if (!customerId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
 
-    const { data: company, error } = await supabaseAdmin
-      .from("companies")
-      .select("id, name, email, stripe_customer_id")
-      .eq("id", companyId)
-      .single();
-
-    if (error || !company) {
-      return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
-    }
-
-    let customerId = company.stripe_customer_id;
-
-    // Un customer_id stocké avant un changement de clé Stripe (test → live) n'existe plus
-    // dans le mode courant : on vérifie qu'il est toujours valide avant de le réutiliser.
-    if (customerId) {
-      try {
-        await stripe.customers.retrieve(customerId);
-      } catch {
-        customerId = null;
-      }
-    }
-
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        name: company.name ?? undefined,
-        email: company.email ?? undefined,
-        metadata: { company_id: companyId },
-      });
-      customerId = customer.id;
-      await supabaseAdmin.from("companies").update({ stripe_customer_id: customerId }).eq("id", companyId);
+    // Un seul abonnement par entreprise : le changement de formule passe par le portail
+    const { data: subs } = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    if (subs.some((s) => ["active", "trialing", "past_due", "unpaid", "incomplete"].includes(s.status))) {
+      return NextResponse.json(
+        { error: "Vous avez déjà un abonnement : changez de formule depuis « Gérer mon abonnement »." },
+        { status: 409 },
+      );
     }
 
     const appUrl = getAppUrl(req);
-
+    const metadata = { company_id: companyId, plan_key: planKey, cycle };
+    const tax = await subscriptionTax();
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: await companyPriceId(planKey, cycle), quantity: 1 }],
+      ...billingDetails,
       success_url: `${appUrl}/dashboard/billing?success=true&plan=${planKey}`,
       cancel_url: `${appUrl}/dashboard/billing?cancelled=true`,
-      metadata: { company_id: companyId, plan_key: planKey, cycle },
-      subscription_data: {
-        metadata: { company_id: companyId, plan_key: planKey, cycle },
-      },
+      metadata,
+      subscription_data: { ...tax.subscription_data, metadata },
     });
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
-    console.error("[create-checkout-session] Erreur:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erreur lors de la création de la session de paiement." },
-      { status: 500 },
-    );
+    return checkoutError("create-checkout-session", err);
   }
 }

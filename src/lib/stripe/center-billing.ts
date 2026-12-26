@@ -8,7 +8,8 @@ import {
   PAID_CENTER_PLAN_KEYS,
   type PaidCenterPlanKey,
 } from "@/lib/billing/plans";
-import { allCenterPriceIds, centerPlanFromPrice } from "@/lib/billing/stripe-prices";
+import { allCenterPriceIds, centerPlanFromPrice, resolvePrice } from "@/lib/billing/stripe-prices";
+import { portalConfiguration } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -74,7 +75,7 @@ export async function syncCenterSubscription(sub: Stripe.Subscription, centerId:
   }
 
   const item = sub.items.data[0];
-  const match = centerPlanFromPrice(item?.price.id);
+  const match = centerPlanFromPrice(item?.price);
   const active = ACTIVE_STATES.includes(sub.status) && !!match;
   const ended = sub.status === "canceled" || sub.status === "incomplete_expired";
 
@@ -135,7 +136,7 @@ export async function recordCenterInvoice(invoice: Stripe.Invoice, centerId: str
 
   const line = invoice.lines.data.find((l) => l.pricing?.price_details?.price) ?? invoice.lines.data[0];
   const priceRef = line?.pricing?.price_details?.price;
-  const match = centerPlanFromPrice(typeof priceRef === "string" ? priceRef : priceRef?.id);
+  const match = centerPlanFromPrice(await resolvePrice(priceRef));
   const reason = invoice.billing_reason === "subscription_cycle" ? "renouvellement" : "changement d'offre";
 
   const { error } = await supabaseAdmin.from("training_center_transactions").upsert(
@@ -159,47 +160,16 @@ let portalConfigId: string | null = null;
 /**
  * Configuration du portail client réservée aux centres : changement d'offre
  * limité aux 4 prix centres (une entreprise ne peut pas y passer, et
- * inversement). Créée au premier besoin, retrouvée ensuite par ses métadonnées.
+ * inversement). Offre supérieure immédiate au prorata, inférieure à l'échéance.
  */
 export async function centerPortalConfiguration(): Promise<string> {
-  const priceIds = allCenterPriceIds();
-  if (priceIds.length < PAID_CENTER_PLAN_KEYS.length * 2)
-    throw new Error("Price IDs des offres centres non configurés.");
-  const signature = [...priceIds].sort().join(",");
-
+  const priceIds = await allCenterPriceIds();
   if (portalConfigId) return portalConfigId;
-
-  const { data: configs } = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
-  const existing = configs.find((c) => c.metadata?.wesafe_account === "center" && c.metadata?.prices === signature);
-  if (existing) {
-    portalConfigId = existing.id;
-    return existing.id;
-  }
-
-  // Un produit peut porter plusieurs prix : on regroupe par produit.
-  const byProduct = new Map<string, string[]>();
-  for (const id of priceIds) {
-    const price = await stripe.prices.retrieve(id);
-    const product = typeof price.product === "string" ? price.product : price.product.id;
-    byProduct.set(product, [...(byProduct.get(product) ?? []), id]);
-  }
-
-  const config = await stripe.billingPortal.configurations.create({
-    business_profile: { headline: "WeSafe — abonnement de votre centre de formation" },
-    metadata: { wesafe_account: "center", prices: signature },
-    features: {
-      invoice_history: { enabled: true },
-      payment_method_update: { enabled: true },
-      customer_update: { enabled: true, allowed_updates: ["name", "email", "address", "tax_id"] },
-      subscription_cancel: { enabled: true, mode: "at_period_end" },
-      subscription_update: {
-        enabled: true,
-        default_allowed_updates: ["price"],
-        proration_behavior: "create_prorations",
-        products: [...byProduct].map(([product, prices]) => ({ product, prices })),
-      },
-    },
+  portalConfigId = await portalConfiguration({
+    account: "center",
+    headline: "WeSafe — abonnement de votre centre de formation",
+    priceIds,
+    signature: [...priceIds].sort().join(","),
   });
-  portalConfigId = config.id;
-  return config.id;
+  return portalConfigId;
 }
