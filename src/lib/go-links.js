@@ -103,6 +103,9 @@ export function notificationPath(n, role) {
     case "identity_review":
     case "social_security_review":
       return goLinkPath(["documents"], role);
+    // Crédits Last Minute offerts par l'équipe (registre des crédits) : solde sur la page Facturation
+    case "company":
+      return meta.go === "credits" ? goLinkPath(["abonnement"], role) : goLinkPath(["accueil"], role);
     case "training_center_document":
       return "/dashboard/centre/documents";
     case "training_center":

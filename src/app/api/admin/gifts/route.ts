@@ -16,7 +16,7 @@ import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
  * Gestes commerciaux (droit « gifts » : super admin, ou admin à qui il a été donné).
  *   GET  ?type=company|center&id=…  → abonnement Stripe en cours + offres publiées (entreprise)
  *   POST { action: "months", type, id, plan, months }  → mois d'abonnement offerts (via Stripe, voir lib/stripe/gifts)
- *   POST { action: "credits", id, amount }              → crédits Last Minute ajoutés
+ *   POST { action: "credits", id, amount, reason, expiresAt? } → lot « offert » du registre des crédits
  *   POST { action: "sponsorship", id, jobId, duration } → offre sponsorisée (1w | 2w | 1m), prolonge un sponsoring en cours
  *   POST { action: "lastminute", id, jobId }            → badge Last Minute posé sur l'offre
  * Chaque cadeau est journalisé à 0 € (Finance l'affiche sans le compter dans les revenus).
@@ -137,8 +137,8 @@ export async function POST(req: Request) {
         const amount = Number(body.amount);
         if (!Number.isInteger(amount) || amount < 1 || amount > 100)
           return fail("Nombre de crédits invalide (1 à 100).");
-        const reason =
-          typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 300) : "Geste commercial";
+        const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
+        if (!reason) return fail("Le motif est obligatoire.");
         const expiresAt = typeof body.expiresAt === "string" && body.expiresAt ? new Date(body.expiresAt) : null;
         if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()))
           return fail("La date d'expiration doit être dans le futur.");

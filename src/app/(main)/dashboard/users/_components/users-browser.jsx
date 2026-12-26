@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Zap } from "lucide-react";
 
 import { AccountModeration } from "@/app/(main)/dashboard/_components/account-moderation";
+import { CreditLedger } from "@/app/(main)/dashboard/_components/credit-ledger";
 import { GiftButton } from "@/app/(main)/dashboard/_components/gift-dialog";
 import { OnboardingReminder } from "@/app/(main)/dashboard/_components/onboarding-reminder";
 import {
@@ -396,6 +397,7 @@ function CompanyDetail({ company, onCompaniesChange }) {
   const stamp = DOC_STATUS[company.stamp_status];
   const credits = company.last_minute_credits ?? 0;
   const access = useAdminAccess();
+  const [ledgerKey, setLedgerKey] = useState(0);
 
   return (
     <div>
@@ -481,7 +483,8 @@ function CompanyDetail({ company, onCompaniesChange }) {
           id={company.id}
           name={company.name}
           className="mt-3 w-fit"
-          onApplied={(r) =>
+          onApplied={(r) => {
+            setLedgerKey((k) => k + 1);
             onCompaniesChange((prev) =>
               prev.map((c) =>
                 c.id === company.id
@@ -492,7 +495,17 @@ function CompanyDetail({ company, onCompaniesChange }) {
                     }
                   : c,
               ),
-            )
+            );
+          }}
+        />
+      </DetailSection>
+
+      <DetailSection title="Crédits Last Minute">
+        <CreditLedger
+          companyId={company.id}
+          refreshKey={ledgerKey}
+          onBalance={(n) =>
+            onCompaniesChange((prev) => prev.map((c) => (c.id === company.id ? { ...c, last_minute_credits: n } : c)))
           }
         />
       </DetailSection>

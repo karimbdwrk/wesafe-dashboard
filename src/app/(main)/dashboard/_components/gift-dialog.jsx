@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useAdminAccess } from "@/lib/admin-access";
 import { can } from "@/lib/admin-permissions";
 import { getWithAuth, postWithAuth } from "@/lib/supabase/auth-fetch";
@@ -135,6 +136,8 @@ function GiftDialog({ open, onOpenChange, type, id, name, onApplied }) {
   const [plan, setPlan] = useState(PLANS[type][0].key);
   const [months, setMonths] = useState(1);
   const [credits, setCredits] = useState("5");
+  const [reason, setReason] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
   const [jobId, setJobId] = useState("");
   const [duration, setDuration] = useState("1w");
   const [saving, setSaving] = useState(false);
@@ -147,6 +150,8 @@ function GiftDialog({ open, onOpenChange, type, id, name, onApplied }) {
     setJobId("");
     setMonths(1);
     setCredits("5");
+    setReason("");
+    setExpiresAt("");
     setDuration("1w");
     getWithAuth(`/api/admin/gifts?type=${type}&id=${id}`)
       .then(async (res) => {
@@ -164,6 +169,8 @@ function GiftDialog({ open, onOpenChange, type, id, name, onApplied }) {
   const jobs = info?.jobs ?? [];
   const lastMinuteJobs = jobs.filter((j) => !j.isLastMinute);
   const creditCount = Number(credits);
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const expiryOk = !expiresAt || expiresAt >= tomorrow;
 
   const valid =
     !!info &&
@@ -171,7 +178,11 @@ function GiftDialog({ open, onOpenChange, type, id, name, onApplied }) {
     (kind === "months"
       ? !!plan
       : kind === "credits"
-        ? Number.isInteger(creditCount) && creditCount >= 1 && creditCount <= 100
+        ? Number.isInteger(creditCount) &&
+          creditCount >= 1 &&
+          creditCount <= 100 &&
+          reason.trim().length > 0 &&
+          expiryOk
         : !!jobId);
 
   const monthsUntil = sub ? addMonths(months, sub.ends_at) : addMonths(months);
@@ -192,7 +203,14 @@ function GiftDialog({ open, onOpenChange, type, id, name, onApplied }) {
       kind === "months"
         ? { action: "months", type, id, plan, months }
         : kind === "credits"
-          ? { action: "credits", id, amount: creditCount }
+          ? {
+              action: "credits",
+              id,
+              amount: creditCount,
+              reason: reason.trim(),
+              // Fin de la journée choisie (heure locale de l'admin)
+              expiresAt: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null,
+            }
           : kind === "sponsorship"
             ? { action: "sponsorship", id, jobId, duration }
             : { action: "lastminute", id, jobId };
@@ -285,6 +303,33 @@ function GiftDialog({ open, onOpenChange, type, id, name, onApplied }) {
                 />
               </div>
               <p className="text-muted-foreground text-xs">Ajoutés au solde actuel (100 au maximum par envoi).</p>
+              <Label htmlFor="gift-reason" className="mt-2">
+                Motif
+              </Label>
+              <Textarea
+                id="gift-reason"
+                value={reason}
+                maxLength={300}
+                rows={2}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Ex. : geste commercial après un incident"
+              />
+              <p className="text-muted-foreground text-xs">Visible par l&apos;équipe uniquement.</p>
+              <Label htmlFor="gift-expires" className="mt-2">
+                Valables jusqu&apos;au (facultatif)
+              </Label>
+              <Input
+                id="gift-expires"
+                type="date"
+                min={tomorrow}
+                value={expiresAt}
+                onChange={(e) => setExpiresAt(e.target.value)}
+                className="h-9 w-44"
+                aria-invalid={!expiryOk}
+              />
+              <p className="text-muted-foreground text-xs">
+                Sans date, les crédits restent valables. L&apos;entreprise reçoit une notification et un e-mail.
+              </p>
             </div>
           ) : kind === "sponsorship" ? (
             <div className="flex flex-col gap-4">
