@@ -45,7 +45,7 @@ export default async function EntreprisesPage() {
     name: c.name,
     logo_url: c.logo_url,
     place: [c.postcode, c.city].filter(Boolean).join(" "),
-    verified: hasVerifiedBadge(c.subscription_status),
+    verified: hasVerifiedBadge(c),
     count: c.offers,
     countLabel: countLabel(c.offers, "offre", "offres", "Aucune offre"),
   }));

@@ -1,40 +1,45 @@
 /**
  * Offres d'abonnement des centres de formation (training_centers.subscription_status).
  * Limites et droits : grille unique src/lib/billing/plans.ts (appliqués en base
- * par plan_limits). Ce fichier ne garde que les textes d'affichage.
+ * par plan_limits). Ce fichier ne garde que les textes d'affichage ; prix HT.
  * Les limites portent sur les sessions publiées simultanément, les formateurs
  * rattachés et les offres de formateur publiées sur 30 jours glissants, jamais
  * sur les réservations.
  */
 
-import { centerPlan } from "@/lib/billing/plans";
+import { centerPlan, CENTER_PLANS as GRID, yearlyFreeMonths } from "@/lib/billing/plans";
+
+/** Prix HT de la grille (null = gratuit) ; TTC calculé à l'affichage. */
+const price = (key) => ({
+  priceMonthly: GRID[key].monthlyHT || null,
+  priceYearly: GRID[key].yearlyHT || null,
+  highlight: GRID[key].popular,
+});
+const limit = (n, one, many) => (n == null ? many : `${n} ${one}`);
 
 export const CENTER_PLANS = [
   {
     key: "center_standard",
     label: "Standard",
     subtitle: "Pour démarrer sur WeSafe",
-    priceMonthly: null,
-    priceYearly: null,
+    ...price("center_standard"),
     features: [
-      "3 sessions actives",
-      "3 formateurs rattachés",
-      "3 offres de formateur sur 30 jours",
+      limit(GRID.center_standard.maxActiveSessions, "sessions actives"),
+      limit(GRID.center_standard.maxTrainers, "formateurs rattachés"),
+      limit(GRID.center_standard.maxTrainerOffers30d, "offres de formateur sur 30 jours"),
       "Réservations illimitées",
+      "Badge « Centre vérifié » une fois validé",
     ],
   },
   {
     key: "center_plus",
     label: "Plus",
     subtitle: "Pour les centres en croissance",
-    priceMonthly: 39,
-    priceYearly: 390,
-    highlight: true,
+    ...price("center_plus"),
     features: [
-      "15 sessions actives",
-      "15 formateurs rattachés",
-      "10 offres de formateur sur 30 jours",
-      "Badge « Centre vérifié »",
+      limit(GRID.center_plus.maxActiveSessions, "sessions actives"),
+      limit(GRID.center_plus.maxTrainers, "formateurs rattachés"),
+      limit(GRID.center_plus.maxTrainerOffers30d, "offres de formateur sur 30 jours"),
       "Rappels J-7 et J-1 aux inscrits",
       "Statistiques d'activité",
       "Messagerie avec les inscrits",
@@ -46,8 +51,7 @@ export const CENTER_PLANS = [
     key: "center_premium",
     label: "Premium",
     subtitle: "Pour les centres qui veulent tout",
-    priceMonthly: 79,
-    priceYearly: 790,
+    ...price("center_premium"),
     features: [
       "Sessions et formateurs illimités",
       "Offres de formateur illimitées",
@@ -69,6 +73,10 @@ export const centerHasMessaging = (key) => centerPlan(key).messaging;
 /** Liste d'émargement PDF d'une session (Plus, Premium). */
 export const centerHasAttendanceSheet = (key) => centerPlan(key).attendanceSheet;
 
-/** Remise de l'abonnement annuel par rapport à 12 mensualités. */
+/** Remise de l'abonnement annuel par rapport à 12 mensualités, en %. */
 export const yearlyDiscount = (plan) =>
   plan.priceMonthly ? Math.round((1 - plan.priceYearly / (plan.priceMonthly * 12)) * 100) : 0;
+
+/** Mois offerts par l'abonnement annuel. */
+export const yearlyFreeMonthsOf = (plan) =>
+  yearlyFreeMonths({ monthlyHT: plan.priceMonthly ?? 0, yearlyHT: plan.priceYearly ?? 0 });

@@ -22,8 +22,8 @@ export const hasPaidPlan = (status) => companyPlan(status).monthlyHT > 0;
 export const canMessageCandidates = (status) => companyPlan(status).messaging;
 /** Répertoire des candidats scannés (« Mes contacts »). */
 export const canUseDirectory = (status) => companyPlan(status).directory;
-/** Badge « Entreprise vérifiée » (avec un compte validé). */
-export const hasVerifiedBadge = hasPaidPlan;
+/** Badge « Entreprise vérifiée » : toute entreprise validée par l'équipe (company_status = active), quelle que soit sa formule. */
+export const hasVerifiedBadge = (company) => company?.company_status === "active";
 /** Support prioritaire : conversations en tête dans la messagerie du super admin. */
 export const hasPrioritySupport = (status) => companyPlan(status).prioritySupport;
 /** Génération et signature de contrats. */

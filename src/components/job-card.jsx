@@ -130,7 +130,7 @@ function JobCardContent({ job, salary, location, relativeDate }) {
         <div className={`min-w-0 flex-1 ${hasBadge ? "pr-16" : ""}`}>
           <p className="flex items-center gap-1 truncate font-medium text-muted-foreground text-xs">
             {company?.name ?? "Entreprise"}
-            {hasVerifiedBadge(company?.subscription_status) && (
+            {hasVerifiedBadge(company) && (
               <Popover>
                 <PopoverTrigger asChild>
                   <button

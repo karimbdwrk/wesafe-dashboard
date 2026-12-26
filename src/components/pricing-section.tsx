@@ -13,15 +13,17 @@ import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { spring } from "@/components/landing/motion/springs";
 import { Button } from "@/components/ui/button";
-import { CENTER_PLANS } from "@/constants/centerPlans";
+import { CENTER_PLANS, yearlyFreeMonthsOf } from "@/constants/centerPlans";
+import { euros, ht, ttcOf } from "@/lib/billing/format";
 import { PLANS } from "@/lib/pricing-data";
 import { cn } from "@/lib/utils";
 
 type Card = {
   name: string;
-  price: string;
-  period: string;
-  sub: string;
+  /** Prix HT (0 = gratuit) ; TTC calculé à l'affichage. */
+  monthlyHT: number;
+  yearlyHT: number;
+  freeMonths: number;
   highlight?: boolean;
   badge?: string | null;
   features: { label: string; ok: boolean }[];
@@ -31,9 +33,9 @@ type Card = {
 
 const COMPANY_CARDS: Card[] = PLANS.map((p) => ({
   name: p.name,
-  price: p.price,
-  period: p.period,
-  sub: p.sub,
+  monthlyHT: p.monthlyHT,
+  yearlyHT: p.yearlyHT,
+  freeMonths: p.freeMonths,
   highlight: p.highlight,
   badge: p.badge,
   // Chaque formule ne liste que ce qu'elle ajoute à la précédente (lib/pricing-data)
@@ -44,9 +46,9 @@ const COMPANY_CARDS: Card[] = PLANS.map((p) => ({
 
 const CENTER_CARDS: Card[] = CENTER_PLANS.map((p, i) => ({
   name: p.label,
-  price: `${p.priceMonthly ?? 0} €`,
-  period: "/mois",
-  sub: p.priceYearly ? `ou ${p.priceYearly} €/an` : "Sans engagement · Gratuit",
+  monthlyHT: p.priceMonthly ?? 0,
+  yearlyHT: p.priceYearly ?? 0,
+  freeMonths: yearlyFreeMonthsOf(p),
   highlight: p.highlight,
   badge: p.highlight ? "Le plus choisi" : null,
   features: [
@@ -94,11 +96,15 @@ function PlanCard({ plan }: { plan: Card }) {
         <p className="mb-2 text-eyebrow text-muted-foreground">{plan.name}</p>
         <div className="mb-1 flex items-end gap-1">
           <span className="font-(family-name:--font-heading) font-bold text-[2.5rem] text-foreground leading-none tracking-[-0.03em] tabular-nums">
-            {plan.price}
+            {euros(plan.monthlyHT)}
           </span>
-          <span className="mb-0.5 text-muted-foreground text-sm">{plan.period}</span>
+          {plan.monthlyHT > 0 && <span className="mb-0.5 text-muted-foreground text-sm">HT/mois</span>}
         </div>
-        <p className="mt-2 text-muted-foreground text-xs tracking-[0.005em]">{plan.sub}</p>
+        <p className="mt-2 text-muted-foreground text-xs tracking-[0.005em]">
+          {plan.monthlyHT > 0
+            ? `soit ${ttcOf(plan.monthlyHT)} · ou ${ht(plan.yearlyHT)}/an, ${plan.freeMonths} mois offerts`
+            : "Sans engagement · Gratuit pour toujours"}
+        </p>
       </div>
 
       <ul className="flex-1 space-y-2.5">

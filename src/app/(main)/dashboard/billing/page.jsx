@@ -4,46 +4,59 @@ import { useEffect, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Check, CreditCard, Loader2, Zap } from "lucide-react";
+import { Check, CreditCard, Loader2, Minus, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader, PageSkeleton, Pill, SectionTitle, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
+import { euros, ht, ttcOf } from "@/lib/billing/format";
+import { COMPANY_PLANS, LAST_MINUTE, yearlyFreeMonths } from "@/lib/billing/plans";
 import { COMPANY_PLAN_FEATURES, COMPANY_PLAN_INTRO } from "@/lib/pricing-data";
 import { logActivity } from "@/lib/supabase/activity";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
-const PLANS = {
-  standard: {
-    label: "Standard",
-    subtitle: "Pour démarrer",
-    free: true,
-    features: COMPANY_PLAN_FEATURES.standard,
-  },
-  standard_plus: {
-    label: "Standard+",
-    subtitle: "Pour recruter régulièrement",
-    monthly: 19,
-    yearly: 199,
-    intro: COMPANY_PLAN_INTRO.standard_plus,
-    features: COMPANY_PLAN_FEATURES.standard_plus,
-    highlight: true,
-  },
-  premium: {
-    label: "Premium",
-    subtitle: "Pour recruter sans limite",
-    monthly: 25,
-    yearly: 249,
-    intro: COMPANY_PLAN_INTRO.premium,
-    features: COMPANY_PLAN_FEATURES.premium,
-  },
+/** Formules (prix HT de la grille src/lib/billing/plans.ts ; TTC calculé). */
+const SUBTITLES = {
+  standard: "Pour démarrer",
+  standard_plus: "Pour recruter régulièrement",
+  premium: "Pour recruter sans limite",
 };
+const PLANS = Object.fromEntries(
+  Object.values(COMPANY_PLANS).map((p) => [
+    p.key,
+    {
+      label: p.label,
+      subtitle: SUBTITLES[p.key],
+      free: p.monthlyHT === 0,
+      monthly: p.monthlyHT,
+      yearly: p.yearlyHT,
+      intro: COMPANY_PLAN_INTRO[p.key],
+      features: COMPANY_PLAN_FEATURES[p.key],
+      highlight: p.popular,
+    },
+  ]),
+);
+const FREE_MONTHS = yearlyFreeMonths(COMPANY_PLANS.premium);
+const PACK = LAST_MINUTE.pack;
 
-function savings(plan) {
-  const fullYear = plan.monthly * 12;
-  return Math.round(((fullYear - plan.yearly) / fullYear) * 100);
+const SOURCE_LABEL = { monthly_premium: "Premium du mois", purchase: "Achetés", admin_grant: "Offerts" };
+const shortDate = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+
+/** Lots de crédits encore utilisables (registre des crédits, lecture par l'entreprise elle-même). */
+async function fetchCreditLots(companyId) {
+  const { data, error } = await supabase
+    .from("credit_grants")
+    .select("id, source, remaining, expires_at")
+    .eq("company_id", companyId)
+    .is("expired_at", null)
+    .is("revoked_at", null)
+    .gt("remaining", 0)
+    .order("expires_at", { ascending: true, nullsFirst: false });
+  if (error) return [];
+  const now = Date.now();
+  return (data ?? []).filter((g) => !g.expires_at || new Date(g.expires_at).getTime() > now);
 }
 
 export default function BillingPage() {
@@ -54,7 +67,9 @@ export default function BillingPage() {
   const [yearly, setYearly] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(null);
   const [portalLoading, setPortalLoading] = useState(false);
-  const [creditsLoading, setCreditsLoading] = useState(false);
+  const [creditsLoading, setCreditsLoading] = useState(null); // "pack" | "unit"
+  const [units, setUnits] = useState(1);
+  const [lots, setLots] = useState([]);
 
   useEffect(() => {
     if (searchParams.get("success") === "true") {
@@ -62,7 +77,7 @@ export default function BillingPage() {
       router.replace("/dashboard/billing");
     }
     if (searchParams.get("credits_success") === "true") {
-      toast.success("10 crédits Last Minute ajoutés à votre compte !");
+      toast.success("Paiement reçu : vos crédits Last Minute arrivent sur votre compte.");
       router.replace("/dashboard/billing");
     }
     if (searchParams.get("cancelled") === "true") {
@@ -83,6 +98,7 @@ export default function BillingPage() {
         .eq("id", user.id)
         .maybeSingle();
       setCompany(data);
+      if (data) setLots(await fetchCreditLots(data.id));
       setLoading(false);
     }
     init();
@@ -106,17 +122,21 @@ export default function BillingPage() {
     }
   }
 
-  async function handleBuyCredits() {
+  async function handleBuyCredits(kind) {
     if (!company?.id) return;
-    setCreditsLoading(true);
-    logActivity(company.id, "credits_purchase_start");
-    const res = await postWithAuth("/api/stripe/buy-credits", { companyId: company.id });
+    setCreditsLoading(kind);
+    logActivity(company.id, "credits_purchase_start", { kind, quantity: kind === "unit" ? units : PACK.credits });
+    const res = await postWithAuth("/api/stripe/buy-credits", {
+      companyId: company.id,
+      kind,
+      quantity: kind === "unit" ? units : 1,
+    });
     const data = await res.json();
     if (data.url) {
       window.location.href = data.url;
     } else {
       toast.error(data.error ?? "Erreur lors de la création de la session.");
-      setCreditsLoading(false);
+      setCreditsLoading(null);
     }
   }
 
@@ -139,6 +159,10 @@ export default function BillingPage() {
   const currentPlan = company?.subscription_status ?? "standard";
   const hasStripeCustomer = !!company?.stripe_customer_id;
   const credits = company?.last_minute_credits ?? 0;
+  const hasSubscription = currentPlan !== "standard";
+  const nextExpiry = lots.find((l) => l.expires_at);
+  const bySource = {};
+  for (const l of lots) bySource[l.source] = (bySource[l.source] ?? 0) + l.remaining;
 
   return (
     <div className="flex flex-col gap-10">
@@ -186,23 +210,92 @@ export default function BillingPage() {
                   crédit{credits !== 1 ? "s" : ""}
                 </span>
               </p>
-              <p className="mt-1 text-muted-foreground text-sm">Une offre urgente mise en avant pendant 48 h.</p>
+              <p className="mt-1 text-muted-foreground text-sm">1 crédit = 1 annonce Last Minute, mise en avant.</p>
+              {lots.length > 0 && (
+                <p className="mt-1.5 text-muted-foreground text-xs">
+                  {Object.entries(bySource)
+                    .map(([k, n]) => `${SOURCE_LABEL[k] ?? k} : ${n}`)
+                    .join(" · ")}
+                  {nextExpiry && ` — ${nextExpiry.remaining} à utiliser avant le ${shortDate(nextExpiry.expires_at)}`}
+                </p>
+              )}
+              {COMPANY_PLANS[currentPlan]?.monthlyLastMinuteCredits > 0 && (
+                <p className="mt-1 text-muted-foreground text-xs">
+                  {`Votre formule inclut ${COMPANY_PLANS[currentPlan].monthlyLastMinuteCredits} crédits chaque mois, remis à ${COMPANY_PLANS[currentPlan].monthlyLastMinuteCredits} au début de chaque mois d'abonnement et utilisés en premier.`}
+                </p>
+              )}
             </div>
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
               <Zap className="size-[1.125rem]" aria-hidden="true" />
             </span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
-            <div className="text-sm">
-              <p className="font-medium">
-                Pack 10 crédits · 30 € <span className="font-normal text-muted-foreground line-through">50 €</span>
-              </p>
-              <p className="text-muted-foreground text-xs">3 € le crédit au lieu de 5 €</p>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
+              <div className="text-sm">
+                <p className="font-medium">
+                  Pack de {PACK.credits} crédits · {ht(PACK.priceHT)}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {ttcOf(PACK.priceHT)} · {euros(PACK.priceHT / PACK.credits)} HT le crédit, valables{" "}
+                  {LAST_MINUTE.purchaseValidityMonths} mois
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="rounded-full"
+                disabled={!!creditsLoading}
+                onClick={() => handleBuyCredits("pack")}
+              >
+                {creditsLoading === "pack" && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
+                Acheter le pack
+              </Button>
             </div>
-            <Button size="sm" className="rounded-full" disabled={creditsLoading} onClick={handleBuyCredits}>
-              {creditsLoading && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
-              Acheter le pack
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 p-3">
+              <div className="text-sm">
+                <p className="font-medium">À l&apos;unité · {ht(LAST_MINUTE.unitHT)} le crédit</p>
+                <p className="text-muted-foreground text-xs">
+                  {units} crédit{units > 1 ? "s" : ""} : {ht(LAST_MINUTE.unitHT * units)} (
+                  {ttcOf(LAST_MINUTE.unitHT * units)})
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center rounded-full border border-border/60 bg-background">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 rounded-full"
+                    aria-label="Un crédit de moins"
+                    disabled={units <= 1}
+                    onClick={() => setUnits((n) => Math.max(1, n - 1))}
+                  >
+                    <Minus className="size-3.5" aria-hidden="true" />
+                  </Button>
+                  <span className="w-6 text-center font-medium text-sm tabular-nums" aria-live="polite">
+                    {units}
+                  </span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 rounded-full"
+                    aria-label="Un crédit de plus"
+                    disabled={units >= LAST_MINUTE.maxUnitsPerPurchase}
+                    onClick={() => setUnits((n) => Math.min(LAST_MINUTE.maxUnitsPerPurchase, n + 1))}
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full"
+                  disabled={!!creditsLoading}
+                  onClick={() => handleBuyCredits("unit")}
+                >
+                  {creditsLoading === "unit" && <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden="true" />}
+                  Acheter
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -213,7 +306,9 @@ export default function BillingPage() {
           <SectionTitle>Choisir une offre</SectionTitle>
           <div className="flex items-center gap-3">
             {yearly && (
-              <span className="font-medium text-emerald-600 text-xs dark:text-emerald-400">2 mois offerts</span>
+              <span className="font-medium text-emerald-600 text-xs dark:text-emerald-400">
+                {FREE_MONTHS} mois offerts
+              </span>
             )}
             <Segmented
               label="Période de facturation"
@@ -259,15 +354,19 @@ export default function BillingPage() {
                     <>
                       <p className="text-muted-foreground text-sm">
                         <span className="font-semibold text-3xl text-foreground tabular-nums tracking-[-0.03em]">
-                          {yearly ? plan.yearly : plan.monthly} €
+                          {euros(yearly ? plan.yearly : plan.monthly)}
                         </span>{" "}
-                        / {yearly ? "an" : "mois"}
+                        HT / {yearly ? "an" : "mois"}
                       </p>
-                      {yearly && (
-                        <p className="mt-0.5 font-medium text-emerald-600 text-xs dark:text-emerald-400">
-                          Soit {Math.round(plan.yearly / 12)} € par mois · économisez {savings(plan)} %
-                        </p>
-                      )}
+                      <p className="mt-0.5 text-muted-foreground text-xs">
+                        {ttcOf(yearly ? plan.yearly : plan.monthly)}
+                        {yearly && (
+                          <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                            {" "}
+                            · soit {euros(Math.round((plan.yearly / 12) * 100) / 100)} HT par mois
+                          </span>
+                        )}
+                      </p>
                     </>
                   )}
                 </div>
@@ -287,16 +386,16 @@ export default function BillingPage() {
                     <Button variant="outline" className="w-full rounded-full" disabled>
                       Offre actuelle
                     </Button>
-                  ) : isFree ? (
+                  ) : hasSubscription ? (
                     <Button
                       variant="outline"
                       className="w-full rounded-full"
-                      disabled={!!checkoutLoading}
-                      onClick={() => handleCheckout(key)}
+                      disabled={portalLoading || !hasStripeCustomer}
+                      onClick={handlePortal}
                     >
-                      Passer à Standard
+                      {isFree ? "Résilier dans le portail" : `Passer à ${plan.label}`}
                     </Button>
-                  ) : (
+                  ) : isFree ? null : (
                     <Button
                       className="w-full rounded-full"
                       variant={plan.highlight ? "default" : "outline"}
@@ -313,7 +412,9 @@ export default function BillingPage() {
           })}
         </div>
         <p className="px-1 text-muted-foreground text-xs">
-          Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment depuis le portail.
+          Prix hors taxes, TVA 20 % en sus. Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment
+          depuis le portail. Passage à une formule supérieure immédiat (au prorata) ; formule inférieure ou résiliation
+          à la fin de la période payée.
         </p>
       </section>
     </div>

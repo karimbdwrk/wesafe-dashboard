@@ -41,7 +41,7 @@ export function PublicTrainingCard({ training, categoryLabel, showCenter = true 
           {showCenter && center && (
             <p className="mt-1 flex items-center gap-1 text-[0.875rem] text-muted-foreground">
               <span className="truncate">{center.name}</span>
-              {hasVerifiedBadge(center.subscription_status) && (
+              {hasVerifiedBadge(center) && (
                 <BadgeCheck className="size-4 shrink-0 text-primary" aria-label="Centre vérifié" />
               )}
             </p>

@@ -15,7 +15,7 @@ import { compareJobs } from "@/lib/company-plans";
 import { isJobExpired, parisDate } from "@/lib/job-validity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
-const JOB_SELECT = "*, is_listed, companies(name, logo_url, subscription_status)";
+const JOB_SELECT = "*, is_listed, companies(name, logo_url, subscription_status, company_status)";
 
 /** Métiers (ids de CATEGORY) accessibles avec ces documents vérifiés. */
 export function eligibleCategories(cnapsRows = [], diplomaRows = []) {

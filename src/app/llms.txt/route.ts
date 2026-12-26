@@ -1,3 +1,12 @@
+import { ht, ttcOf } from "@/lib/billing/format";
+import {
+  CENTER_PLAN_KEYS,
+  CENTER_PLANS,
+  COMPANY_PLAN_KEYS,
+  COMPANY_PLANS,
+  LAST_MINUTE,
+  SPONSORSHIP,
+} from "@/lib/billing/plans";
 import { getPublishedArticles } from "@/lib/blog-server";
 import { SITE_URL } from "@/lib/seo/jsonld";
 
@@ -38,6 +47,29 @@ const PAGES = [
   ["Contact", "/contact", "Écrire à l'équipe WeSafe ou la joindre par e-mail et par téléphone."],
 ] as const;
 
+/** Tarifs tirés de la grille (src/lib/billing/plans.ts) : prix HT, TTC calculé. */
+const price = (p: { monthlyHT: number; yearlyHT: number }) =>
+  p.monthlyHT ? `${ht(p.monthlyHT)}/mois (${ttcOf(p.monthlyHT)}) ou ${ht(p.yearlyHT)}/an` : "gratuit";
+const quota = (n: number | null, label: string) => (n == null ? `${label} illimitées` : `${n} ${label}`);
+const PRICING = [
+  ...COMPANY_PLAN_KEYS.map((k) => {
+    const p = COMPANY_PLANS[k];
+    const extras = [
+      p.maxJobs30d == null ? "offres illimitées" : `${p.maxJobs30d} offres sur 30 jours`,
+      p.monthlyLastMinuteCredits && `${p.monthlyLastMinuteCredits} crédits Last Minute par mois`,
+      p.contracts && "contrats générés et signés",
+    ].filter(Boolean);
+    return `- Entreprise ${p.label} : ${price(p)} — ${extras.join(", ")}.`;
+  }),
+  ...CENTER_PLAN_KEYS.map((k) => {
+    const p = CENTER_PLANS[k];
+    return `- Centre de formation ${p.label} : ${price(p)} — ${quota(p.maxActiveSessions, "sessions actives")}, réservations illimitées.`;
+  }),
+  `- Crédits Last Minute : ${ht(LAST_MINUTE.unitHT)} l'unité ou ${ht(LAST_MINUTE.pack.priceHT)} les ${LAST_MINUTE.pack.credits}, valables ${LAST_MINUTE.purchaseValidityMonths} mois.`,
+  `- Sponsoring d'une annonce : à partir de ${ht(Math.min(...Object.values(SPONSORSHIP).map((s) => s.priceHT)))}.`,
+  "- Badge vérifié pour toute entreprise ou tout centre validé par l'équipe, quelle que soit la formule. Prix hors taxes, TVA 20 % en sus. Gratuit pour les candidats.",
+];
+
 const line = (title: string, path: string, description: string) =>
   `- [${title}](${SITE_URL}${path === "/" ? "" : path}): ${description.replace(/\s+/g, " ").trim()}`;
 
@@ -54,6 +86,10 @@ export async function GET() {
     "## Pages principales",
     "",
     ...PAGES.map(([title, path, description]) => line(title, path, description)),
+    "",
+    "## Tarifs",
+    "",
+    ...PRICING,
     "",
     "## Articles du blog",
     "",

@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { ht } from "@/lib/billing/format";
+import { SPONSORSHIP } from "@/lib/billing/plans";
 import { fetchJobQuota } from "@/lib/job-quota";
 import { logActivity } from "@/lib/supabase/activity";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
@@ -49,11 +51,10 @@ import {
 import { JobForm } from "./_components/job-form";
 
 const JOBS_PER_PAGE = 20;
-const SPONSORSHIP_PRICES = {
-  "1w": { amount: 9.99, label: "1 semaine" },
-  "2w": { amount: 17.99, label: "2 semaines" },
-  "1m": { amount: 29.99, label: "1 mois" },
-};
+/** Sponsoring : prix HT de la grille (src/lib/billing/plans.ts). */
+const SPONSORSHIP_PRICES = Object.fromEntries(
+  Object.entries(SPONSORSHIP).map(([key, s]) => [key, { amount: s.priceHT, label: s.label }]),
+);
 const FILTERS = [
   { key: "all", label: "Toutes" },
   { key: "published", label: "Publiées" },
@@ -589,9 +590,7 @@ export default function CompanyJobsPage() {
                 }`}
               >
                 <span className="font-semibold text-sm">{label}</span>
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {amount.toFixed(2).replace(".", ",")} €
-                </span>
+                <span className="text-muted-foreground text-xs tabular-nums">{ht(amount)}</span>
               </button>
             ))}
           </div>

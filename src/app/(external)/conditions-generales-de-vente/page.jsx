@@ -1,7 +1,17 @@
 import Link from "next/link";
 
 import { CardGreen, CardInfo, LegalPage, SectionTitle, SubTitle } from "@/components/legal/legal-page";
-import { COMPANY_PLAN_FEATURES, COMPANY_PLAN_INTRO } from "@/lib/pricing-data";
+import { euros, ht, htTtc, ttcOf } from "@/lib/billing/format";
+import { CENTER_PLANS, COMPANY_PLANS, LAST_MINUTE, SPONSORSHIP, SPONSORSHIP_KEYS } from "@/lib/billing/plans";
+import { PLANS } from "@/lib/pricing-data";
+
+// Tous les montants viennent de la grille (src/lib/billing/plans.ts) : prix HT, TTC calculé.
+const PREMIUM_CREDITS = COMPANY_PLANS.premium.monthlyLastMinuteCredits;
+const PACK = LAST_MINUTE.pack;
+const centerPrice = (k) => `${ht(CENTER_PLANS[k].monthlyHT)} / mois ou ${ht(CENTER_PLANS[k].yearlyHT)} / an`;
+const centerTtc = (k) => `soit ${ttcOf(CENTER_PLANS[k].monthlyHT)} / mois ou ${ttcOf(CENTER_PLANS[k].yearlyHT)} / an`;
+const limit = (n, label) => (n == null ? null : `${n} ${label}`);
+
 import { pageMetadata } from "@/lib/seo";
 
 const TITLE = "Conditions générales de vente";
@@ -39,7 +49,7 @@ export default function CGVPage() {
         <>
           Applicables à compter du{" "}
           <strong className="whitespace-nowrap font-medium text-foreground">15 janvier 2027</strong> — Dernière mise à
-          jour : <strong className="whitespace-nowrap font-medium text-foreground">17 décembre 2026</strong>
+          jour : <strong className="whitespace-nowrap font-medium text-foreground">26 décembre 2026</strong>
         </>
       }
       sections={SECTIONS}
@@ -77,72 +87,53 @@ export default function CGVPage() {
           derniers jours, annonces Last Minute comprises.
         </p>
 
-        {/* Pricing cards */}
+        {/* Formules : prix HT, TTC en dessous */}
         <div className="my-6 grid gap-4 sm:grid-cols-3">
-          {/* Standard */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-foreground/10 p-5">
-            <span className="self-start rounded-full bg-muted px-2.5 py-0.5 font-bold text-foreground/75 text-xs uppercase tracking-wide">
-              Standard
-            </span>
-            <div>
-              <span className="font-bold text-3xl text-foreground">0 €</span>
-              <span className="text-foreground/75 text-sm">/mois</span>
+          {PLANS.map((plan) => (
+            <div
+              key={plan.key}
+              className={`flex flex-col gap-3 rounded-2xl p-5 ${plan.highlight ? "border-2 border-primary" : "border border-foreground/10"}`}
+            >
+              <span
+                className={`self-start rounded-full px-2.5 py-0.5 font-bold text-xs uppercase tracking-wide ${plan.highlight ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/75"}`}
+              >
+                {plan.name}
+              </span>
+              <div>
+                <span className="font-bold text-3xl text-foreground">{euros(plan.monthlyHT)}</span>
+                <span className="text-foreground/75 text-sm">{plan.monthlyHT ? " HT/mois" : "/mois"}</span>
+              </div>
+              <p className="text-foreground/75 text-xs">
+                {plan.monthlyHT ? (
+                  <>
+                    soit {ttcOf(plan.monthlyHT)} · ou <strong>{ht(plan.yearlyHT)}/an</strong> ({ttcOf(plan.yearlyHT)},{" "}
+                    {plan.freeMonths} mois offerts)
+                  </>
+                ) : (
+                  "Accès de base, sans engagement"
+                )}
+              </p>
+              <ul className="space-y-1 text-foreground/75 text-sm">
+                {plan.features.map((f) => (
+                  <li key={f.label} className="flex items-center gap-1.5">
+                    <span className="font-bold text-primary text-xs">✓</span>
+                    {f.label}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="text-foreground/75 text-xs">Accès de base, sans engagement</p>
-            <ul className="space-y-1 text-foreground/75 text-sm">
-              {COMPANY_PLAN_FEATURES.standard.map((f) => (
-                <li key={f} className="flex items-center gap-1.5">
-                  <span className="font-bold text-primary text-xs">✓</span>
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Standard+ */}
-          <div className="flex flex-col gap-3 rounded-2xl border-2 border-primary p-5">
-            <span className="self-start rounded-full bg-primary px-2.5 py-0.5 font-bold text-primary-foreground text-xs uppercase tracking-wide">
-              Standard+
-            </span>
-            <div>
-              <span className="font-bold text-3xl text-foreground">19 €</span>
-              <span className="text-foreground/75 text-sm">/mois TTC</span>
-            </div>
-            <p className="text-foreground/75 text-xs">
-              ou <strong>199 € TTC/an</strong> (−13 %)
-            </p>
-            <ul className="space-y-1 text-foreground/75 text-sm">
-              {[COMPANY_PLAN_INTRO.standard_plus, ...COMPANY_PLAN_FEATURES.standard_plus].map((f) => (
-                <li key={f} className="flex items-center gap-1.5">
-                  <span className="font-bold text-primary text-xs">✓</span>
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Premium */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-foreground/10 p-5">
-            <span className="self-start rounded-full bg-muted px-2.5 py-0.5 font-bold text-foreground/75 text-xs uppercase tracking-wide">
-              Premium
-            </span>
-            <div>
-              <span className="font-bold text-3xl text-foreground">25 €</span>
-              <span className="text-foreground/75 text-sm">/mois TTC</span>
-            </div>
-            <p className="text-foreground/75 text-xs">
-              ou <strong>249 € TTC/an</strong> (−17 %)
-            </p>
-            <ul className="space-y-1 text-foreground/75 text-sm">
-              {[COMPANY_PLAN_INTRO.premium, ...COMPANY_PLAN_FEATURES.premium].map((f) => (
-                <li key={f} className="flex items-center gap-1.5">
-                  <span className="font-bold text-primary text-xs">✓</span>
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </div>
+          ))}
         </div>
+        <p className="mb-4 text-foreground/80 leading-[1.7]">
+          Le <strong>badge « Entreprise vérifiée »</strong> est attribué à toute Entreprise dont le compte a été validé
+          par WeSafe (Article 6 des CGU), quelle que soit sa formule.
+        </p>
+        <p className="mb-4 text-foreground/80 leading-[1.7]">
+          <strong>Changement de formule :</strong> le passage à une formule supérieure (ou du mensuel à l'annuel) prend
+          effet immédiatement ; la différence de prix pour la période en cours est facturée au prorata. Le passage à une
+          formule inférieure (ou de l'annuel au mensuel) prend effet à la fin de la période déjà payée. Une Entreprise
+          ne peut détenir qu'un abonnement à la fois.
+        </p>
 
         <SubTitle>2.2 Abonnements Centres de formation</SubTitle>
         <p className="mb-4 text-foreground/80 leading-[1.7]">
@@ -154,7 +145,7 @@ export default function CGVPage() {
           <table className="w-full border-collapse text-[0.875rem] leading-normal max-md:has-[th:nth-child(3)]:min-w-[34rem]">
             <thead>
               <tr>
-                {["Formule", "Prix TTC", "Principales fonctionnalités"].map((h) => (
+                {["Formule", "Prix HT", "Principales fonctionnalités"].map((h) => (
                   <th
                     key={h}
                     className="border-foreground/10 border-b py-3 pr-4 text-left font-semibold text-foreground"
@@ -169,28 +160,48 @@ export default function CGVPage() {
                 [
                   "Standard",
                   "Gratuit",
-                  "3 sessions actives, 3 formateurs rattachés, 3 offres de formateur sur 30 jours, réservations illimitées",
+                  null,
+                  [
+                    limit(CENTER_PLANS.center_standard.maxActiveSessions, "sessions actives"),
+                    limit(CENTER_PLANS.center_standard.maxTrainers, "formateurs rattachés"),
+                    limit(CENTER_PLANS.center_standard.maxTrainerOffers30d, "offres de formateur sur 30 jours"),
+                    "réservations illimitées",
+                  ].join(", "),
                 ],
                 [
                   "Plus",
-                  "39 € / mois ou 390 € / an",
-                  "15 sessions actives, 15 formateurs, 10 offres de formateur sur 30 jours, badge « Centre vérifié », rappels J-7 et J-1 aux inscrits, statistiques d'activité, messagerie avec les inscrits, liste d'émargement PDF, support par messagerie",
+                  centerPrice("center_plus"),
+                  centerTtc("center_plus"),
+                  [
+                    limit(CENTER_PLANS.center_plus.maxActiveSessions, "sessions actives"),
+                    limit(CENTER_PLANS.center_plus.maxTrainers, "formateurs"),
+                    limit(CENTER_PLANS.center_plus.maxTrainerOffers30d, "offres de formateur sur 30 jours"),
+                    "rappels J-7 et J-1 aux inscrits, statistiques d'activité, messagerie avec les inscrits, liste d'émargement PDF, support par messagerie",
+                  ].join(", "),
                 ],
                 [
                   "Premium",
-                  "79 € / mois ou 790 € / an",
+                  centerPrice("center_premium"),
+                  centerTtc("center_premium"),
                   "Sessions, formateurs et offres de formateur illimités, mise en avant dans le catalogue, recyclages ciblés, tous les avantages Plus",
                 ],
-              ].map(([plan, prix, desc]) => (
+              ].map(([plan, prix, prixTtc, desc]) => (
                 <tr key={plan} className="border-foreground/10 border-b last:border-0">
                   <td className="py-3 pr-4 align-top font-medium text-foreground">{plan}</td>
-                  <td className="py-3 pr-4 align-top font-semibold text-foreground md:whitespace-nowrap">{prix}</td>
+                  <td className="py-3 pr-4 align-top font-semibold text-foreground md:whitespace-nowrap">
+                    {prix}
+                    {prixTtc && <span className="block font-normal text-foreground/60 text-xs">{prixTtc}</span>}
+                  </td>
                   <td className="py-3 pr-4 align-top text-foreground/75">{desc}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <p className="mb-4 text-foreground/80 leading-[1.7]">
+          Le <strong>badge « Centre vérifié »</strong> est attribué à tout Centre de formation validé par WeSafe, quelle
+          que soit sa formule. Les règles de changement de formule de l'article 2.1 s'appliquent aux Centres.
+        </p>
         <p className="mb-4 text-foreground/80 leading-[1.7]">
           <strong>Recyclages ciblés (Premium) :</strong> WeSafe informe les Candidats qui l'ont accepté, et dont une
           carte ou un certificat (CNAPS, SSIAP, SST) arrive à échéance, des sessions proches de chez eux. Le Centre ne
@@ -207,14 +218,15 @@ export default function CGVPage() {
         <p className="mb-4 text-foreground/80 leading-[1.7]">
           Les crédits Last Minute permettent aux Entreprises, quelle que soit leur formule, de publier des annonces
           urgentes dont la mission débute dans moins de 7 jours. Un crédit est consommé à chaque publication d'une
-          annonce Last Minute ; sans crédit disponible, la publication est bloquée. Une annonce Last Minute peut aussi
-          être payée à l'unité (5,00 € TTC) au moment de sa publication sur le site.
+          annonce Last Minute ; sans crédit disponible, la publication est bloquée. Les crédits s'achètent à l'unité ou
+          par pack depuis la page Facturation du site ; une annonce Last Minute peut aussi être payée au moment de sa
+          publication, par l'achat d'un crédit à l'unité aussitôt utilisé.
         </p>
         <div className="-mx-6 my-6 overflow-x-auto px-6 md:mx-0 md:px-0">
           <table className="w-full border-collapse text-[0.875rem] leading-normal max-md:has-[th:nth-child(3)]:min-w-[34rem]">
             <thead>
               <tr>
-                {["Pack", "Quantité", "Prix TTC", "Prix unitaire", "Validité"].map((h) => (
+                {["Achat", "Quantité", "Prix HT", "Prix TTC", "Validité"].map((h) => (
                   <th
                     key={h}
                     className="border-foreground/10 border-b py-3 pr-4 text-left font-semibold text-foreground"
@@ -225,20 +237,46 @@ export default function CGVPage() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td className="border-foreground/10 border-b py-3 pr-4 font-medium text-foreground">
-                  Pack Last Minute
-                </td>
-                <td className="border-foreground/10 border-b py-3 pr-4 text-foreground/75">10 crédits</td>
-                <td className="border-foreground/10 border-b py-3 pr-4 font-semibold text-foreground">30,00 € TTC</td>
-                <td className="border-foreground/10 border-b py-3 pr-4 text-foreground/75">3,00 € / crédit</td>
-                <td className="border-foreground/10 border-b py-3 pr-4 text-foreground/75">
-                  12 mois à compter de l'achat
-                </td>
-              </tr>
+              {[
+                [
+                  "Crédit à l'unité",
+                  `1 à ${LAST_MINUTE.maxUnitsPerPurchase} crédits`,
+                  `${ht(LAST_MINUTE.unitHT)} / crédit`,
+                  `${ttcOf(LAST_MINUTE.unitHT)} / crédit`,
+                ],
+                [
+                  "Pack Last Minute",
+                  `${PACK.credits} crédits`,
+                  `${ht(PACK.priceHT)} (${euros(PACK.priceHT / PACK.credits)} / crédit)`,
+                  ttcOf(PACK.priceHT),
+                ],
+              ].map(([name, qty, priceHt, priceTtc]) => (
+                <tr key={name} className="border-foreground/10 border-b last:border-0">
+                  <td className="py-3 pr-4 font-medium text-foreground">{name}</td>
+                  <td className="py-3 pr-4 text-foreground/75">{qty}</td>
+                  <td className="py-3 pr-4 font-semibold text-foreground">{priceHt}</td>
+                  <td className="py-3 pr-4 text-foreground/75">{priceTtc}</td>
+                  <td className="py-3 pr-4 text-foreground/75">
+                    {LAST_MINUTE.purchaseValidityMonths} mois à compter de l'achat
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
+        <p className="mb-4 text-foreground/80 leading-[1.7]">
+          <strong>Crédits inclus dans la formule Premium :</strong> {PREMIUM_CREDITS} crédits Last Minute par mois
+          d'abonnement. Au début de chaque mois d'abonnement (pour un abonnement annuel : chaque mois à la date
+          anniversaire de la souscription), le solde de ces crédits est remis à {PREMIUM_CREDITS} : ils ne se cumulent
+          pas d'un mois sur l'autre. Ils sont accordés dès la souscription ou le passage à Premium, sont utilisés avant
+          les crédits achetés, et expirent à la fin du mois d'abonnement ou dès que l'abonnement Premium prend fin
+          (formule inférieure, résiliation ou défaut de paiement).
+        </p>
+        <p className="mb-4 text-foreground/80 leading-[1.7]">
+          <strong>Ordre d'utilisation :</strong> crédits Premium du mois, puis les autres crédits par date d'expiration
+          la plus proche, puis les crédits sans date d'expiration (crédits offerts par WeSafe à titre commercial, dont
+          la date éventuelle est indiquée au Client).
+        </p>
         <CardInfo>
           Les crédits non utilisés à l'expiration de leur période de validité sont{" "}
           <strong>perdus sans remboursement</strong>. Les crédits sont attachés au compte Entreprise et non
@@ -255,7 +293,7 @@ export default function CGVPage() {
           <table className="w-full border-collapse text-[0.875rem] leading-normal max-md:has-[th:nth-child(3)]:min-w-[34rem]">
             <thead>
               <tr>
-                {["Durée de sponsoring", "Prix TTC", "Description"].map((h) => (
+                {["Durée de sponsoring", "Prix HT", "Prix TTC", "Description"].map((h) => (
                   <th
                     key={h}
                     className="border-foreground/10 border-b py-3 pr-4 text-left font-semibold text-foreground"
@@ -266,14 +304,16 @@ export default function CGVPage() {
               </tr>
             </thead>
             <tbody>
-              {[
-                ["1 semaine", "9,99 €", "Mise en avant pendant 7 jours calendaires"],
-                ["2 semaines", "17,99 €", "Mise en avant pendant 14 jours calendaires"],
-                ["1 mois", "29,99 €", "Mise en avant pendant 30 jours calendaires"],
-              ].map(([dur, prix, desc]) => (
+              {SPONSORSHIP_KEYS.map((k) => [
+                SPONSORSHIP[k].label,
+                ht(SPONSORSHIP[k].priceHT),
+                ttcOf(SPONSORSHIP[k].priceHT),
+                `Mise en avant pendant ${SPONSORSHIP[k].days} jours calendaires`,
+              ]).map(([dur, prix, prixTtc, desc]) => (
                 <tr key={dur} className="border-foreground/10 border-b last:border-0">
                   <td className="py-3 pr-4 font-medium text-foreground">{dur}</td>
                   <td className="py-3 pr-4 font-semibold text-foreground">{prix}</td>
+                  <td className="py-3 pr-4 text-foreground/75">{prixTtc}</td>
                   <td className="py-3 pr-4 text-foreground/75">{desc}</td>
                 </tr>
               ))}
@@ -291,9 +331,10 @@ export default function CGVPage() {
       <section id="art3">
         <SectionTitle>Article 3 – Prix et TVA</SectionTitle>
         <p className="mb-4 text-foreground/80 leading-[1.7]">
-          Tous les prix affichés sur la Plateforme sont indiqués en{" "}
-          <strong>euros (€) toutes taxes comprises (TTC)</strong>, incluant la TVA au taux légal en vigueur en France
-          (actuellement <strong>20 %</strong> pour les services numériques).
+          Les prix sont indiqués en <strong>euros (€) hors taxes (HT)</strong> ; la TVA au taux légal en vigueur en
+          France (actuellement <strong>20 %</strong>) s'y ajoute. Le prix toutes taxes comprises (TTC) est affiché à
+          côté de chaque prix HT et rappelé avant le paiement. Par exemple, la formule Standard+ mensuelle coûte{" "}
+          {htTtc(COMPANY_PLANS.standard_plus.monthlyHT)}.
         </p>
         <p className="mb-4 text-foreground/80 leading-[1.7]">
           La décomposition HT / TVA apparaît sur chaque facture émise par WeSafe. Les Entreprises soumises à la TVA
@@ -493,7 +534,9 @@ Date : ___________
           À la date d'effet de la résiliation, le compte passe automatiquement sur la formule Standard gratuite : les
           fonctionnalités de la formule payante sont désactivées et les limites de la formule Standard s'appliquent de
           nouveau (nombre d'offres, de sessions, de formateurs). Les données du Client sont conservées. Les crédits Last
-          Minute non utilisés restent utilisables jusqu'à leur expiration ; ils sont perdus en cas de clôture du compte.
+          Minute achetés ou offerts et non utilisés restent utilisables jusqu'à leur expiration ; les crédits inclus
+          dans la formule Premium expirent à la fin de l'abonnement Premium. Tous les crédits sont perdus en cas de
+          clôture du compte.
         </p>
       </section>
 

@@ -2,11 +2,10 @@ import Link from "next/link";
 
 import { countLabel, OrgDirectory } from "@/components/directory/org-directory";
 import { JsonLd } from "@/components/seo/json-ld";
-import { hasVerifiedBadge } from "@/lib/company-plans";
 import { centerPath } from "@/lib/public-paths";
 import { pageMetadata } from "@/lib/seo";
 import { itemList } from "@/lib/seo/jsonld";
-import { fetchPublicCenters, fetchPublicTrainings } from "@/lib/training/public";
+import { fetchPublicCenters, fetchPublicTrainings, hasVerifiedBadge } from "@/lib/training/public";
 
 /** Annuaire des centres de formation vérifiés, ceux qui ont des sessions ouvertes en tête. */
 export const revalidate = 3600;
@@ -38,7 +37,7 @@ export default async function CentresPage() {
     name: c.name,
     logo_url: c.logo_url,
     place: [c.postcode, c.city].filter(Boolean).join(" "),
-    verified: hasVerifiedBadge(c.subscription_status),
+    verified: hasVerifiedBadge(c),
     count: c.trainings,
     countLabel: countLabel(c.trainings, "formation", "formations", "Aucune session"),
   }));

@@ -17,6 +17,8 @@ import { DIPLOMAS } from "@/constants/diplomas";
 import { DRIVING_LICENSES } from "@/constants/drivinglicences";
 import { languages as LANGUAGES } from "@/constants/languages";
 import { regions } from "@/constants/regions";
+import { ht, ttcOf } from "@/lib/billing/format";
+import { LAST_MINUTE, SPONSORSHIP } from "@/lib/billing/plans";
 import { logActivity } from "@/lib/supabase/activity";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -277,11 +279,10 @@ function ArrayInput({ placeholder, items, onAdd, onRemove }) {
 
 // ─── Main Form ─────────────────────────────────────────────────────────────────
 
-const SPONSORSHIP_PRICES = {
-  "1w": { amount: 9.99, label: "1 semaine" },
-  "2w": { amount: 17.99, label: "2 semaines" },
-  "1m": { amount: 29.99, label: "1 mois" },
-};
+/** Sponsoring : prix HT de la grille (src/lib/billing/plans.ts). */
+const SPONSORSHIP_PRICES = Object.fromEntries(
+  Object.entries(SPONSORSHIP).map(([key, s]) => [key, { amount: s.priceHT, label: s.label }]),
+);
 
 export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCreditsUsed, onSaved, onCancel }) {
   const isEdit = !!initialData;
@@ -672,8 +673,12 @@ export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCredi
                 </span>
               ) : (
                 <span>
-                  <strong>Aucun crédit disponible</strong> — Un paiement de <strong>5€</strong> sera requis après
-                  publication.
+                  <strong>Aucun crédit disponible</strong> — 1 crédit à <strong>{ht(LAST_MINUTE.unitHT)}</strong> (
+                  {ttcOf(LAST_MINUTE.unitHT)}) sera payé à la publication. Moins cher en pack, depuis{" "}
+                  <a href="/dashboard/billing" className="underline underline-offset-2">
+                    Facturation
+                  </a>
+                  .
                 </span>
               )}
             </div>
@@ -720,7 +725,7 @@ export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCredi
                     }`}
                   >
                     <span className="font-bold text-sm">{label}</span>
-                    <span className="font-semibold text-xs">{amount}€</span>
+                    <span className="font-semibold text-xs">{ht(amount)}</span>
                   </button>
                 ))}
               </div>
@@ -1344,14 +1349,15 @@ export function JobForm({ companyId, initialData, lastMinuteCredits = 0, onCredi
           ) : isSponsored && sponsorshipDuration ? (
             <>
               <Sparkles className="mr-1.5 size-3.5" />
-              {isEdit ? "Sauvegarder" : "Publier"} et sponsoriser ({SPONSORSHIP_PRICES[sponsorshipDuration]?.amount}€)
+              {isEdit ? "Sauvegarder" : "Publier"} et sponsoriser (
+              {ht(SPONSORSHIP_PRICES[sponsorshipDuration]?.amount ?? 0)})
             </>
           ) : isEdit ? (
             "Sauvegarder"
           ) : form.isLastMinute && lastMinuteCredits === 0 ? (
             <>
               <Zap className="mr-1.5 size-3.5" />
-              Publier et payer (5€)
+              Publier et payer ({ht(LAST_MINUTE.unitHT)})
             </>
           ) : (
             "Publier l'offre"

@@ -6,13 +6,14 @@ import { CompaniesShowcase } from "@/components/companies-showcase";
 import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { Button } from "@/components/ui/button";
+import { COMPANY_PLANS } from "@/lib/billing/plans";
 
 /* Formule requise indiquée quand la fonction n'est pas dans l'offre gratuite (règles : lib/company-plans). */
 const features = [
   {
     icon: Zap,
     title: "Missions Last Minute",
-    description: "Un poste à pourvoir ce soir ? Publiez une mission Last Minute, signalée comme urgente aux agents.",
+    description: `Un poste à pourvoir ce soir ? Publiez une mission Last Minute, signalée comme urgente aux agents. Premium inclut ${COMPANY_PLANS.premium.monthlyLastMinuteCredits} crédits par mois.`,
     plan: "Crédits",
   },
   {

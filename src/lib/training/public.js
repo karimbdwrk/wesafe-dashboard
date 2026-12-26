@@ -17,12 +17,12 @@ export const PUBLIC_SITE_URL = SITE_URL;
 const SESSION_COLUMNS =
   "id, start_date, end_date, capacity, seats_taken, status, registration_deadline, schedule_details";
 
-const CARD_SELECT = `id, title, category_code, price_cents, funding_options, location_type, city, postcode, department_code, duration_hours, center_id, training_centers(id, name, city, subscription_status), training_sessions(${SESSION_COLUMNS})`;
+const CARD_SELECT = `id, title, category_code, price_cents, funding_options, location_type, city, postcode, department_code, duration_hours, center_id, training_centers(id, name, city, status, subscription_status), training_sessions(${SESSION_COLUMNS})`;
 
-const DETAIL_SELECT = `id, title, description, prerequisites, category_code, price_cents, funding_options, location_type, street, city, postcode, department_code, duration_hours, published_at, updated_at, center_id, training_centers(id, name, description, city, postcode, website, phone, email, logo_url, subscription_status), training_categories(code, family, label), training_sessions(${SESSION_COLUMNS})`;
+const DETAIL_SELECT = `id, title, description, prerequisites, category_code, price_cents, funding_options, location_type, street, city, postcode, department_code, duration_hours, published_at, updated_at, center_id, training_centers(id, name, description, city, postcode, website, phone, email, logo_url, status, subscription_status), training_categories(code, family, label), training_sessions(${SESSION_COLUMNS})`;
 
 const CENTER_SELECT =
-  "id, name, description, street, address_complement, postcode, city, department_code, website, phone, email, logo_url, subscription_status, verified_at, updated_at";
+  "id, name, description, street, address_complement, postcode, city, department_code, website, phone, email, logo_url, status, subscription_status, verified_at, updated_at";
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -47,7 +47,8 @@ export const getOpenSessions = (sessions = []) =>
 export const isHighlightedCenter = (plan) => plan === "center_premium";
 
 /** Badge « Centre vérifié » affiché pour les offres Plus et Premium. */
-export const hasVerifiedBadge = (plan) => plan === "center_plus" || plan === "center_premium";
+/** Badge « Centre vérifié » : tout centre validé par l'équipe (status = verified), quelle que soit son offre. */
+export const hasVerifiedBadge = (center) => center?.status === "verified";
 
 function withOpenSessions(rows) {
   return (rows ?? [])

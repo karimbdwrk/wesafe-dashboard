@@ -16,7 +16,8 @@ import {
   Segmented,
 } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
-import { CENTER_PLANS, getCenterPlan, yearlyDiscount } from "@/constants/centerPlans";
+import { CENTER_PLANS, getCenterPlan, yearlyFreeMonthsOf } from "@/constants/centerPlans";
+import { euros, ttcOf } from "@/lib/billing/format";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
@@ -240,15 +241,19 @@ export default function CenterSubscriptionPage() {
                     <>
                       <p className="text-muted-foreground text-sm">
                         <span className="font-semibold text-3xl text-foreground tabular-nums tracking-[-0.03em]">
-                          {yearly ? plan.priceYearly : plan.priceMonthly} €
+                          {euros(yearly ? plan.priceYearly : plan.priceMonthly)}
                         </span>{" "}
-                        / {yearly ? "an" : "mois"}
+                        HT / {yearly ? "an" : "mois"}
                       </p>
-                      {yearly && (
-                        <p className="mt-0.5 font-medium text-emerald-600 text-xs dark:text-emerald-400">
-                          Économisez {yearlyDiscount(plan)} %
-                        </p>
-                      )}
+                      <p className="mt-0.5 text-muted-foreground text-xs">
+                        {ttcOf(yearly ? plan.priceYearly : plan.priceMonthly)}
+                        {yearly && (
+                          <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                            {" "}
+                            · {yearlyFreeMonthsOf(plan)} mois offerts
+                          </span>
+                        )}
+                      </p>
                     </>
                   )}
                 </div>
@@ -306,8 +311,8 @@ export default function CenterSubscriptionPage() {
           })}
         </div>
         <p className="px-1 text-muted-foreground text-xs">
-          Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment, l&apos;offre reste active
-          jusqu&apos;à la fin de la période payée.
+          Prix hors taxes, TVA 20 % en sus. Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment,
+          l&apos;offre reste active jusqu&apos;à la fin de la période payée.
         </p>
       </section>
     </div>

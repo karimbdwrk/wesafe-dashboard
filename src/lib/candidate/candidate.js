@@ -128,7 +128,7 @@ export async function fetchMyApplication(candidateId, applicationId) {
   const { data, error } = await supabase
     .from("applications")
     .select(
-      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, postcode, contract_type, isLastMinute, status), companies(id, name, logo_url, subscription_status), contracts(id, isSigned, isProSigned, generated_at)",
+      "id, current_status, created_at, updated_at, job_id, jobs(id, title, city, postcode, contract_type, isLastMinute, status), companies(id, name, logo_url, subscription_status, company_status), contracts(id, isSigned, isProSigned, generated_at)",
     )
     .eq("id", applicationId)
     .eq("candidate_id", candidateId)

@@ -7,6 +7,7 @@ import {
   compareJobs,
   hasPaidPlan,
   hasPrioritySupport,
+  hasVerifiedBadge,
   JOB_LIMITS,
   jobLimit,
 } from "./company-plans";
@@ -28,6 +29,12 @@ describe("règles des formules entreprises", () => {
     expect(rights("standard")).toEqual([false, false, false, false, false]);
     expect(rights("standard_plus")).toEqual([true, true, true, true, false]);
     expect(rights("premium")).toEqual([true, true, true, true, true]);
+  });
+
+  it("donne le badge vérifié à toute entreprise validée, quelle que soit sa formule", () => {
+    expect(hasVerifiedBadge({ company_status: "active", subscription_status: "standard" })).toBe(true);
+    expect(hasVerifiedBadge({ company_status: "pending", subscription_status: "premium" })).toBe(false);
+    expect(hasVerifiedBadge(null)).toBe(false);
   });
 
   it("trie : sponsorisées, puis Premium, Standard+, Standard, puis les plus récentes", () => {

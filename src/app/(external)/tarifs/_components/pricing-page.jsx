@@ -12,7 +12,8 @@ import { FaqAccordion } from "@/components/landing/faq-accordion";
 import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { spring } from "@/components/landing/motion/springs";
-import { CENTER_PLANS, yearlyDiscount } from "@/constants/centerPlans";
+import { CENTER_PLANS, yearlyFreeMonthsOf } from "@/constants/centerPlans";
+import { euros, ttcOf } from "@/lib/billing/format";
 import {
   ADD_ONS,
   COMPANY_COMPARE,
@@ -33,24 +34,20 @@ const BILLING = [
   { key: "yearly", label: "Annuel" },
 ];
 
-const euros = (n) =>
-  `${n.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
-
 /* ─── Entreprises : chaque formule n'affiche que ce qu'elle ajoute à la précédente ─── */
 
 const COMPANY_PLANS = PLANS.map((plan) => ({
   key: plan.key,
   name: plan.name,
-  monthly: plan.monthly,
-  yearly: plan.yearly,
-  discount: plan.monthly ? Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100) : 0,
+  monthly: plan.monthlyHT,
+  yearly: plan.yearlyHT,
+  freeMonths: plan.freeMonths,
   highlight: plan.highlight,
   badge: plan.badge,
   tagline: COMPANY_PLAN_INTRO[plan.key] ?? "Pour commencer à recruter :",
   features: COMPANY_PLAN_FEATURES[plan.key],
   cta: plan.cta,
   href: plan.ctaHref,
-  tax: " TTC",
 }));
 
 /* ─── Centres : même présentation, d'après CENTER_PLANS (limites appliquées en base) ─── */
@@ -60,21 +57,21 @@ const CENTER_CARDS = CENTER_PLANS.map((plan, i) => ({
   name: plan.label,
   monthly: plan.priceMonthly ?? 0,
   yearly: plan.priceYearly ?? 0,
-  discount: yearlyDiscount(plan),
+  freeMonths: yearlyFreeMonthsOf(plan),
   highlight: plan.highlight,
   badge: plan.highlight ? "Le plus choisi" : null,
   tagline: i === 0 ? `${plan.subtitle} :` : `Tout ${CENTER_PLANS[i - 1].label}, plus :`,
   features: plan.features.filter((f) => !/^Tous les avantages/.test(f)),
   cta: plan.priceMonthly ? `Passer à ${plan.label}` : "Inscrire mon centre",
   href: plan.priceMonthly ? "/auth/login?next=%2Fdashboard%2Fabonnement-centre" : "/auth/register?role=center",
-  tax: "",
 }));
 
 const CENTER_ROWS = [
   { label: "Sessions publiées en même temps", values: ["3", "15", "Illimitées"] },
   { label: "Formateurs rattachés", values: ["3", "15", "Illimités"] },
   { label: "Réservations", values: ["Illimitées", "Illimitées", "Illimitées"] },
-  { label: "Badge « Centre vérifié »", values: [false, true, true] },
+  { label: "Badge « Centre vérifié » (centre validé)", values: [true, true, true] },
+  { label: "Messagerie avec les inscrits", values: [false, true, true] },
   { label: "Rappels J-7 et J-1 aux inscrits", values: [false, true, true] },
   { label: "Statistiques d'activité", values: [false, true, true] },
   { label: "Liste d'émargement PDF", values: [false, true, true] },
@@ -114,7 +111,7 @@ export function PricingPage() {
   };
 
   const plans = audience === "centres" ? CENTER_CARDS : COMPANY_PLANS;
-  const bestDiscount = Math.max(...plans.map((p) => p.discount));
+  const freeMonths = Math.max(...plans.map((p) => p.freeMonths));
 
   return (
     <MotionConfig reducedMotion="user">
@@ -162,8 +159,9 @@ export function PricingPage() {
               />
               <p className="text-[0.8125rem] text-muted-foreground">
                 {billing === "yearly"
-                  ? `Payé en une fois, jusqu'à −${bestDiscount} % sur l'année.`
-                  : `Résiliable à tout moment. Jusqu'à −${bestDiscount} % en annuel.`}
+                  ? `Payé en une fois : ${freeMonths} mois offerts sur l'année.`
+                  : `Résiliable à tout moment. ${freeMonths} mois offerts en annuel.`}{" "}
+                Prix hors taxes, TVA 20 % en sus.
               </p>
             </div>
 
@@ -196,7 +194,7 @@ export function PricingPage() {
             ))}
 
             <p className="mt-8 text-center text-[0.8125rem] text-muted-foreground">
-              Paiement sécurisé par Stripe. Prix indicatifs, conditions complètes dans nos{" "}
+              Prix hors taxes (TVA 20 % en sus). Paiement sécurisé par Stripe. Conditions complètes dans nos{" "}
               <Link href="/conditions-generales-de-vente" className="text-foreground underline underline-offset-2">
                 Conditions générales de vente
               </Link>
@@ -368,8 +366,8 @@ function Price({ plan, billing }) {
   const note = free
     ? "Gratuit, sans limite de durée"
     : yearly
-      ? `soit ${euros(Math.round((plan.yearly / 12) * 100) / 100)} par mois · −${plan.discount} %`
-      : `ou ${euros(plan.yearly)}${plan.tax} par an (−${plan.discount} %)`;
+      ? `soit ${ttcOf(plan.yearly)} · ${euros(Math.round((plan.yearly / 12) * 100) / 100)} HT par mois`
+      : `soit ${ttcOf(plan.monthly)} · ou ${euros(plan.yearly)} HT par an, ${plan.freeMonths} mois offerts`;
 
   return (
     <div className="mt-5">
@@ -387,9 +385,7 @@ function Price({ plan, billing }) {
             </motion.span>
           </AnimatePresence>
         </span>
-        <span className="text-[0.875rem] text-muted-foreground">
-          {free ? "" : yearly ? `/an${plan.tax}` : `/mois${plan.tax}`}
-        </span>
+        <span className="text-[0.875rem] text-muted-foreground">{free ? "" : yearly ? "HT/an" : "HT/mois"}</span>
       </div>
       <p className="mt-2 min-h-5 text-[0.8125rem] text-muted-foreground" aria-live="polite">
         {note}
@@ -415,7 +411,10 @@ function CompanyExtras() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <h3 className="font-semibold text-foreground tracking-[-0.01em]">{addon.name}</h3>
-                <p className="shrink-0 font-semibold text-[0.9375rem] text-foreground tabular-nums">{addon.price}</p>
+                <p className="shrink-0 text-right tabular-nums">
+                  <span className="font-semibold text-[0.9375rem] text-foreground">{addon.price}</span>
+                  <span className="block text-[0.75rem] text-muted-foreground">soit {addon.priceTtc}</span>
+                </p>
               </div>
               <p className="mt-1 text-[0.875rem] text-muted-foreground leading-relaxed">{addon.desc}</p>
               <p className="mt-2 text-[0.8125rem] text-muted-foreground">

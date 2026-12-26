@@ -25,8 +25,8 @@ const STATIC_ROUTES: {
   changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"];
   priority: number;
 }[] = [
-  { path: "/", updated: "2026-12-17", changeFrequency: "weekly", priority: 1 },
-  { path: "/tarifs", updated: "2026-12-18", changeFrequency: "monthly", priority: 0.9 },
+  { path: "/", updated: "2026-12-26", changeFrequency: "weekly", priority: 1 },
+  { path: "/tarifs", updated: "2026-12-26", changeFrequency: "monthly", priority: 0.9 },
   { path: "/jobs", updated: "2026-12-20", changeFrequency: "daily", priority: 0.9 },
   { path: "/formations", updated: "2026-12-19", changeFrequency: "daily", priority: 0.9 },
   { path: "/blog", updated: "2026-12-20", changeFrequency: "daily", priority: 0.7 },
@@ -34,8 +34,8 @@ const STATIC_ROUTES: {
   { path: "/a-propos", updated: "2026-12-19", changeFrequency: "yearly", priority: 0.4 },
   { path: "/mentions-legales", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
   { path: "/politique-de-confidentialite", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
-  { path: "/conditions-generales-d-utilisation", updated: "2026-12-21", changeFrequency: "yearly", priority: 0.2 },
-  { path: "/conditions-generales-de-vente", updated: "2026-12-18", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/conditions-generales-d-utilisation", updated: "2026-12-26", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/conditions-generales-de-vente", updated: "2026-12-26", changeFrequency: "yearly", priority: 0.2 },
 ];
 
 type Dated = { updated_at?: string | null; created_at?: string | null };

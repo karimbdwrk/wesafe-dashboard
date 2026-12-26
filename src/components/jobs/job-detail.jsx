@@ -54,7 +54,7 @@ export function parseList(value) {
   return [];
 }
 
-export const isVerifiedCompany = (company) => hasVerifiedBadge(company?.subscription_status);
+export const isVerifiedCompany = (company) => hasVerifiedBadge(company);
 
 export const isSponsored = (job) =>
   Boolean(job.sponsorship_date) && job.sponsorship_date >= new Date().toISOString().slice(0, 10);

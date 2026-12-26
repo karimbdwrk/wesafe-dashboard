@@ -188,7 +188,7 @@ export default function CompanyPage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-semibold text-[1.75rem] leading-tight tracking-[-0.02em]">{company.name}</h1>
-                {hasVerifiedBadge(plan) && company.company_status === "active" && (
+                {hasVerifiedBadge(company) && (
                   <BadgeCheck className="size-5 text-primary" aria-label="Entreprise vérifiée" />
                 )}
               </div>

@@ -11,6 +11,7 @@ import {
   SectionTitle,
   SubTitle,
 } from "@/components/legal/legal-page";
+import { COMPANY_PLANS } from "@/lib/billing/plans";
 import { pageMetadata } from "@/lib/seo";
 
 const TITLE = "Conditions générales d'utilisation";
@@ -53,7 +54,7 @@ export default function CGUPage() {
         <>
           Applicables à compter du{" "}
           <strong className="whitespace-nowrap font-medium text-foreground">15 janvier 2027</strong> — Dernière mise à
-          jour : <strong className="whitespace-nowrap font-medium text-foreground">21 décembre 2026</strong>
+          jour : <strong className="whitespace-nowrap font-medium text-foreground">26 décembre 2026</strong>
         </>
       }
       sections={SECTIONS}
@@ -310,12 +311,17 @@ export default function CGUPage() {
               {[
                 ["Offres publiées (30 derniers jours)", "3", "10", "✓ Illimité"],
                 ["Suivi des candidatures", "✓", "✓", "✓"],
-                ["Annonces Last Minute (crédits, en option)", "✓", "✓", "✓"],
+                [
+                  "Annonces Last Minute (crédits, en option)",
+                  "✓",
+                  "✓",
+                  `✓ ${COMPANY_PLANS.premium.monthlyLastMinuteCredits} crédits / mois inclus`,
+                ],
                 ["Scan du QR code des candidats", "✓", "✓", "✓"],
                 ["Annonces prioritaires", "—", "✓", "✓ En tête"],
                 ["Messagerie avec les candidats", "—", "✓", "✓"],
                 ["Répertoire des candidats scannés", "—", "✓", "✓"],
-                ["Badge entreprise vérifiée", "—", "✓", "✓"],
+                ["Badge entreprise vérifiée (entreprise validée)", "✓", "✓", "✓"],
                 ["Support prioritaire", "—", "✓", "✓"],
                 ["Génération et signature de contrats", "—", "—", "✓"],
               ].map(([feat, std, stdp, prem]) => (

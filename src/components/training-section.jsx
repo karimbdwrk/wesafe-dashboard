@@ -7,6 +7,8 @@ import { Press } from "@/components/landing/motion/press";
 import { Reveal } from "@/components/landing/motion/reveal";
 import { ThemedShot } from "@/components/landing/themed-shot";
 import { MacbookFrame } from "@/components/macbook-frame";
+import { ht } from "@/lib/billing/format";
+import { CENTER_PLANS } from "@/lib/billing/plans";
 
 import formations from "../../media/landing/app-formations.png";
 import formationsDark from "../../media/landing/app-formations-dark.png";
@@ -141,7 +143,7 @@ export function TrainingSection() {
                   Remplissez vos sessions
                 </h3>
                 <p className="mt-4 text-muted-foreground text-sm">
-                  Formule Standard gratuite, Plus et Premium à partir de 39 €/mois.{" "}
+                  Formule Standard gratuite, Plus et Premium à partir de {ht(CENTER_PLANS.center_plus.monthlyHT)}/mois.{" "}
                   <Link
                     href="/tarifs#centres"
                     className="font-medium text-foreground underline underline-offset-2 hover:text-primary"

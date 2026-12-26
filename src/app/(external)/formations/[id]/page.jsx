@@ -183,7 +183,7 @@ export default async function FormationPage({ params }) {
                   className="mt-3 inline-flex items-center gap-1.5 text-[0.9375rem] text-muted-foreground transition-colors hover:text-foreground"
                 >
                   {center.name}
-                  {hasVerifiedBadge(center.subscription_status) && (
+                  {hasVerifiedBadge(center) && (
                     <BadgeCheck className="size-4 text-primary" aria-label="Centre vérifié" />
                   )}
                 </Link>
@@ -282,7 +282,7 @@ export default async function FormationPage({ params }) {
                     <span className="block text-[0.75rem] text-muted-foreground">Centre de formation</span>
                     <span className="flex items-center gap-1 font-semibold text-[0.9375rem] text-foreground">
                       <span className="truncate">{center.name}</span>
-                      {hasVerifiedBadge(center.subscription_status) && (
+                      {hasVerifiedBadge(center) && (
                         <BadgeCheck className="size-4 shrink-0 text-primary" aria-label="Centre vérifié" />
                       )}
                     </span>
