@@ -19,10 +19,24 @@ grant execute on function auth.uid() to anon, authenticated, service_role;
 
 create extension if not exists pgcrypto;
 
-create table public.admins (id uuid primary key, role text not null default 'admin', permissions jsonb);
+create table public.admins (id uuid primary key, role text not null default 'admin', permissions jsonb not null default '{}'::jsonb);
+create table public.wesafe_admins (user_id uuid primary key);
 
 create function public.is_wesafe_admin() returns boolean language sql stable security definer set search_path = public as $$
 	select exists (select 1 from public.admins where id = auth.uid());
+$$;
+
+-- Copie de la migration 20270113090000_admin_permissions
+create function public.admin_restricted() returns boolean language sql stable security definer set search_path = public as $$
+	select exists (select 1 from public.admins where id = auth.uid() and role = 'admin')
+		and not exists (select 1 from public.wesafe_admins where user_id = auth.uid());
+$$;
+create function public.admin_can(p_module text, p_action text) returns boolean language sql stable security definer set search_path = public as $$
+	select case
+		when public.admin_restricted() then coalesce(
+			(select permissions -> p_module ? p_action from public.admins where id = auth.uid()), false)
+		else public.is_wesafe_admin()
+	end;
 $$;
 
 create function public.training_is_privileged() returns boolean language sql stable set search_path = public as $$
@@ -79,6 +93,10 @@ create table public.transactions (
 create table public.notifications (
 	id uuid primary key default gen_random_uuid(),
 	recipient_id uuid,
+	actor_id uuid,
+	entity_type text,
+	entity_id uuid,
+	is_read boolean not null default false,
 	type text,
 	title text,
 	body text,

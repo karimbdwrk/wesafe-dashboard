@@ -25,6 +25,8 @@ type Purchase = {
   companyId: string | null;
   centerId: string | null;
   metadata: Stripe.Metadata;
+  /** Références Stripe possibles du lot de crédits acheté (paiement, puis session Checkout). */
+  stripeRefs: string[];
 };
 
 /** Ce qui a été payé par ce paiement : session Checkout d'origine, sinon le client Stripe. */
@@ -34,11 +36,13 @@ async function findPurchase(charge: Stripe.Charge): Promise<Purchase | null> {
 
   let metadata: Stripe.Metadata = {};
   let mode: string | null = null;
+  const stripeRefs: string[] = paymentIntent ? [paymentIntent] : [];
   if (paymentIntent) {
     const { data } = await stripe.checkout.sessions.list({ payment_intent: paymentIntent, limit: 1 });
     if (data[0]) {
       metadata = data[0].metadata ?? {};
       mode = data[0].mode;
+      stripeRefs.push(data[0].id);
     }
   }
 
@@ -67,7 +71,7 @@ async function findPurchase(charge: Stripe.Charge): Promise<Purchase | null> {
         : mode === "payment" && metadata.type === "job_sponsorship"
           ? "sponsorship"
           : "subscription";
-  return { kind, companyId, centerId, metadata };
+  return { kind, companyId, centerId, metadata, stripeRefs };
 }
 
 // Même catégorie Finance que l'achat d'origine (voir revenueCategory dans finance/_components/revenue.js)
@@ -131,17 +135,12 @@ async function revokePurchase(purchase: Purchase) {
   if (!companyId) return;
 
   if (purchase.kind === "credits") {
-    const credits = Number(metadata.credits_amount ?? 0);
-    if (credits <= 0) return;
-    const { data: company } = await supabaseAdmin
-      .from("companies")
-      .select("last_minute_credits")
-      .eq("id", companyId)
-      .maybeSingle();
-    // Crédits déjà utilisés : on ne descend pas sous zéro
-    const next = Math.max(0, (company?.last_minute_credits ?? 0) - credits);
-    const { error } = await supabaseAdmin.from("companies").update({ last_minute_credits: next }).eq("id", companyId);
-    if (error) console.error("[refunds] retrait des crédits:", error);
+    // Le reste du lot acheté est retiré (les crédits déjà utilisés ne sont pas repris)
+    for (const ref of purchase.stripeRefs) {
+      const { data, error } = await supabaseAdmin.rpc("credit_refund_purchase", { p_stripe_ref: ref });
+      if (error) console.error("[refunds] retrait des crédits:", error);
+      else if (data) break;
+    }
   } else if (purchase.kind === "lastminute" && metadata.job_id) {
     const { error } = await supabaseAdmin
       .from("jobs")

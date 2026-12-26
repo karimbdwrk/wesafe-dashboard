@@ -54,22 +54,25 @@ export async function POST(req: Request) {
 
       if (session.mode === "payment" && paymentType === "lastminute_credits") {
         const creditsToAdd = Number(session.metadata?.credits_amount ?? 0);
-        console.log("[webhook] lastminute_credits — companyId:", companyId, "creditsToAdd:", creditsToAdd);
         if (creditsToAdd > 0) {
-          const { data: company, error: companyError } = await supabaseAdmin
-            .from("companies")
-            .select("last_minute_credits")
-            .eq("id", companyId)
-            .single();
-          if (companyError) console.error("[webhook] company fetch error:", companyError);
-          const current = company?.last_minute_credits ?? 0;
-          const { error: updateError } = await supabaseAdmin
-            .from("companies")
-            .update({ last_minute_credits: current + creditsToAdd })
-            .eq("id", companyId);
-          if (updateError) console.error("[webhook] company update error:", updateError);
-          else console.log("[webhook] credits updated:", current, "→", current + creditsToAdd);
+          // Lot « acheté » du registre (valable 12 mois), une seule fois par paiement
           const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : null;
+          const stripeRef = paymentIntentId ?? session.id;
+          const { data: existing } = await supabaseAdmin
+            .from("credit_grants")
+            .select("id")
+            .eq("stripe_ref", stripeRef)
+            .maybeSingle();
+          if (existing) break;
+          const { error: grantError } = await supabaseAdmin.rpc("credit_grant_purchase", {
+            p_company: companyId,
+            p_quantity: creditsToAdd,
+            p_stripe_ref: stripeRef,
+          });
+          if (grantError) {
+            console.error("[webhook] attribution des crédits:", grantError);
+            return NextResponse.json({ error: "Attribution des crédits impossible." }, { status: 500 });
+          }
           const { error: txError } = await supabaseAdmin.from("transactions").insert({
             company_id: companyId,
             amount: (session.amount_total ?? 0) / 100,
@@ -82,7 +85,6 @@ export async function POST(req: Request) {
             stripe_customer_id: session.customer as string | null,
           });
           if (txError) console.error("[webhook] transaction insert error:", txError);
-          else console.log("[webhook] transaction inserted OK");
         }
       } else if (session.mode === "payment" && paymentType === "lastminute_oneshot") {
         const jobId = session.metadata?.job_id;

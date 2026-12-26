@@ -227,11 +227,11 @@ export const LAST_MINUTE = {
 
 export type SponsorshipKey = "1w" | "2w" | "1m";
 
-/** Sponsoring d'une annonce : prix HT (TTC inchangés : 10,00 / 17,99 / 29,99 €). */
+/** Sponsoring d'une annonce : prix HT (TTC : 11,99 / 21,59 / 35,99 €). */
 export const SPONSORSHIP: Record<SponsorshipKey, { label: string; days: number; priceHT: number }> = {
-  "1w": { label: "1 semaine", days: 7, priceHT: 8.33 },
-  "2w": { label: "2 semaines", days: 14, priceHT: 14.99 },
-  "1m": { label: "1 mois", days: 30, priceHT: 24.99 },
+  "1w": { label: "1 semaine", days: 7, priceHT: 9.99 },
+  "2w": { label: "2 semaines", days: 14, priceHT: 17.99 },
+  "1m": { label: "1 mois", days: 30, priceHT: 29.99 },
 };
 
 export const SPONSORSHIP_KEYS: readonly SponsorshipKey[] = ["1w", "2w", "1m"];

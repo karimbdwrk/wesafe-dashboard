@@ -25,10 +25,13 @@ describe("grille tarifaire", () => {
     expect(ttc(LAST_MINUTE.pack.priceHT)).toBe(60);
   });
 
-  it("garde les prix TTC actuels du sponsoring", () => {
-    expect(ttc(SPONSORSHIP["1w"].priceHT)).toBe(10);
-    expect(ttc(SPONSORSHIP["2w"].priceHT)).toBe(17.99);
-    expect(ttc(SPONSORSHIP["1m"].priceHT)).toBe(29.99);
+  it("passe le sponsoring en HT aux mêmes montants", () => {
+    expect([SPONSORSHIP["1w"].priceHT, SPONSORSHIP["2w"].priceHT, SPONSORSHIP["1m"].priceHT]).toEqual([
+      9.99, 17.99, 29.99,
+    ]);
+    expect(ttc(SPONSORSHIP["1w"].priceHT)).toBe(11.99);
+    expect(ttc(SPONSORSHIP["2w"].priceHT)).toBe(21.59);
+    expect(ttc(SPONSORSHIP["1m"].priceHT)).toBe(35.99);
   });
 
   it("applique la nouvelle grille HT", () => {

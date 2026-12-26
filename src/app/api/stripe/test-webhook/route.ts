@@ -29,36 +29,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `type inattendu: ${paymentType}` }, { status: 400 });
   if (creditsToAdd <= 0) return NextResponse.json({ error: "credits_amount invalide." }, { status: 400 });
 
-  // 1. Fetch company
-  const { data: company, error: companyError } = await supabaseAdmin
-    .from("companies")
-    .select("last_minute_credits")
-    .eq("id", companyId)
-    .single();
-
-  if (companyError) {
-    console.error("[test-webhook] company fetch error:", companyError);
-    return NextResponse.json({ step: "company_fetch", error: companyError }, { status: 500 });
-  }
-
-  const current = company?.last_minute_credits ?? 0;
-  console.log("[test-webhook] current credits:", current);
-
-  // 2. Update credits
-  const { error: updateError } = await supabaseAdmin
-    .from("companies")
-    .update({ last_minute_credits: current + creditsToAdd })
-    .eq("id", companyId);
-
-  if (updateError) {
-    console.error("[test-webhook] update error:", updateError);
-    return NextResponse.json({ step: "company_update", error: updateError }, { status: 500 });
-  }
-
-  console.log("[test-webhook] credits updated:", current, "→", current + creditsToAdd);
-
-  // 3. Insert transaction
+  // 1. Lot « acheté » du registre des crédits (comme le webhook)
   const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : null;
+  const { error: grantError } = await supabaseAdmin.rpc("credit_grant_purchase", {
+    p_company: companyId,
+    p_quantity: creditsToAdd,
+    p_stripe_ref: paymentIntentId ?? session.id,
+  });
+  if (grantError) {
+    console.error("[test-webhook] grant error:", grantError);
+    return NextResponse.json({ step: "credit_grant", error: grantError }, { status: 500 });
+  }
+
+  // 2. Insert transaction
   const { error: txError } = await supabaseAdmin.from("transactions").insert({
     company_id: companyId,
     amount: (session.amount_total ?? 0) / 100,
@@ -77,5 +60,10 @@ export async function POST(req: Request) {
   }
 
   console.log("[test-webhook] transaction inserted OK");
-  return NextResponse.json({ ok: true, creditsAdded: creditsToAdd, newTotal: current + creditsToAdd });
+  const { data: company } = await supabaseAdmin
+    .from("companies")
+    .select("last_minute_credits")
+    .eq("id", companyId)
+    .maybeSingle();
+  return NextResponse.json({ ok: true, creditsAdded: creditsToAdd, newTotal: company?.last_minute_credits ?? null });
 }

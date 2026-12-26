@@ -132,21 +132,38 @@ export async function POST(req: Request) {
       }
 
       case "credits": {
+        // Lot « offert » du registre des crédits (migration 20270205090000_credit_ledger de l'app) :
+        // motif obligatoire, expiration facultative, notification « WeSafe vous offre… » à l'entreprise
         const amount = Number(body.amount);
         if (!Number.isInteger(amount) || amount < 1 || amount > 100)
           return fail("Nombre de crédits invalide (1 à 100).");
-        const { data: company } = await supabaseAdmin
+        const reason =
+          typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 300) : "Geste commercial";
+        const expiresAt = typeof body.expiresAt === "string" && body.expiresAt ? new Date(body.expiresAt) : null;
+        if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()))
+          return fail("La date d'expiration doit être dans le futur.");
+        const { data: company } = await supabaseAdmin.from("companies").select("id").eq("id", id).maybeSingle();
+        if (!company) return fail("Entreprise introuvable.", 404);
+        const { error } = await supabaseAdmin.rpc("credit_grant", {
+          p_company: id,
+          p_source: "admin_grant",
+          p_quantity: amount,
+          p_expires_at: expiresAt?.toISOString() ?? null,
+          p_reason: reason,
+          p_created_by: admin?.id ?? null,
+        });
+        if (error) {
+          console.error("[gifts] crédits:", error);
+          return fail("Ajout des crédits impossible.", 500);
+        }
+        const { data: after } = await supabaseAdmin
           .from("companies")
           .select("last_minute_credits")
           .eq("id", id)
           .maybeSingle();
-        if (!company) return fail("Entreprise introuvable.", 404);
-        const next = (company.last_minute_credits ?? 0) + amount;
-        const { error } = await supabaseAdmin.from("companies").update({ last_minute_credits: next }).eq("id", id);
-        if (error) return fail("Ajout des crédits impossible.", 500);
         const label = `${amount} crédit${amount > 1 ? "s" : ""} Last Minute`;
         await logCompanyGift(id, `Offert : ${label}${by}`, amount);
-        return NextResponse.json({ ok: true, label, last_minute_credits: next });
+        return NextResponse.json({ ok: true, label, last_minute_credits: after?.last_minute_credits ?? null });
       }
 
       case "sponsorship": {
