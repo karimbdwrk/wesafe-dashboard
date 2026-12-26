@@ -2,7 +2,7 @@
 "use no memo";
 
 import * as React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Building2, Copy, Landmark, Mars, Pencil, Signature, Stamp, Venus, Zap } from "lucide-react";
 
@@ -489,6 +489,31 @@ async function sendCompanyStatusNotification({ company, newStatus, rejectReason 
   }
 }
 
+/** Table ou colonne absente (migration 20270202090000 pas encore appliquée). */
+const MISSING_SCHEMA = new Set(["42P01", "PGRST205", "42703", "PGRST204"]);
+
+/**
+ * Motif d'un refus gardé pour l'intéressé : signature du candidat dans
+ * profile_sensitive, K-BIS / signature / tampon d'une entreprise dans
+ * company_review_reasons (effacés en base quand le statut n'est plus « refusé »).
+ */
+async function saveReviewReason(table, id, column, value) {
+  const { error } = await supabase.from(table).upsert({ id, [column]: value || null });
+  if (error && !MISSING_SCHEMA.has(error.code)) {
+    console.error("[saveReviewReason]", error);
+    toast.error("Le motif du refus n'a pas pu être enregistré.");
+  }
+}
+
+async function loadReviewReason(table, id, column) {
+  // Toutes les colonnes : celles des motifs n'existent qu'après la migration
+  const { data, error } = await supabase.from(table).select("*").eq("id", id).maybeSingle();
+  return error ? "" : (data?.[column] ?? "");
+}
+
+/** Corps d'une notification de refus : motif puis marche à suivre. */
+const rejectedBody = (reason, next) => `${reason ? `Motif : ${reason} ` : ""}${next}`;
+
 async function sendKbisStatusNotification({ company, newStatus, rejectReason }) {
   const {
     data: { user },
@@ -505,8 +530,8 @@ async function sendKbisStatusNotification({ company, newStatus, rejectReason }) 
       body: "Notre équipe examine votre KBIS. Vous serez notifié dès que la vérification sera terminée.",
     },
     rejected: {
-      title: "Votre KBIS n'a pas pu être validé",
-      body: "Votre KBIS n'a pas pu être accepté. Veuillez le corriger et le soumettre à nouveau depuis l'application.",
+      title: "Votre K-BIS a été refusé",
+      body: rejectedBody(rejectReason, "Envoyez un nouveau K-BIS depuis vos documents."),
     },
   };
 
@@ -555,20 +580,23 @@ async function sendDocumentNotification({
   entityId,
   newStatus,
   rejectReason,
+  feminine = false,
+  nextStep = "Envoyez un nouveau document depuis vos documents.",
 }) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || !recipientId) return;
 
+  const e = feminine ? "e" : "";
   const statusMessages = {
     verified: {
-      title: `Votre ${documentLabel} a été validé`,
-      body: `Votre ${documentLabel} a été vérifié et validé par notre équipe.`,
+      title: `Votre ${documentLabel} a été validé${e}`,
+      body: `Votre ${documentLabel} a été vérifié${e} et validé${e} par notre équipe.`,
     },
     rejected: {
-      title: `Votre ${documentLabel} n'a pas pu être validé`,
-      body: `Votre ${documentLabel} n'a pas pu être accepté. Veuillez le corriger et le soumettre à nouveau.`,
+      title: `Votre ${documentLabel} a été refusé${e}`,
+      body: rejectedBody(rejectReason, nextStep),
     },
     pending: {
       title: `Votre ${documentLabel} est en cours de vérification`,
@@ -602,8 +630,9 @@ async function sendDocumentNotification({
           email: recipientEmail,
           recipientName,
           documentLabel,
+          feminine,
           status: newStatus,
-          reason: rejectReason || undefined,
+          reason: newStatus === "rejected" ? rejectReason || undefined : undefined,
         },
       });
     } catch (err) {
@@ -664,6 +693,24 @@ export function DataTable({
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
   const [selectedSignatureProfile, setSelectedSignatureProfile] = useState(null);
   const [newSignatureStatus, setNewSignatureStatus] = useState("");
+  // Motif du refus de la modale ouverte (signature, K-BIS, tampon) et sa valeur enregistrée
+  const [reviewReason, setReviewReason] = useState("");
+  const [savedReviewReason, setSavedReviewReason] = useState("");
+  const openReviewReason = useCallback((table, id, column, status) => {
+    setReviewReason("");
+    setSavedReviewReason("");
+    if (status !== "rejected" || !id) return;
+    loadReviewReason(table, id, column).then((r) => {
+      setReviewReason(r);
+      setSavedReviewReason(r);
+    });
+  }, []);
+  /** Enregistrable : statut changé, ou motif d'un refus modifié ; motif exigé pour refuser. */
+  const reviewCanSave = (status, current) =>
+    !!status &&
+    (status !== "rejected" || !!reviewReason.trim()) &&
+    (status !== current || (status === "rejected" && reviewReason.trim() !== savedReviewReason.trim()));
+  const reasonFor = (status) => (status === "rejected" ? reviewReason.trim() : "");
   const [signedSignatureUrl, setSignedSignatureUrl] = useState("");
 
   const [companySignatureDialogOpen, setCompanySignatureDialogOpen] = useState(false);
@@ -780,23 +827,30 @@ export function DataTable({
       setSelectedCompany(e.detail);
       setNewKbisStatus(e.detail.kbis_verification_status);
       setNewSiret(e.detail.siret || "");
+      openReviewReason(
+        "company_review_reasons",
+        e.detail.id,
+        "kbis_rejection_reason",
+        e.detail.kbis_verification_status,
+      );
       setKbisDialogOpen(true);
     }
     window.addEventListener("openKbisStatusDialog", handleOpenKbisStatusDialog);
     return () => {
       window.removeEventListener("openKbisStatusDialog", handleOpenKbisStatusDialog);
     };
-  }, []);
+  }, [openReviewReason]);
 
   useEffect(() => {
     function handleOpenCompanySignatureDialog(e) {
       setSelectedCompanySignature(e.detail);
       setNewCompanySignatureStatus(e.detail.signature_status || "");
+      openReviewReason("company_review_reasons", e.detail.id, "signature_rejection_reason", e.detail.signature_status);
       setCompanySignatureDialogOpen(true);
     }
     window.addEventListener("openCompanySignatureDialog", handleOpenCompanySignatureDialog);
     return () => window.removeEventListener("openCompanySignatureDialog", handleOpenCompanySignatureDialog);
-  }, []);
+  }, [openReviewReason]);
 
   async function handleUpdateCompanySignatureStatus() {
     const { error } = await supabase
@@ -804,6 +858,15 @@ export function DataTable({
       .update({ signature_status: newCompanySignatureStatus })
       .eq("id", selectedCompanySignature.id);
     if (!error) {
+      const reason = reasonFor(newCompanySignatureStatus);
+      const changed = newCompanySignatureStatus !== selectedCompanySignature.signature_status;
+      if (reason || changed)
+        await saveReviewReason(
+          "company_review_reasons",
+          selectedCompanySignature.id,
+          "signature_rejection_reason",
+          reason,
+        );
       toast.success("Statut de signature mis à jour !");
       setCompanySignatureDialogOpen(false);
       setCompaniesData((prev) =>
@@ -811,16 +874,20 @@ export function DataTable({
           c.id === selectedCompanySignature.id ? { ...c, signature_status: newCompanySignatureStatus } : c,
         ),
       );
-      await sendDocumentNotification({
-        recipientId: selectedCompanySignature.id,
-        recipientEmail: selectedCompanySignature.email,
-        recipientName: selectedCompanySignature.name || "votre entreprise",
-        documentLabel: "Signature électronique",
-        notifType: "document_status_update",
-        entityType: "signature_review",
-        entityId: selectedCompanySignature.id,
-        newStatus: newCompanySignatureStatus,
-      });
+      if (changed)
+        await sendDocumentNotification({
+          recipientId: selectedCompanySignature.id,
+          recipientEmail: selectedCompanySignature.email,
+          recipientName: selectedCompanySignature.name || "votre entreprise",
+          documentLabel: "signature",
+          feminine: true,
+          nextStep: "Refaites votre signature dans l'application WeSafe.",
+          notifType: "document_status_update",
+          entityType: "signature_review",
+          entityId: selectedCompanySignature.id,
+          newStatus: newCompanySignatureStatus,
+          rejectReason: reason,
+        });
     } else {
       toast.error(`Erreur : ${error?.message || "Inconnue"}`);
     }
@@ -830,11 +897,12 @@ export function DataTable({
     function handleOpenCompanyStampDialog(e) {
       setSelectedCompanyStamp(e.detail);
       setNewCompanyStampStatus(e.detail.stamp_status || "");
+      openReviewReason("company_review_reasons", e.detail.id, "stamp_rejection_reason", e.detail.stamp_status);
       setCompanyStampDialogOpen(true);
     }
     window.addEventListener("openCompanyStampDialog", handleOpenCompanyStampDialog);
     return () => window.removeEventListener("openCompanyStampDialog", handleOpenCompanyStampDialog);
-  }, []);
+  }, [openReviewReason]);
 
   async function handleUpdateCompanyStampStatus() {
     const { error } = await supabase
@@ -842,21 +910,28 @@ export function DataTable({
       .update({ stamp_status: newCompanyStampStatus })
       .eq("id", selectedCompanyStamp.id);
     if (!error) {
+      const reason = reasonFor(newCompanyStampStatus);
+      const changed = newCompanyStampStatus !== selectedCompanyStamp.stamp_status;
+      if (reason || changed)
+        await saveReviewReason("company_review_reasons", selectedCompanyStamp.id, "stamp_rejection_reason", reason);
       toast.success("Statut du tampon mis à jour !");
       setCompanyStampDialogOpen(false);
       setCompaniesData((prev) =>
         prev.map((c) => (c.id === selectedCompanyStamp.id ? { ...c, stamp_status: newCompanyStampStatus } : c)),
       );
-      await sendDocumentNotification({
-        recipientId: selectedCompanyStamp.id,
-        recipientEmail: selectedCompanyStamp.email,
-        recipientName: selectedCompanyStamp.name || "votre entreprise",
-        documentLabel: "Tampon de l'entreprise",
-        notifType: "document_status_update",
-        entityType: "stamp_review",
-        entityId: selectedCompanyStamp.id,
-        newStatus: newCompanyStampStatus,
-      });
+      if (changed)
+        await sendDocumentNotification({
+          recipientId: selectedCompanyStamp.id,
+          recipientEmail: selectedCompanyStamp.email,
+          recipientName: selectedCompanyStamp.name || "votre entreprise",
+          documentLabel: "tampon",
+          nextStep: "Envoyez un nouveau tampon depuis vos documents.",
+          notifType: "document_status_update",
+          entityType: "stamp_review",
+          entityId: selectedCompanyStamp.id,
+          newStatus: newCompanyStampStatus,
+          rejectReason: reason,
+        });
     } else {
       toast.error(`Erreur : ${error?.message || "Inconnue"}`);
     }
@@ -866,13 +941,14 @@ export function DataTable({
     function handleOpenSignatureDialog(e) {
       setSelectedSignatureProfile(e.detail);
       setNewSignatureStatus(e.detail.signature_status || "");
+      openReviewReason("profile_sensitive", e.detail.id, "signature_rejection_reason", e.detail.signature_status);
       // Lien signé au rendu (useSignedUrl), le bucket signatures devient privé
       setSignedSignatureUrl(e.detail.signature_url || "");
       setSignatureDialogOpen(true);
     }
     window.addEventListener("openSignatureDialog", handleOpenSignatureDialog);
     return () => window.removeEventListener("openSignatureDialog", handleOpenSignatureDialog);
-  }, []);
+  }, [openReviewReason]);
 
   async function handleUpdateSignatureStatus() {
     const { error } = await supabase
@@ -880,21 +956,29 @@ export function DataTable({
       .update({ signature_status: newSignatureStatus })
       .eq("id", selectedSignatureProfile.id);
     if (!error) {
+      const reason = reasonFor(newSignatureStatus);
+      const changed = newSignatureStatus !== selectedSignatureProfile.signature_status;
+      if (reason || changed)
+        await saveReviewReason("profile_sensitive", selectedSignatureProfile.id, "signature_rejection_reason", reason);
       toast.success("Statut de signature mis à jour !");
       setSignatureDialogOpen(false);
       setData((prev) =>
         prev.map((p) => (p.id === selectedSignatureProfile.id ? { ...p, signature_status: newSignatureStatus } : p)),
       );
-      await sendDocumentNotification({
-        recipientId: selectedSignatureProfile.id,
-        recipientEmail: selectedSignatureProfile.email,
-        recipientName: selectedSignatureProfile.first_name || selectedSignatureProfile.email || "Candidat",
-        documentLabel: "Signature électronique",
-        notifType: "document_status_update",
-        entityType: "signature_review",
-        entityId: selectedSignatureProfile.id,
-        newStatus: newSignatureStatus,
-      });
+      if (changed)
+        await sendDocumentNotification({
+          recipientId: selectedSignatureProfile.id,
+          recipientEmail: selectedSignatureProfile.email,
+          recipientName: selectedSignatureProfile.firstname || selectedSignatureProfile.email || "Candidat",
+          documentLabel: "signature",
+          feminine: true,
+          nextStep: "Refaites votre signature dans l'application WeSafe.",
+          notifType: "document_status_update",
+          entityType: "signature_review",
+          entityId: selectedSignatureProfile.id,
+          newStatus: newSignatureStatus,
+          rejectReason: reason,
+        });
     } else {
       toast.error(`Erreur : ${error?.message || "Inconnue"}`);
     }
@@ -915,6 +999,10 @@ export function DataTable({
       .eq("id", selectedCompany.id)
       .select();
     if (!error && data && data.length > 0) {
+      const reason = reasonFor(newKbisStatus);
+      const changed = newKbisStatus !== selectedCompany.kbis_verification_status;
+      if (reason || changed)
+        await saveReviewReason("company_review_reasons", selectedCompany.id, "kbis_rejection_reason", reason);
       toast.success("Statut KBIS mis à jour !");
       setKbisDialogOpen(false);
       // Mise à jour locale si besoin
@@ -929,11 +1017,8 @@ export function DataTable({
             : company,
         ),
       );
-      await sendKbisStatusNotification({
-        company: selectedCompany,
-        newStatus: newKbisStatus,
-        rejectReason: newKbisStatus === "rejected" ? undefined : undefined,
-      });
+      if (changed)
+        await sendKbisStatusNotification({ company: selectedCompany, newStatus: newKbisStatus, rejectReason: reason });
     } else {
       toast.error(`Erreur lors de la mise à jour : ${error?.message || "Inconnue"}`);
     }
@@ -1368,10 +1453,9 @@ export function DataTable({
           subtitle={selectedCompany?.name || "Entreprise"}
           onSave={handleUpdateKbisStatus}
           canSave={
-            !(
-              (!newKbisStatus || newKbisStatus === selectedCompany?.kbis_verification_status) &&
-              newSiret === (selectedCompany?.siret || "")
-            )
+            (newKbisStatus !== "rejected" || !!reviewReason.trim()) &&
+            (reviewCanSave(newKbisStatus, selectedCompany?.kbis_verification_status) ||
+              (!!newKbisStatus && newSiret !== (selectedCompany?.siret || "")))
           }
           size={fileKind(selectedCompany?.kbis_url) === "pdf" ? "lg" : "md"}
         >
@@ -1400,6 +1484,15 @@ export function DataTable({
             options={documentDecisions()}
             current={selectedCompany?.kbis_verification_status}
           />
+          {newKbisStatus === "rejected" && (
+            <ReasonField
+              label="Motif du refus"
+              value={reviewReason}
+              onChange={setReviewReason}
+              placeholder="Expliquer ce qui ne va pas (envoyé dans la notification et l'e-mail)…"
+              required
+            />
+          )}
         </ReviewContent>
       </Dialog>
       <Dialog open={signatureDialogOpen} onOpenChange={setSignatureDialogOpen}>
@@ -1412,7 +1505,7 @@ export function DataTable({
             "Candidat"
           }
           onSave={handleUpdateSignatureStatus}
-          canSave={!!newSignatureStatus && newSignatureStatus !== selectedSignatureProfile?.signature_status}
+          canSave={reviewCanSave(newSignatureStatus, selectedSignatureProfile?.signature_status)}
         >
           <DocumentPreview
             url={signatureSrc}
@@ -1427,6 +1520,15 @@ export function DataTable({
             options={documentDecisions({ feminine: true })}
             current={selectedSignatureProfile?.signature_status}
           />
+          {newSignatureStatus === "rejected" && (
+            <ReasonField
+              label="Motif du refus"
+              value={reviewReason}
+              onChange={setReviewReason}
+              placeholder="Expliquer ce qui ne va pas (envoyé dans la notification et l'e-mail)…"
+              required
+            />
+          )}
         </ReviewContent>
       </Dialog>
       <Dialog open={companySignatureDialogOpen} onOpenChange={setCompanySignatureDialogOpen}>
@@ -1436,9 +1538,7 @@ export function DataTable({
           title="Signature de l'entreprise"
           subtitle={selectedCompanySignature?.name || "Entreprise"}
           onSave={handleUpdateCompanySignatureStatus}
-          canSave={
-            !!newCompanySignatureStatus && newCompanySignatureStatus !== selectedCompanySignature?.signature_status
-          }
+          canSave={reviewCanSave(newCompanySignatureStatus, selectedCompanySignature?.signature_status)}
         >
           <DocumentPreview
             url={companySignatureSrc}
@@ -1453,6 +1553,15 @@ export function DataTable({
             options={documentDecisions({ feminine: true })}
             current={selectedCompanySignature?.signature_status}
           />
+          {newCompanySignatureStatus === "rejected" && (
+            <ReasonField
+              label="Motif du refus"
+              value={reviewReason}
+              onChange={setReviewReason}
+              placeholder="Expliquer ce qui ne va pas (envoyé dans la notification et l'e-mail)…"
+              required
+            />
+          )}
         </ReviewContent>
       </Dialog>
       <Dialog open={companyStampDialogOpen} onOpenChange={setCompanyStampDialogOpen}>
@@ -1462,7 +1571,7 @@ export function DataTable({
           title="Tampon de l'entreprise"
           subtitle={selectedCompanyStamp?.name || "Entreprise"}
           onSave={handleUpdateCompanyStampStatus}
-          canSave={!!newCompanyStampStatus && newCompanyStampStatus !== selectedCompanyStamp?.stamp_status}
+          canSave={reviewCanSave(newCompanyStampStatus, selectedCompanyStamp?.stamp_status)}
         >
           <DocumentPreview url={companyStampSrc} kind="image" paper caption="Tampon" empty="Aucun tampon envoyé" />
           <DecisionPicker
@@ -1471,6 +1580,15 @@ export function DataTable({
             options={documentDecisions()}
             current={selectedCompanyStamp?.stamp_status}
           />
+          {newCompanyStampStatus === "rejected" && (
+            <ReasonField
+              label="Motif du refus"
+              value={reviewReason}
+              onChange={setReviewReason}
+              placeholder="Expliquer ce qui ne va pas (envoyé dans la notification et l'e-mail)…"
+              required
+            />
+          )}
         </ReviewContent>
       </Dialog>
     </>

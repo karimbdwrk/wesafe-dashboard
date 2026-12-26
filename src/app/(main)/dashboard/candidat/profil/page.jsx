@@ -45,6 +45,7 @@ import {
 import { hoboInfo, isHoboCertification } from "@/lib/candidate/hobo";
 import { candidateChecklist, phoneToInput, uploadMyAvatar } from "@/lib/candidate/profile";
 import { useSignedUrl } from "@/lib/storage/signed-url";
+import { supabase } from "@/lib/supabase/supabaseClient";
 import { formatDate } from "@/lib/training/training";
 import { cn } from "@/lib/utils";
 
@@ -265,9 +266,20 @@ const SIGNATURE_TEXT = {
  * Signature manuscrite : aperçu et statut. Elle se dessine dans l'app
  * (signature.jsx) ; le site l'affiche seulement.
  */
-function SignatureCard({ url, status }) {
+function SignatureCard({ url, status, profileId }) {
   // Bucket privé : lien temporaire (undefined pendant sa création)
   const signedUrl = useSignedUrl(url);
+  // Motif du refus saisi par l'équipe : profile_sensitive (lisible par le seul titulaire)
+  const [reason, setReason] = useState(null);
+  useEffect(() => {
+    if (status !== "rejected" || !profileId) return;
+    supabase
+      .from("profile_sensitive")
+      .select("*")
+      .eq("id", profileId)
+      .maybeSingle()
+      .then(({ data }) => setReason(data?.signature_rejection_reason || null));
+  }, [status, profileId]);
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-4 shadow-xs sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -280,6 +292,9 @@ function SignatureCard({ url, status }) {
             <StatusPill map={SIGNATURE_STATUS} status={status} />
           </span>
           <span className="mt-1 block text-muted-foreground text-sm leading-relaxed">{SIGNATURE_TEXT[status]}</span>
+          {status === "rejected" && reason && (
+            <span className="mt-1 block text-red-600 text-sm dark:text-red-400">Motif du refus : {reason}</span>
+          )}
         </span>
       </div>
       {url ? (
@@ -501,6 +516,7 @@ export default function CandidateProfilePage() {
               />
             </div>
             <SignatureCard
+              profileId={state.id}
               url={profile.signature_url}
               status={profile.signature_url ? documentStatus(profile.signature_status ?? "pending") : "missing"}
             />

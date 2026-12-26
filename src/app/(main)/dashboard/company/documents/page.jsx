@@ -152,12 +152,7 @@ function KbisCard({ company, doc, onUpdate }) {
 
   return (
     <DocCard doc={doc}>
-      {doc.status === "rejected" && company.reject_message && (
-        <p className="rounded-xl bg-red-500/8 p-3 text-red-700 text-sm dark:text-red-300">
-          <span className="font-medium">Motif du refus : </span>
-          {company.reject_message}
-        </p>
-      )}
+      {doc.status === "rejected" && <RejectionReason reason={company.reasons?.kbis_rejection_reason} />}
       <div className="grid gap-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] sm:items-end">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="siret">Numéro SIRET</Label>
@@ -283,9 +278,21 @@ const LOCKED_TEXT = {
 };
 
 /** Signature : créée et modifiée dans l'app uniquement (signature manuscrite au doigt). */
-function SignatureCard({ doc }) {
+/** Motif du refus saisi par l'équipe WeSafe. */
+function RejectionReason({ reason }) {
+  if (!reason) return null;
+  return (
+    <p className="rounded-xl bg-red-500/8 p-3 text-red-700 text-sm dark:text-red-300">
+      <span className="font-medium">Motif du refus : </span>
+      {reason}
+    </p>
+  );
+}
+
+function SignatureCard({ doc, reason }) {
   return (
     <DocCard doc={doc}>
+      {doc.status === "rejected" && <RejectionReason reason={reason} />}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <DocPreview doc={doc} />
         {doc.status === "verified" ? (
@@ -312,6 +319,7 @@ function StampCard({ company, doc, onUpdate }) {
   const locked = doc.status === "verified";
   return (
     <DocCard doc={doc}>
+      {doc.status === "rejected" && <RejectionReason reason={company.reasons?.stamp_rejection_reason} />}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <DocPreview doc={doc} />
         <div className="flex min-w-0 flex-col items-start gap-3">
@@ -359,8 +367,16 @@ export default function CompanyDocumentsPage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return setCompany(null);
-      const { data } = await supabase.from("companies").select("*").eq("id", user.id).maybeSingle();
-      setCompany(data ?? null);
+      const [{ data }, { data: reasons }] = await Promise.all([
+        supabase.from("companies").select("*").eq("id", user.id).maybeSingle(),
+        // Motifs des refus de l'équipe (migration 20270202090000 de l'app ; absente = pas de motif)
+        supabase
+          .from("company_review_reasons")
+          .select("*")
+          .eq("id", user.id)
+          .maybeSingle(),
+      ]);
+      setCompany(data ? { ...data, reasons: reasons ?? {} } : null);
     })();
   }, []);
 
@@ -390,7 +406,7 @@ export default function CompanyDocumentsPage() {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <KbisCard company={company} doc={kbis} onUpdate={(p) => setCompany((c) => ({ ...c, ...p }))} />
-          <SignatureCard doc={signature} />
+          <SignatureCard doc={signature} reason={company.reasons?.signature_rejection_reason} />
           <StampCard company={company} doc={stamp} onUpdate={(p) => setCompany((c) => ({ ...c, ...p }))} />
         </div>
 
