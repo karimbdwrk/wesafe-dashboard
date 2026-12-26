@@ -314,7 +314,9 @@ function GiftDialog({ open, onOpenChange, type, id, name, onApplied }) {
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Ex. : geste commercial après un incident"
               />
-              <p className="text-muted-foreground text-xs">Visible par l&apos;équipe uniquement.</p>
+              <p className="text-muted-foreground text-xs">
+                Gardé dans le registre des crédits, consultable par l&apos;entreprise.
+              </p>
               <Label htmlFor="gift-expires" className="mt-2">
                 Valables jusqu&apos;au (facultatif)
               </Label>
