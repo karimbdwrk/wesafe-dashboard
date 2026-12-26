@@ -110,6 +110,11 @@ const docLabel = (map, fallback, type) => {
   return item ? `${item.acronym} · ${item.name}` : fallback(type);
 };
 
+/** Motif du refus saisi par l'équipe WeSafe. */
+const RejectionNote = ({ reason }) => (
+  <p className="text-red-600 text-sm dark:text-red-400">Motif du refus : {reason}</p>
+);
+
 /** Couleur et icône d'un document selon son statut. */
 const STATUS_TILE = {
   verified: { className: "bg-green-500/10 text-green-600 dark:text-green-400", icon: BadgeCheck },
@@ -494,14 +499,18 @@ export default function CandidateDocumentsPage() {
                 status={idStatus}
                 files={idFiles}
                 note={
-                  idExpiry && (
-                    <p className={cn("text-sm", EXPIRY_CLASS[idExpiry.tone] ?? "text-muted-foreground")}>
-                      {idExpiry.tone === "danger"
-                        ? `Expirée le ${formatDate(profile.id_validity_date)} : envoyez une pièce valable.`
-                        : idExpiry.tone === "warning"
-                          ? `Expire bientôt : valable jusqu'au ${formatDate(profile.id_validity_date)}`
-                          : `Valable jusqu'au ${formatDate(profile.id_validity_date)}`}
-                    </p>
+                  idStatus === "rejected" && profile.id_rejection_reason ? (
+                    <RejectionNote reason={profile.id_rejection_reason} />
+                  ) : (
+                    idExpiry && (
+                      <p className={cn("text-sm", EXPIRY_CLASS[idExpiry.tone] ?? "text-muted-foreground")}>
+                        {idExpiry.tone === "danger"
+                          ? `Expirée le ${formatDate(profile.id_validity_date)} : envoyez une pièce valable.`
+                          : idExpiry.tone === "warning"
+                            ? `Expire bientôt : valable jusqu'au ${formatDate(profile.id_validity_date)}`
+                            : `Valable jusqu'au ${formatDate(profile.id_validity_date)}`}
+                      </p>
+                    )
                   )
                 }
                 action={
@@ -519,6 +528,12 @@ export default function CandidateDocumentsPage() {
                 details={profile.social_security_doc_type ? ssLabel : "Carte Vitale ou attestation de droits"}
                 status={ssStatus}
                 files={profile.social_security_document_url ? [[ssLabel, profile.social_security_document_url]] : []}
+                note={
+                  ssStatus === "rejected" &&
+                  profile.social_security_rejection_reason && (
+                    <RejectionNote reason={profile.social_security_rejection_reason} />
+                  )
+                }
                 action={
                   <CardAction
                     status={ssStatus}

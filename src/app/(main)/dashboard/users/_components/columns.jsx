@@ -299,6 +299,21 @@ const SS_DOC_LABELS = {
   other: "Autre document",
 };
 
+/** Colonne absente (migration pas encore appliquée) : 42703 Postgres ou PGRST204 PostgREST. */
+const isMissingColumn = (error) => error?.code === "42703" || error?.code === "PGRST204";
+
+/**
+ * Écrit dans profile_sensitive (titulaire + admins). Les motifs de refus
+ * (migration 20270201090000 de l'app) sont retirés si leurs colonnes manquent.
+ */
+async function upsertSensitive(row) {
+  const { error } = await supabase.from("profile_sensitive").upsert(row);
+  if (!isMissingColumn(error)) return { error };
+  const rest = Object.fromEntries(Object.entries(row).filter(([k]) => !k.endsWith("_rejection_reason")));
+  if (Object.keys(rest).length <= 1) return { error: null };
+  return supabase.from("profile_sensitive").upsert(rest);
+}
+
 /** Justificatif de sécurité sociale en milieu de phrase (féminins ; « Autre document » → texte générique). */
 const SS_DOC_NAMES = {
   carte_vitale: "carte Vitale",
@@ -324,9 +339,12 @@ export function SocialSecurityModal({ row, onChange }) {
       .eq("id", row.original.id);
     const { error: ssnError } = error
       ? { error: null }
-      : await supabase
-          .from("profile_sensitive")
-          .upsert({ id: row.original.id, social_security_number: socialSecurityNumber.trim() || null });
+      : await upsertSensitive({
+          id: row.original.id,
+          social_security_number: socialSecurityNumber.trim() || null,
+          // Motif gardé pour le candidat (effacé en base si le statut n'est plus « refusé »)
+          social_security_rejection_reason: status === "rejected" ? reason.trim() || null : null,
+        });
     if (error || ssnError) {
       toast.error("Erreur lors de la mise à jour");
       return;
@@ -360,12 +378,17 @@ export function SocialSecurityModal({ row, onChange }) {
           setStatus(row.original.social_security_verification_status ?? "pending");
           setReason("");
           setSocialSecurityNumber("");
+          // Toutes les colonnes : le motif du refus n'existe qu'après la migration 20270201090000
           supabase
             .from("profile_sensitive")
-            .select("social_security_number")
+            .select("*")
             .eq("id", row.original.id)
             .maybeSingle()
-            .then(({ data }) => setSocialSecurityNumber(data?.social_security_number || ""));
+            .then(({ data }) => {
+              setSocialSecurityNumber(data?.social_security_number || "");
+              if (row.original.social_security_verification_status === "rejected")
+                setReason(data?.social_security_rejection_reason || "");
+            });
           if (docUrl) {
             setLoadingUrl(true);
             setSignedUrl(await getSignedUrl(docUrl));
@@ -659,6 +682,14 @@ export function IdVerificationModal({ row, onChange }) {
     toast.success("Données mises à jour !");
     setOpen(false);
     const changed = row.original.id_verification_status !== status;
+    // Motif gardé pour le candidat (effacé en base si le statut n'est plus « refusé »)
+    if (status === "rejected" || changed) {
+      const { error: reasonError } = await upsertSensitive({
+        id: row.original.id,
+        id_rejection_reason: status === "rejected" ? reason.trim() || null : null,
+      });
+      if (reasonError) console.error("[IdVerificationModal] motif du refus :", reasonError);
+    }
     row.original.id_verification_status = status;
     row.original.id_validity_date = validityDate || null;
     row.original.nationality = selectedNationalityCode;
@@ -688,6 +719,13 @@ export function IdVerificationModal({ row, onChange }) {
           setStatus(row.original.id_verification_status);
           setValidityDate(row.original.id_validity_date);
           setReason("");
+          if (row.original.id_verification_status === "rejected")
+            supabase
+              .from("profile_sensitive")
+              .select("*")
+              .eq("id", row.original.id)
+              .maybeSingle()
+              .then(({ data }) => setReason(data?.id_rejection_reason || ""));
           const urls = pages.map((p) => p.url).filter(Boolean);
           if (urls.length > 0) {
             setLoadingUrls(true);

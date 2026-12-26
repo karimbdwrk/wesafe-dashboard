@@ -230,8 +230,15 @@ export async function fetchMyDocuments(candidateId) {
       .order("created_at", { ascending: false }),
   ]);
   if (error) throw error;
+  // Motifs de refus (pièce d'identité, sécurité sociale) : profile_sensitive, lisible par le seul titulaire.
+  // Toutes les colonnes : elles n'existent qu'après la migration 20270201090000 de l'app.
+  const { data: sensitive } = await supabase.from("profile_sensitive").select("*").eq("id", candidateId).maybeSingle();
   return {
-    profile,
+    profile: {
+      ...profile,
+      id_rejection_reason: sensitive?.id_rejection_reason ?? null,
+      social_security_rejection_reason: sensitive?.social_security_rejection_reason ?? null,
+    },
     documents: {
       cnaps: cnaps.data ?? [],
       diplomas: diplomas.data ?? [],
