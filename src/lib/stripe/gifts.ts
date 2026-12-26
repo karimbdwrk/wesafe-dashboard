@@ -1,16 +1,17 @@
 // Serveur uniquement (route /api/admin/gifts) : clé service role.
 import type Stripe from "stripe";
 
+import { COMPANY_PLANS } from "@/lib/billing/plans";
+import { centerPriceId, companyPriceId } from "@/lib/billing/stripe-prices";
 import {
   CENTER_PLAN_LABELS,
-  CENTER_PRICES,
   type CenterPlanKey,
   centerPlanFromPrice,
   storedCenterCustomer,
   syncCenterSubscription,
 } from "@/lib/stripe/center-billing";
 import { type CompanyPlanKey, companyPlanOf, syncCompanyPlan } from "@/lib/stripe/company-billing";
-import { PLANS, stripe } from "@/lib/stripe/stripe";
+import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /**
@@ -29,7 +30,7 @@ import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 export class GiftError extends Error {}
 
 const ACTIVE: Stripe.Subscription.Status[] = ["active", "trialing", "past_due"];
-const COMPANY_LABELS: Record<CompanyPlanKey, string> = { standard_plus: "Standard+", premium: "Premium" };
+const COMPANY_LABELS = { standard_plus: COMPANY_PLANS.standard_plus.label, premium: COMPANY_PLANS.premium.label };
 
 function addMonths(fromSeconds: number, months: number) {
   const d = new Date(fromSeconds * 1000);
@@ -104,7 +105,7 @@ export async function companySubscriptionState(companyId: string): Promise<Subsc
 }
 
 export async function giftCompanyMonths(companyId: string, plan: CompanyPlanKey, months: number) {
-  const priceId = PLANS[plan].priceId.monthly;
+  const priceId = companyPriceId(plan, "monthly");
   if (!priceId) throw new GiftError("Prix Stripe mensuel non configuré pour cette formule.");
   const customerId = await companyCustomer(companyId, true);
   if (!customerId) throw new GiftError("Client Stripe introuvable.");
@@ -175,7 +176,7 @@ export async function centerSubscriptionState(centerId: string): Promise<Subscri
 }
 
 export async function giftCenterMonths(centerId: string, plan: CenterPlanKey, months: number) {
-  const priceId = CENTER_PRICES[plan].monthly;
+  const priceId = centerPriceId(plan, "monthly");
   if (!priceId) throw new GiftError("Prix Stripe mensuel non configuré pour cette offre.");
   const customerId = await centerCustomer(centerId, true);
   if (!customerId) throw new GiftError("Client Stripe introuvable.");

@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
 
+import { centerPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import {
-  CENTER_PRICES,
-  type CenterCycle,
-  isCenterPlanKey,
-  liveSubscriptions,
-  storedCenterCustomer,
-} from "@/lib/stripe/center-billing";
+import { isCenterPlanKey, liveSubscriptions, storedCenterCustomer } from "@/lib/stripe/center-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
@@ -24,7 +19,7 @@ export async function POST(req: Request) {
     const denied = (await forbidUnlessOwner(req, centerId)) ?? refuseDemoPayment(centerId);
     if (denied) return denied;
 
-    const priceId = CENTER_PRICES[planKey][cycle as CenterCycle];
+    const priceId = centerPriceId(planKey, cycle);
     if (!priceId) {
       return NextResponse.json({ error: "Price ID non configuré pour cette offre." }, { status: 500 });
     }

@@ -1,3 +1,4 @@
+import { CENTER_PLAN_KEYS, CENTER_PLANS } from "@/lib/billing/plans";
 import { previewDocument } from "@/lib/document-viewer";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
@@ -19,11 +20,7 @@ export const DOCUMENT_STATUS = {
   expired: { label: "Expiré", className: CENTER_STATUS.suspended.className },
 };
 
-export const CENTER_PLAN_LABELS = {
-  center_standard: "Standard",
-  center_plus: "Plus",
-  center_premium: "Premium",
-};
+export const CENTER_PLAN_LABELS = Object.fromEntries(CENTER_PLAN_KEYS.map((k) => [k, CENTER_PLANS[k].label]));
 
 /** Libellés des documents (miroir de training_document_label() en base). */
 export const DOCUMENT_LABELS = {

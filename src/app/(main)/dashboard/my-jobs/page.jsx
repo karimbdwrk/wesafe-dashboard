@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { jobLimit as jobLimitOf } from "@/lib/company-plans";
+import { fetchJobQuota } from "@/lib/job-quota";
 import { logActivity } from "@/lib/supabase/activity";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -139,7 +139,8 @@ export default function CompanyJobsPage() {
   const [loading, setLoading] = useState(true);
   const [companyId, setCompanyId] = useState(null);
   const [companyActive, setCompanyActive] = useState(false);
-  const [subscriptionStatus, setSubscriptionStatus] = useState(null);
+  // Quota d'offres calculé en base (null tant qu'il n'est pas chargé)
+  const [jobQuota, setJobQuota] = useState(null);
 
   const [lastMinuteCredits, setLastMinuteCredits] = useState(0);
   const [selectedJob, setSelectedJob] = useState(null);
@@ -231,13 +232,19 @@ export default function CompanyJobsPage() {
       if (company) {
         setLastMinuteCredits(company.last_minute_credits ?? 0);
         setCompanyActive(company.company_status === "active");
-        setSubscriptionStatus(company.subscription_status ?? "standard");
       }
 
       fetchJobs(user.id);
+      refreshQuota();
     }
     init();
   }, []);
+
+  function refreshQuota() {
+    fetchJobQuota()
+      .then(setJobQuota)
+      .catch((e) => console.error("[offres] quota :", e));
+  }
 
   async function fetchJobs(cid) {
     setLoading(true);
@@ -321,6 +328,7 @@ export default function CompanyJobsPage() {
       jobTitle: job.title,
     });
     toast.success(newStatus === "published" ? "Offre publiée." : "Offre archivée.");
+    refreshQuota();
   }
 
   /** Ouverture depuis l'app : formulaire de sponsoring si l'offre s'y prête. */
@@ -362,6 +370,7 @@ export default function CompanyJobsPage() {
   }
 
   function handleSaved(saved, isNew) {
+    refreshQuota();
     if (isNew) {
       setJobs((prev) => [saved, ...prev]);
       setPage(1);
@@ -373,18 +382,10 @@ export default function CompanyJobsPage() {
     setSheetOpen(false);
   }
 
-  const jobLimit = jobLimitOf(subscriptionStatus);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const recentJobs = jobs.filter((j) => j.created_at >= thirtyDaysAgo);
-  const recentJobsCount = recentJobs.length;
-  const isJobLimitReached = jobLimit !== Infinity && recentJobsCount >= jobLimit;
-
-  const daysUntilSlot = (() => {
-    if (!isJobLimitReached) return null;
-    const oldest = recentJobs.reduce((min, j) => (j.created_at < min ? j.created_at : min), recentJobs[0].created_at);
-    const freeAt = new Date(oldest).getTime() + 30 * 24 * 60 * 60 * 1000;
-    return Math.max(1, Math.ceil((freeAt - Date.now()) / (24 * 60 * 60 * 1000)));
-  })();
+  const jobLimit = jobQuota?.limit ?? Infinity;
+  const recentJobsCount = jobQuota?.used ?? 0;
+  const isJobLimitReached = !!jobQuota?.reached;
+  const daysUntilSlot = jobQuota?.daysUntilSlot ?? null;
 
   const visibleJobs = filter === "all" ? jobs : jobs.filter((j) => j.status === filter);
   const totalPages = Math.max(1, Math.ceil(visibleJobs.length / JOBS_PER_PAGE));
@@ -398,8 +399,9 @@ export default function CompanyJobsPage() {
     </Button>
   );
 
-  const quota =
-    jobLimit === Infinity
+  const quota = !jobQuota
+    ? null
+    : jobLimit === Infinity
       ? "Offres illimitées avec votre abonnement."
       : isJobLimitReached
         ? `Quota atteint : prochaine offre possible dans ${daysUntilSlot} jour${daysUntilSlot > 1 ? "s" : ""}.`

@@ -1,11 +1,13 @@
 /**
  * Offres d'abonnement des centres de formation (training_centers.subscription_status).
- * Copie de wesafe-app/constants/centerPlans.js : garder les deux alignés.
- * Les limites sont appliquées en base (migration phase 7 de l'app) : ces
- * valeurs ne servent qu'à l'affichage. Les limites portent sur les sessions
- * publiées simultanément, les formateurs rattachés et les offres de formateur
- * publiées sur 30 jours glissants, jamais sur les réservations.
+ * Limites et droits : grille unique src/lib/billing/plans.ts (appliqués en base
+ * par plan_limits). Ce fichier ne garde que les textes d'affichage.
+ * Les limites portent sur les sessions publiées simultanément, les formateurs
+ * rattachés et les offres de formateur publiées sur 30 jours glissants, jamais
+ * sur les réservations.
  */
+
+import { centerPlan } from "@/lib/billing/plans";
 
 export const CENTER_PLANS = [
   {
@@ -14,9 +16,6 @@ export const CENTER_PLANS = [
     subtitle: "Pour démarrer sur WeSafe",
     priceMonthly: null,
     priceYearly: null,
-    hasStats: false,
-    hasMessaging: false,
-    hasAttendanceSheet: false,
     features: [
       "3 sessions actives",
       "3 formateurs rattachés",
@@ -31,9 +30,6 @@ export const CENTER_PLANS = [
     priceMonthly: 39,
     priceYearly: 390,
     highlight: true,
-    hasStats: true,
-    hasMessaging: true,
-    hasAttendanceSheet: true,
     features: [
       "15 sessions actives",
       "15 formateurs rattachés",
@@ -52,9 +48,6 @@ export const CENTER_PLANS = [
     subtitle: "Pour les centres qui veulent tout",
     priceMonthly: 79,
     priceYearly: 790,
-    hasStats: true,
-    hasMessaging: true,
-    hasAttendanceSheet: true,
     features: [
       "Sessions et formateurs illimités",
       "Offres de formateur illimitées",
@@ -69,12 +62,12 @@ export const CENTER_PLANS = [
 export const getCenterPlan = (key) => CENTER_PLANS.find((p) => p.key === key) || CENTER_PLANS[0];
 
 /** Statistiques d'activité de l'accueil centre : offres Plus et Premium. */
-export const centerHasStats = (key) => getCenterPlan(key).hasStats;
+export const centerHasStats = (key) => centerPlan(key).stats;
 /** Messagerie avec les inscrits et support par messagerie (Plus, Premium). */
-export const centerHasMessaging = (key) => getCenterPlan(key).hasMessaging;
+export const centerHasMessaging = (key) => centerPlan(key).messaging;
 
 /** Liste d'émargement PDF d'une session (Plus, Premium). */
-export const centerHasAttendanceSheet = (key) => getCenterPlan(key).hasAttendanceSheet;
+export const centerHasAttendanceSheet = (key) => centerPlan(key).attendanceSheet;
 
 /** Remise de l'abonnement annuel par rapport à 12 mensualités. */
 export const yearlyDiscount = (plan) =>

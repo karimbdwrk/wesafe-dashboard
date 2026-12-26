@@ -8,6 +8,7 @@
  * les deux formats sont reconnus.
  */
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { CENTER_PLAN_LABELS } from "@/lib/training/training";
 
 export const REVENUE_CATEGORIES = {
   subscriptions: "Abonnements entreprises",
@@ -112,7 +113,6 @@ const PAYMENT_EVENT_LABELS = {
   last_minute_oneshot_payment: "Last Minute à l'unité",
 };
 
-const CENTER_PLAN_LABELS = { center_plus: "Plus", center_premium: "Premium", center_standard: "Standard" };
 const CYCLE_LABELS = { monthly: "mensuel", annual: "annuel", yearly: "annuel" };
 
 /** Geste commercial (/api/admin/gifts) : journalisé à 0 €, hors revenus. */

@@ -21,9 +21,11 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { COMPANY_PLAN_KEYS, COMPANY_PLANS } from "@/lib/billing/plans";
 import { COMPANY_APPLICATION_STATUS, isMissionDone } from "@/lib/company-application-status";
-import { canMessageCandidates, jobLimit as jobLimitOf } from "@/lib/company-plans";
+import { canMessageCandidates } from "@/lib/company-plans";
 import { greeting } from "@/lib/greeting";
+import { EMPTY_JOB_QUOTA, fetchJobQuota } from "@/lib/job-quota";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +39,7 @@ import { TodoList } from "../../_components/todo-list";
  * clés, dernières candidatures, offres en ligne, abonnement, puis le pense-bête.
  */
 
-const PLAN_LABEL = { standard: "Standard", standard_plus: "Standard+", premium: "Premium" };
+const PLAN_LABEL = Object.fromEntries(COMPANY_PLAN_KEYS.map((k) => [k, COMPANY_PLANS[k].label]));
 const DAY = 24 * 60 * 60 * 1000;
 
 const TONE = {
@@ -120,23 +122,27 @@ export function CompanyHome() {
           .neq("sender_id", user.id)
           .eq("is_read", false),
       ]);
-      setState({ company, applications: applications ?? [], jobs: jobs ?? [], unread: unread ?? 0 });
+      const quota = await fetchJobQuota().catch((e) => {
+        console.error("[entreprise] quota :", e);
+        return EMPTY_JOB_QUOTA;
+      });
+      setState({ company, applications: applications ?? [], jobs: jobs ?? [], unread: unread ?? 0, quota });
     })().catch((e) => {
       console.error("[entreprise] accueil :", e);
       toast.error("Impossible de charger votre accueil.");
-      setState({ company: null, applications: [], jobs: [], unread: 0 });
+      setState({ company: null, applications: [], jobs: [], unread: 0, quota: EMPTY_JOB_QUOTA });
     });
   }, []);
 
   if (!state) return <PageSkeleton />;
-  const { company, applications, jobs, unread } = state;
+  const { company, applications, jobs, unread, quota } = state;
   const active = company?.company_status === "active";
   const plan = company?.subscription_status ?? "standard";
 
-  // Quota d'offres sur 30 jours glissants (même règle que « Mes offres »)
-  const limit = jobLimitOf(plan);
-  const recentJobs = jobs.filter((j) => Date.now() - new Date(j.created_at).getTime() < 30 * DAY).length;
-  const quotaReached = limit !== Infinity && recentJobs >= limit;
+  // Quota d'offres sur 30 jours glissants, calculé en base (même règle que « Mes offres »)
+  const limit = quota.limit;
+  const recentJobs = quota.used;
+  const quotaReached = quota.reached;
 
   const published = jobs.filter((j) => j.status === "published");
   const toReview = applications.filter((a) => (a.current_status ?? "applied") === "applied");

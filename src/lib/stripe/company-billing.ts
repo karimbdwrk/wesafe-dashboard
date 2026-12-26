@@ -1,7 +1,9 @@
 // Serveur uniquement (webhook Stripe) : clé service role.
 import type Stripe from "stripe";
 
-import { type BillingCycle, PLANS, stripe } from "@/lib/stripe/stripe";
+import { COMPANY_PLANS, isPaidCompanyPlanKey, type PaidCompanyPlanKey } from "@/lib/billing/plans";
+import { companyPlanFromPrice } from "@/lib/billing/stripe-prices";
+import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
 /**
@@ -11,24 +13,14 @@ import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
  * changement d'offre fait depuis le portail Stripe.
  */
 
-export type CompanyPlanKey = "standard_plus" | "premium";
+export type CompanyPlanKey = PaidCompanyPlanKey;
 
 const PAID_PLANS: CompanyPlanKey[] = ["premium", "standard_plus"]; // ordre : la plus haute d'abord
 const ACTIVE_STATES: Stripe.Subscription.Status[] = ["active", "trialing"];
 
-const PLAN_LABELS: Record<CompanyPlanKey, string> = { standard_plus: "Standard+", premium: "Premium" };
+export { companyPlanFromPrice };
 
-export function companyPlanFromPrice(priceId: string | null | undefined) {
-  if (!priceId) return null;
-  for (const plan of PAID_PLANS) {
-    for (const cycle of ["monthly", "yearly"] as BillingCycle[]) {
-      if (PLANS[plan].priceId[cycle] === priceId) return { plan, cycle };
-    }
-  }
-  return null;
-}
-
-const isCompanyPlan = (v: unknown): v is CompanyPlanKey => v === "standard_plus" || v === "premium";
+const isCompanyPlan = isPaidCompanyPlanKey;
 
 /** Formule d'un abonnement : d'après son prix, sinon d'après ses métadonnées (anciens prix). */
 export function companyPlanOf(sub: Stripe.Subscription): CompanyPlanKey | null {
@@ -96,7 +88,7 @@ export async function recordCompanyInvoice(invoice: Stripe.Invoice, companyId: s
     transaction_type: "subscription",
     credits_added: 0,
     credits_deducted: 0,
-    description: `Abonnement ${match ? PLAN_LABELS[match.plan] : "entreprise"} (${reason}) ${stripeRef(invoice.id)}`,
+    description: `Abonnement ${match ? COMPANY_PLANS[match.plan].label : "entreprise"} (${reason}) ${stripeRef(invoice.id)}`,
     event_type: "subscription_payment",
     stripe_customer_id: customerIdOf(invoice.customer),
   });

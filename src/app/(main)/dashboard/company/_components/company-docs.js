@@ -1,3 +1,4 @@
+import { COMPANY_PLAN_KEYS, COMPANY_PLANS } from "@/lib/billing/plans";
 import { formatSiret as formatSiretDigits } from "@/lib/training/center";
 
 /*
@@ -19,7 +20,7 @@ export const DOC_STATUS = {
   missing: { label: "À fournir", className: "bg-muted text-muted-foreground" },
 };
 
-export const PLAN_LABEL = { standard: "Standard", standard_plus: "Standard+", premium: "Premium" };
+export const PLAN_LABEL = Object.fromEntries(COMPANY_PLAN_KEYS.map((k) => [k, COMPANY_PLANS[k].label]));
 
 /** Statut d'un document : un refus prime, sinon fichier présent = vérifié ou en attente, sinon à fournir. */
 function docStatus(url, status) {

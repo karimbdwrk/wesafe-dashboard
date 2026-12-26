@@ -1,45 +1,32 @@
 // Serveur uniquement : abonnements Stripe des centres de formation.
 import type Stripe from "stripe";
 
+import {
+  type BillingCycle,
+  CENTER_PLANS,
+  isPaidCenterPlanKey,
+  PAID_CENTER_PLAN_KEYS,
+  type PaidCenterPlanKey,
+} from "@/lib/billing/plans";
+import { allCenterPriceIds, centerPlanFromPrice } from "@/lib/billing/stripe-prices";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
-export type CenterPlanKey = "center_plus" | "center_premium";
-export type CenterCycle = "monthly" | "yearly";
+export type CenterPlanKey = PaidCenterPlanKey;
+export type CenterCycle = BillingCycle;
 
-/** Price IDs Stripe des offres centres (variables d'environnement). */
-export const CENTER_PRICES: Record<CenterPlanKey, Record<CenterCycle, string>> = {
-  center_plus: {
-    monthly: process.env.STRIPE_PRICE_CENTER_PLUS_MONTHLY ?? "",
-    yearly: process.env.STRIPE_PRICE_CENTER_PLUS_YEARLY ?? "",
-  },
-  center_premium: {
-    monthly: process.env.STRIPE_PRICE_CENTER_PREMIUM_MONTHLY ?? "",
-    yearly: process.env.STRIPE_PRICE_CENTER_PREMIUM_YEARLY ?? "",
-  },
-};
+/** « Centre Plus », « Centre Premium » (journal des paiements). */
+export const CENTER_PLAN_LABELS = Object.fromEntries(
+  PAID_CENTER_PLAN_KEYS.map((k) => [k, `Centre ${CENTER_PLANS[k].label}`]),
+) as Record<CenterPlanKey, string>;
 
-export const CENTER_PLAN_LABELS: Record<CenterPlanKey, string> = {
-  center_plus: "Centre Plus",
-  center_premium: "Centre Premium",
-};
-
-export const isCenterPlanKey = (key: unknown): key is CenterPlanKey =>
-  key === "center_plus" || key === "center_premium";
+export const isCenterPlanKey = isPaidCenterPlanKey;
 
 /**
  * Offre et cycle correspondant à un prix Stripe. Se base sur le prix et non sur
  * les métadonnées : un changement d'offre depuis le portail ne les met pas à jour.
  */
-export function centerPlanFromPrice(priceId: string | null | undefined) {
-  if (!priceId) return null;
-  for (const plan of Object.keys(CENTER_PRICES) as CenterPlanKey[]) {
-    for (const cycle of Object.keys(CENTER_PRICES[plan]) as CenterCycle[]) {
-      if (CENTER_PRICES[plan][cycle] === priceId) return { plan, cycle };
-    }
-  }
-  return null;
-}
+export { centerPlanFromPrice };
 
 const ACTIVE_STATES: Stripe.Subscription.Status[] = ["active", "trialing"];
 
@@ -175,8 +162,9 @@ let portalConfigId: string | null = null;
  * inversement). Créée au premier besoin, retrouvée ensuite par ses métadonnées.
  */
 export async function centerPortalConfiguration(): Promise<string> {
-  const priceIds = Object.values(CENTER_PRICES).flatMap((c) => Object.values(c));
-  if (priceIds.some((p) => !p)) throw new Error("Price IDs des offres centres non configurés.");
+  const priceIds = allCenterPriceIds();
+  if (priceIds.length < PAID_CENTER_PLAN_KEYS.length * 2)
+    throw new Error("Price IDs des offres centres non configurés.");
   const signature = [...priceIds].sort().join(",");
 
   if (portalConfigId) return portalConfigId;

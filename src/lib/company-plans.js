@@ -1,41 +1,39 @@
 /*
  * Ce que permet chaque formule entreprise (companies.subscription_status).
- * Source unique des règles côté site ; miroir de wesafe-app/utils/companyPlan.js.
- * Les textes des offres (lib/pricing-data.ts, CGV, CGU) décrivent exactement ces règles.
- *
- *   Standard   : 3 offres / 30 jours, suivi des candidatures, support par email
- *   Standard+  : 10 offres, annonces prioritaires, messagerie candidats, support prioritaire,
- *                badge entreprise vérifiée, répertoire des candidats scannés
- *   Premium    : offres illimitées, génération de contrats
+ * Valeurs dans la grille unique src/lib/billing/plans.ts ; quota d'offres appliqué
+ * en base (plan_limits, trigger job_quota). Miroir côté app : wesafe-app/utils/companyPlan.js.
  *
  * Sans contrat (Standard et Standard+), une candidature sélectionnée se clôt par
  * « Confirmer la mission » (statut `confirmed`).
  */
 
-export const PAID_COMPANY_PLANS = ["standard_plus", "premium"];
+import { COMPANY_PLAN_KEYS, COMPANY_PLANS, companyPlan, PAID_COMPANY_PLAN_KEYS } from "@/lib/billing/plans";
 
-const planOf = (status) => status ?? "standard";
+export const PAID_COMPANY_PLANS = PAID_COMPANY_PLAN_KEYS;
 
-/** Offres publiables sur 30 jours glissants (Last Minute comprises). */
-export const JOB_LIMITS = { standard: 3, standard_plus: 10, premium: Infinity };
-export const jobLimit = (status) => JOB_LIMITS[planOf(status)] ?? 3;
+/** Offres publiables sur 30 jours glissants (Last Minute comprises) ; Infinity = illimité. */
+export const JOB_LIMITS = Object.fromEntries(
+  COMPANY_PLAN_KEYS.map((k) => [k, COMPANY_PLANS[k].maxJobs30d ?? Infinity]),
+);
+export const jobLimit = (status) => companyPlan(status).maxJobs30d ?? Infinity;
 
-export const hasPaidPlan = (status) => PAID_COMPANY_PLANS.includes(planOf(status));
+export const hasPaidPlan = (status) => companyPlan(status).monthlyHT > 0;
 /** Messagerie avec les candidats. */
-export const canMessageCandidates = hasPaidPlan;
+export const canMessageCandidates = (status) => companyPlan(status).messaging;
 /** Répertoire des candidats scannés (« Mes contacts »). */
-export const canUseDirectory = hasPaidPlan;
+export const canUseDirectory = (status) => companyPlan(status).directory;
 /** Badge « Entreprise vérifiée » (avec un compte validé). */
 export const hasVerifiedBadge = hasPaidPlan;
 /** Support prioritaire : conversations en tête dans la messagerie du super admin. */
-export const hasPrioritySupport = hasPaidPlan;
+export const hasPrioritySupport = (status) => companyPlan(status).prioritySupport;
 /** Génération et signature de contrats. */
-export const canGenerateContracts = (status) => planOf(status) === "premium";
+export const canGenerateContracts = (status) => companyPlan(status).contracts;
 
 /** Rang d'affichage des offres : sponsorisées d'abord, puis Premium, Standard+, Standard. */
 export function jobRank(job, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const tier = { premium: 0, standard_plus: 1 }[job.companies?.subscription_status] ?? 2;
+  const plan = companyPlan(job.companies?.subscription_status);
+  const tier = plan.topListing ? 0 : plan.priorityListing ? 1 : 2;
   const sponsored = job.sponsorship_date != null && new Date(job.sponsorship_date) >= today;
   return sponsored ? tier : tier + 3;
 }

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 
+import { isPaidCompanyPlanKey } from "@/lib/billing/plans";
+import { companyPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import type { BillingCycle, PlanKey } from "@/lib/stripe/stripe";
-import { PLANS, stripe } from "@/lib/stripe/stripe";
+import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -10,20 +11,14 @@ export async function POST(req: Request) {
   try {
     const { companyId, planKey, cycle = "monthly" } = await req.json();
 
-    if (!companyId || !planKey || !(planKey in PLANS)) {
+    if (!companyId || !isPaidCompanyPlanKey(planKey) || (cycle !== "monthly" && cycle !== "yearly")) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
     }
 
     const denied = (await forbidUnlessOwner(req, companyId)) ?? refuseDemoPayment(companyId);
     if (denied) return denied;
 
-    const plan = PLANS[planKey as PlanKey];
-
-    if ("free" in plan && plan.free) {
-      return NextResponse.json({ error: "Ce plan est gratuit." }, { status: 400 });
-    }
-
-    const priceId = plan.priceId[(cycle as BillingCycle) ?? "monthly"];
+    const priceId = companyPriceId(planKey, cycle);
     if (!priceId) {
       return NextResponse.json({ error: "Price ID non configuré pour ce plan." }, { status: 500 });
     }
