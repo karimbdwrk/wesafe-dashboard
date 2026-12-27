@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CENTER_PLANS, getCenterPlan, yearlyFreeMonthsOf } from "@/constants/centerPlans";
 import { euros, ttcOf } from "@/lib/billing/format";
+import { awaitPayment, takePaymentStart } from "@/lib/billing/payment-return";
 import { useStartCheckout } from "@/lib/billing/start-checkout";
 import { postWithAuth } from "@/lib/supabase/auth-fetch";
 import { supabase } from "@/lib/supabase/supabaseClient";
@@ -81,20 +82,39 @@ export default function CenterSubscriptionPage() {
     setUsage(Array.isArray(usageRows) ? usageRows[0] : usageRows);
     setBilling(billingRow ?? null);
     setLoading(false);
+    return { center: centerRow };
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  // Retour de Stripe Checkout
+  // Retour du paiement : le webhook Stripe arrive souvent après la redirection, on relit
+  // jusqu'à voir la nouvelle offre (sans dépendre de l'URL, nettoyée aussitôt)
+  const alive = useRef(true);
+  const returnHandled = useRef(false);
   useEffect(() => {
-    if (searchParams.get("success") === "true") {
-      toast.success("Paiement reçu ! Votre offre s'active dans quelques instants.");
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (searchParams.get("success") === "true" && !returnHandled.current) {
+      returnHandled.current = true;
+      const plan = searchParams.get("plan");
+      takePaymentStart();
       router.replace("/dashboard/abonnement-centre");
-      // Le webhook Stripe peut arriver après la redirection
-      const timer = setTimeout(load, 4000);
-      return () => clearTimeout(timer);
+      awaitPayment({
+        pending: "Paiement reçu : activation de votre offre…",
+        success: `Offre ${getCenterPlan(plan).label} activée.`,
+        slow: "Paiement reçu. L'activation prend un peu plus de temps : elle apparaîtra ici dans quelques minutes.",
+        read: load,
+        isDone: (r) => !plan || r?.center?.subscription_status === plan,
+        alive: () => alive.current,
+      });
+      return;
     }
     if (searchParams.get("cancelled") === "true") {
       toast.info("Paiement annulé.");

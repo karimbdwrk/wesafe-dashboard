@@ -31,6 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ht } from "@/lib/billing/format";
+import { awaitPayment, paymentRecorded, takePaymentStart } from "@/lib/billing/payment-return";
 import { SPONSORSHIP } from "@/lib/billing/plans";
 import { useStartCheckout } from "@/lib/billing/start-checkout";
 import { fetchJobQuota } from "@/lib/job-quota";
@@ -152,12 +153,21 @@ export default function CompanyJobsPage() {
   const pendingSponsorRef = useRef(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [sponsoringJob, setSponsoringJob] = useState(null);
+  const paymentReturnRef = useRef(false);
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
   const startCheckout = useStartCheckout();
   const [sponsorDuration, setSponsorDuration] = useState(null);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("all");
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fetchJobs est défini plus bas (appelé une fois, après le retour d'un paiement)
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setEditingJob(null);
@@ -177,15 +187,40 @@ export default function CompanyJobsPage() {
       pendingSponsorRef.current = sponsorId;
       router.replace("/dashboard/my-jobs");
     }
-    if (searchParams.get("lastminute_success") === "true") {
-      toast.success("Offre Last Minute activée !");
-      router.replace("/dashboard/my-jobs");
-    }
-    if (searchParams.get("sponsorship_success") === "true") {
+    // Retour du paiement : on attend que le webhook ait publié / sponsorisé l'offre, puis on recharge
+    const lastMinutePaid = searchParams.get("lastminute_success") === "true";
+    const sponsorshipPaid = searchParams.get("sponsorship_success") === "true";
+    if ((lastMinutePaid || sponsorshipPaid) && !paymentReturnRef.current) {
+      paymentReturnRef.current = true;
       const jobId = searchParams.get("job_id");
-      if (jobId) pendingJobIdRef.current = jobId;
-      toast.success("Offre sponsorisée avec succès !");
+      const since = takePaymentStart();
       router.replace("/dashboard/my-jobs");
+      awaitPayment({
+        pending: lastMinutePaid
+          ? "Paiement reçu : publication de votre offre Last Minute…"
+          : "Paiement reçu : activation du sponsoring…",
+        success: lastMinutePaid ? "Offre Last Minute publiée." : "Offre sponsorisée.",
+        slow: "Paiement reçu. La mise à jour de l'offre prend un peu plus de temps : elle apparaîtra dans quelques minutes.",
+        read: async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          return paymentRecorded(
+            user?.id,
+            lastMinutePaid ? "last_minute_oneshot_payment" : "sponsored_job_payment",
+            since,
+          );
+        },
+        isDone: Boolean,
+        alive: () => aliveRef.current,
+      }).then(async () => {
+        if (!aliveRef.current) return;
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (jobId) pendingJobIdRef.current = jobId;
+        if (user) fetchJobs(user.id);
+      });
     }
     if (searchParams.get("cancelled") === "true") {
       const jobId = searchParams.get("job_id");

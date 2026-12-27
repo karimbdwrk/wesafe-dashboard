@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     if (!customerId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
 
     const appUrl = getAppUrl(req);
-    const successUrl = `${appUrl}/dashboard/my-jobs?lastminute_success=true`;
+    const successUrl = `${appUrl}/dashboard/my-jobs?lastminute_success=true&job_id=${jobId}`;
     const cancelUrl = `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}`;
     const session = await stripe.checkout.sessions.create({
       customer: customerId,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { PageHeader, PageSkeleton, Pill, SectionTitle, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { euros, ht, ttcOf } from "@/lib/billing/format";
+import { awaitPayment, paymentRecorded, takePaymentStart } from "@/lib/billing/payment-return";
 import { COMPANY_PLANS, LAST_MINUTE, yearlyFreeMonths } from "@/lib/billing/plans";
 import { useStartCheckout } from "@/lib/billing/start-checkout";
 import { COMPANY_PLAN_FEATURES, COMPANY_PLAN_INTRO } from "@/lib/pricing-data";
@@ -73,38 +74,77 @@ export default function BillingPage() {
   const [lots, setLots] = useState([]);
   const startCheckout = useStartCheckout();
 
-  useEffect(() => {
-    if (searchParams.get("success") === "true") {
-      toast.success("Abonnement activé ! Bienvenue sur WeSafe.");
-      router.replace("/dashboard/billing");
+  const load = useCallback(async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setLoading(false);
+      return null;
     }
-    if (searchParams.get("credits_success") === "true") {
-      toast.success("Paiement reçu : vos crédits Last Minute arrivent sur votre compte.");
+    const { data } = await supabase
+      .from("companies")
+      .select("id, name, subscription_status, stripe_customer_id, last_minute_credits")
+      .eq("id", user.id)
+      .maybeSingle();
+    setCompany(data);
+    if (data) setLots(await fetchCreditLots(data.id));
+    setLoading(false);
+    return data;
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Retour du paiement : le webhook Stripe arrive souvent après la redirection, on relit
+  // jusqu'à voir la nouvelle formule ou les crédits (sans dépendre de l'URL, nettoyée aussitôt)
+  const alive = useRef(true);
+  const returnHandled = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const subscribed = searchParams.get("success") === "true";
+    const credits = searchParams.get("credits_success") === "true";
+    if ((subscribed || credits) && !returnHandled.current) {
+      returnHandled.current = true;
+      const plan = searchParams.get("plan");
+      const since = takePaymentStart();
       router.replace("/dashboard/billing");
+      awaitPayment(
+        subscribed
+          ? {
+              pending: "Paiement reçu : activation de votre abonnement…",
+              success: COMPANY_PLANS[plan] ? `Abonnement ${COMPANY_PLANS[plan].label} activé.` : "Abonnement activé.",
+              slow: "Paiement reçu. L'activation prend un peu plus de temps : elle apparaîtra ici dans quelques minutes.",
+              read: load,
+              isDone: (c) => !plan || c?.subscription_status === plan,
+              alive: () => alive.current,
+            }
+          : {
+              pending: "Paiement reçu : ajout de vos crédits Last Minute…",
+              success: "Vos crédits Last Minute sont disponibles.",
+              slow: "Paiement reçu. Vos crédits apparaîtront ici dans quelques minutes.",
+              read: async () => {
+                const c = await load();
+                return c && (await paymentRecorded(c.id, "payment_intent.succeeded", since));
+              },
+              isDone: Boolean,
+              alive: () => alive.current,
+            },
+      );
+      return;
     }
     if (searchParams.get("cancelled") === "true") {
       toast.info("Paiement annulé.");
       router.replace("/dashboard/billing");
     }
-  }, [searchParams, router]);
-
-  useEffect(() => {
-    async function init() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return setLoading(false);
-      const { data } = await supabase
-        .from("companies")
-        .select("id, name, subscription_status, stripe_customer_id, last_minute_credits")
-        .eq("id", user.id)
-        .maybeSingle();
-      setCompany(data);
-      if (data) setLots(await fetchCreditLots(data.id));
-      setLoading(false);
-    }
-    init();
-  }, []);
+  }, [searchParams, router, load]);
 
   async function handleCheckout(planKey) {
     if (!company?.id) return;

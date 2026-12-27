@@ -15,7 +15,7 @@ export const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 export const PAYMENT_PATH = "/dashboard/paiement";
 const STORAGE_KEY = "wesafe_checkout";
 
-/** Paiement en cours (onglet courant) : { clientSecret, cancelPath, defaults, title }. */
+/** Paiement en cours (onglet courant) : { clientSecret, cancelPath, defaults, title, startedAt }. */
 export function readPendingCheckout() {
   try {
     return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
@@ -47,6 +47,7 @@ export function useStartCheckout() {
               cancelPath: data.cancelPath,
               defaults: data.defaults ?? null,
               title: title ?? null,
+              startedAt: Date.now(),
             }),
           );
           router.push(PAYMENT_PATH);
