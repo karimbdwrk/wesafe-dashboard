@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { LEGAL_FORMS, mobileForDb } from "@/lib/company-info";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
+import { capitalizeFirst, capitalizeSentences, formatInput, formatName } from "@/lib/text-case";
 import { formatSiret } from "@/lib/training/center";
 
 import {
@@ -220,8 +221,9 @@ export function ProRegistration({ onBack }) {
                 id="company-name"
                 placeholder="Sécurité Pro SAS"
                 autoComplete="organization"
+                autoCapitalize="words"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => formatInput(e, capitalizeFirst, setName)}
                 required
               />
             </div>
@@ -250,8 +252,9 @@ export function ProRegistration({ onBack }) {
                     id="legal-lastname"
                     placeholder="Dupont"
                     autoComplete="family-name"
+                    autoCapitalize="words"
                     value={legalLastname}
-                    onChange={(e) => setLegalLastname(e.target.value)}
+                    onChange={(e) => formatInput(e, formatName, setLegalLastname)}
                     required
                   />
                 </div>
@@ -263,8 +266,9 @@ export function ProRegistration({ onBack }) {
                     id="legal-firstname"
                     placeholder="Jean"
                     autoComplete="given-name"
+                    autoCapitalize="words"
                     value={legalFirstname}
-                    onChange={(e) => setLegalFirstname(e.target.value)}
+                    onChange={(e) => formatInput(e, formatName, setLegalFirstname)}
                     required
                   />
                 </div>
@@ -277,8 +281,9 @@ export function ProRegistration({ onBack }) {
                 id="company-description"
                 placeholder="Décrivez votre entreprise"
                 rows={4}
+                autoCapitalize="sentences"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => formatInput(e, capitalizeSentences, setDescription)}
                 aria-describedby="company-description-hint"
                 required
               />

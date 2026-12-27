@@ -25,6 +25,7 @@ import {
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
+import { formatInput, formatName } from "@/lib/text-case";
 
 import {
   BackButton,
@@ -35,13 +36,6 @@ import {
   StepHeader,
   useSignupOtp,
 } from "./signup-steps";
-
-/** Prénom / nom : lettres, espaces et tirets, majuscule à chaque mot (comme l'app). */
-const formatName = (val) =>
-  val
-    .replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ \-']/g, "")
-    .toLowerCase()
-    .replace(/(^|[\s\-'])(\S)/g, (_, sep, char) => sep + char.toUpperCase());
 
 const Optional = () => <span className="font-normal text-muted-foreground">(facultatif)</span>;
 
@@ -172,8 +166,9 @@ export function CandidateRegistration({ onBack }) {
                 <Input
                   id="firstname"
                   autoComplete="given-name"
+                  autoCapitalize="words"
                   value={form.firstname}
-                  onChange={(e) => set("firstname")(formatName(e.target.value))}
+                  onChange={(e) => formatInput(e, formatName, set("firstname"))}
                   required
                 />
               </div>
@@ -182,8 +177,9 @@ export function CandidateRegistration({ onBack }) {
                 <Input
                   id="lastname"
                   autoComplete="family-name"
+                  autoCapitalize="words"
                   value={form.lastname}
-                  onChange={(e) => set("lastname")(formatName(e.target.value))}
+                  onChange={(e) => formatInput(e, formatName, set("lastname"))}
                   required
                 />
               </div>

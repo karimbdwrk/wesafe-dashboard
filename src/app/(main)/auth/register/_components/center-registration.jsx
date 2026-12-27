@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/supabase/supabaseClient";
 import { setUserRoleCookie } from "@/lib/supabase/user-role";
+import { capitalizeFirst, capitalizeSentences, formatInput } from "@/lib/text-case";
 import { createMyCenter, formatNda, formatSiret } from "@/lib/training/center";
 
 import {
@@ -147,8 +148,9 @@ export function CenterRegistration({ onBack }) {
                 id="center-name"
                 placeholder="Académie Sécurité Formation"
                 autoComplete="organization"
+                autoCapitalize="words"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => formatInput(e, capitalizeFirst, setName)}
                 required
               />
             </div>
@@ -229,8 +231,9 @@ export function CenterRegistration({ onBack }) {
                 id="center-description"
                 placeholder="Présentez votre centre en quelques lignes"
                 rows={4}
+                autoCapitalize="sentences"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => formatInput(e, capitalizeSentences, setDescription)}
                 aria-describedby="center-description-hint"
               />
               <p id="center-description-hint" className="text-muted-foreground text-xs">
