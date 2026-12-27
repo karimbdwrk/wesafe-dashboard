@@ -13,7 +13,7 @@ export const billingDetails = {
   tax_id_collection: { enabled: true },
   customer_update: { name: "auto", address: "auto" },
   // Moyens de paiement retirés du formulaire, quels que soient les réglages du compte Stripe
-  excluded_payment_method_types: ["klarna"],
+  excluded_payment_method_types: ["klarna", "bancontact", "eps"],
 } satisfies Partial<Stripe.Checkout.SessionCreateParams>;
 
 /** Abonnement : TVA sur toutes les lignes, y compris après un changement de formule. */
