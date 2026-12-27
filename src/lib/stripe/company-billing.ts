@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import { creditScheduleOf } from "@/lib/billing/credit-schedule";
 import { COMPANY_PLANS, isPaidCompanyPlanKey, type PaidCompanyPlanKey } from "@/lib/billing/plans";
 import { allCompanyPriceIds, companyPlanFromPrice, resolvePrice } from "@/lib/billing/stripe-prices";
+import { planLineOf } from "@/lib/stripe/invoice-lines";
 import { INVOICE_LOCALES } from "@/lib/stripe/invoice-locale";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
@@ -173,7 +174,7 @@ export async function recordCompanyInvoice(invoice: Stripe.Invoice, companyId: s
   if (invoice.billing_reason === "subscription_create" || !invoice.amount_paid || !invoice.id) return;
   if (await alreadyRecorded(invoice.id)) return;
 
-  const line = invoice.lines.data.find((l) => l.pricing?.price_details?.price) ?? invoice.lines.data[0];
+  const line = planLineOf(invoice);
   const match = companyPlanFromPrice(await resolvePrice(line?.pricing?.price_details?.price));
   const reason = invoice.billing_reason === "subscription_cycle" ? "renouvellement" : "changement d'offre";
 

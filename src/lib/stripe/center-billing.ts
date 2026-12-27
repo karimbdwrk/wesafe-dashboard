@@ -10,6 +10,7 @@ import {
 } from "@/lib/billing/plans";
 import { allCenterPriceIds, centerPlanFromPrice, resolvePrice } from "@/lib/billing/stripe-prices";
 import { portalConfiguration } from "@/lib/stripe/company-billing";
+import { planLineOf } from "@/lib/stripe/invoice-lines";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -134,7 +135,7 @@ export async function recordCenterCheckout(session: Stripe.Checkout.Session, cen
 export async function recordCenterInvoice(invoice: Stripe.Invoice, centerId: string) {
   if (invoice.billing_reason === "subscription_create" || !invoice.amount_paid) return;
 
-  const line = invoice.lines.data.find((l) => l.pricing?.price_details?.price) ?? invoice.lines.data[0];
+  const line = planLineOf(invoice);
   const priceRef = line?.pricing?.price_details?.price;
   const match = centerPlanFromPrice(await resolvePrice(priceRef));
   const reason = invoice.billing_reason === "subscription_cycle" ? "renouvellement" : "changement d'offre";
