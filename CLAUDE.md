@@ -16,6 +16,7 @@ Langue de l'UI, des commentaires et des commits : **français**. Déployé sur V
 - **Next.js 16** (App Router, Turbopack, React Compiler) / React 19 — base : template « studio-admin » (shadcn admin dashboard), d'où des restes (`leads`, `coming-soon`, `data/users.ts`)
 - **Supabase** via `@supabase/supabase-js` (pas `@supabase/ssr`) : client navigateur `src/lib/supabase/supabaseClient.ts` (clé anon, session en localStorage), client serveur `supabaseAdmin.ts` (service role, **uniquement** dans `src/server/` et `src/app/api/`)
 - UI : shadcn/ui (`src/components/ui/`, base-ui + Radix), Tailwind 4, `lucide-react`, `sonner`, framer-motion (landing), TanStack Table / Query, Recharts
+- Polices **embarquées** (`src/lib/fonts/registry.ts`, `next/font/local`, fichiers WOFF2 latins dans `src/lib/fonts/files/`, licences OFL dans `files/licenses/`) : le build ne télécharge rien chez Google Fonts (un échec ponctuel faisait échouer le déploiement Vercel) ; seule Inter (par défaut) est préchargée, les autres se chargent si elles sont choisies dans les préférences. Ne pas revenir à `next/font/google`. Nouvelle police : fichier depuis le paquet Fontsource correspondant (`npm pack @fontsource-variable/<nom>`)
 - Stripe : `src/lib/stripe/stripe.ts`, routes `src/app/api/stripe/*`, URL de retour via `getAppUrl()` (`NEXT_PUBLIC_APP_URL` sinon l'hôte de la requête)
 - Lint/format : **Biome** (2 espaces, guillemets doubles, virgules finales, largeur 120) + husky/lint-staged
 - Pages majoritairement en **JavaScript (`.jsx`)**, composants du template en TS
