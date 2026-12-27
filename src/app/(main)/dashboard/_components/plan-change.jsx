@@ -171,7 +171,10 @@ export function PlanChangeDialog({ account, accountId, target, labelOf, onOpenCh
   }
 
   const later = preview?.mode === "later";
-  const label = target ? `${labelOf(target.plan)} (${cycleLabel(target.cycle)})` : "";
+  // Offre affichée : la dernière demandée, gardée pendant la fermeture de la fenêtre
+  // (`target` repasse à null dès la confirmation, le contenu reste affiché le temps de l'animation)
+  const shown = target ?? preview?.target ?? null;
+  const label = shown ? `${labelOf(shown.plan)} (${cycleLabel(shown.cycle)})` : "";
   const card = preview?.card;
 
   return (
@@ -221,7 +224,7 @@ export function PlanChangeDialog({ account, accountId, target, labelOf, onOpenCh
                   : `Puis, à partir du ${dateOf(preview.renewalDate)}`
               }
             >
-              {cents(preview.renewalAmount)} TTC / {perPeriod(target.cycle)}
+              {cents(preview.renewalAmount)} TTC / {perPeriod(preview.target?.cycle)}
             </Row>
             {!later && (
               <Row label="Carte utilisée">
