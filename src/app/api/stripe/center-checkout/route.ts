@@ -3,7 +3,14 @@ import { NextResponse } from "next/server";
 import { centerPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { isCenterPlanKey, liveSubscriptions, storedCenterCustomer } from "@/lib/stripe/center-billing";
-import { billingDetails, checkoutError, checkoutPage, checkoutResponse, subscriptionTax } from "@/lib/stripe/checkout";
+import {
+  appCheckoutUrls,
+  billingDetails,
+  checkoutError,
+  checkoutPage,
+  checkoutResponse,
+  subscriptionTax,
+} from "@/lib/stripe/checkout";
 import { INVOICE_LOCALES } from "@/lib/stripe/invoice-locale";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
@@ -12,7 +19,7 @@ import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 /** Session Checkout d'un abonnement centre (center_plus | center_premium). */
 export async function POST(req: Request) {
   try {
-    const { centerId, planKey, cycle = "monthly", elements } = await req.json();
+    const { centerId, planKey, cycle = "monthly", elements, app } = await req.json();
 
     if (!centerId || !isCenterPlanKey(planKey) || (cycle !== "monthly" && cycle !== "yearly")) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
@@ -60,8 +67,10 @@ export async function POST(req: Request) {
     const metadata = { account_type: "center", center_id: centerId, plan_key: planKey, cycle };
 
     const tax = await subscriptionTax();
-    const successUrl = `${appUrl}/dashboard/abonnement-centre?success=true&plan=${planKey}`;
-    const cancelUrl = `${appUrl}/dashboard/abonnement-centre?cancelled=true`;
+    const { successUrl, cancelUrl } = appCheckoutUrls(appUrl, app, "abonnement-centre", {
+      successUrl: `${appUrl}/dashboard/abonnement-centre?success=true&plan=${planKey}`,
+      cancelUrl: `${appUrl}/dashboard/abonnement-centre?cancelled=true`,
+    });
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",

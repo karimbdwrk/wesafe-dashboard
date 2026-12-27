@@ -3,7 +3,14 @@ import { NextResponse } from "next/server";
 import { isPaidCompanyPlanKey } from "@/lib/billing/plans";
 import { companyPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import { billingDetails, checkoutError, checkoutPage, checkoutResponse, subscriptionTax } from "@/lib/stripe/checkout";
+import {
+  appCheckoutUrls,
+  billingDetails,
+  checkoutError,
+  checkoutPage,
+  checkoutResponse,
+  subscriptionTax,
+} from "@/lib/stripe/checkout";
 import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
@@ -11,7 +18,7 @@ import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-aut
 /** Souscription d'une formule entreprise (prix HT + TVA 20 %). */
 export async function POST(req: Request) {
   try {
-    const { companyId, planKey, cycle = "monthly", elements } = await req.json();
+    const { companyId, planKey, cycle = "monthly", elements, app } = await req.json();
 
     if (!companyId || !isPaidCompanyPlanKey(planKey) || (cycle !== "monthly" && cycle !== "yearly")) {
       return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
@@ -35,8 +42,10 @@ export async function POST(req: Request) {
     const appUrl = getAppUrl(req);
     const metadata = { company_id: companyId, plan_key: planKey, cycle };
     const tax = await subscriptionTax();
-    const successUrl = `${appUrl}/dashboard/billing?success=true&plan=${planKey}`;
-    const cancelUrl = `${appUrl}/dashboard/billing?cancelled=true`;
+    const { successUrl, cancelUrl } = appCheckoutUrls(appUrl, app, "abonnement", {
+      successUrl: `${appUrl}/dashboard/billing?success=true&plan=${planKey}`,
+      cancelUrl: `${appUrl}/dashboard/billing?cancelled=true`,
+    });
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",

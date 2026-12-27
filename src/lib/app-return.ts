@@ -44,3 +44,14 @@ export function clearAppReturn() {
 export function appDeepLink(route: string): string {
   return `${APP_SCHEME}${sanitizeAppRoute(route)}`;
 }
+
+/**
+ * Fin d'un paiement ouvert depuis l'app (page /paiement-app) : ce lien ferme la
+ * feuille de paiement de l'app (utils/openCheckout.js de l'app), qui se met à jour.
+ * `status` : ok | programme | annule.
+ */
+export function paymentReturnLink(status: string, purchase?: string | null): string {
+  const params = new URLSearchParams({ statut: status });
+  if (purchase && /^[a-z-]{1,32}$/.test(purchase)) params.set("achat", purchase);
+  return `${APP_SCHEME}paiement?${params.toString()}`;
+}

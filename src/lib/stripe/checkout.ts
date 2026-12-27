@@ -62,6 +62,22 @@ export function checkoutPage(
     : { locale: "fr", success_url: successUrl, cancel_url: cancelUrl };
 }
 
+/**
+ * Paiement lancé depuis l'app mobile (page /paiement-app, ouverte dans une feuille de l'app) :
+ * Stripe revient sur /paiement-app/retour, qui rend la main à l'app et ferme la feuille.
+ * `purchase` : achat concerné, renvoyé à l'app (abonnement, credits, sponsoring…).
+ */
+export function appCheckoutUrls(
+  appUrl: string,
+  app: unknown,
+  purchase: string,
+  urls: { successUrl: string; cancelUrl: string },
+): { successUrl: string; cancelUrl: string } {
+  if (app !== true) return urls;
+  const back = `${appUrl}/paiement-app/retour?achat=${encodeURIComponent(purchase)}`;
+  return { successUrl: `${back}&statut=ok`, cancelUrl: `${back}&statut=annule` };
+}
+
 /** Compte qui paie : sa fiche sert à préremplir l'adresse de facturation. */
 export type PayingAccount = { table: "companies" | "training_centers"; id: string };
 

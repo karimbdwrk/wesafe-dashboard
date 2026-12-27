@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 
 import { cents, SPONSORSHIP, type SponsorshipKey } from "@/lib/billing/plans";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import { billingDetails, checkoutError, checkoutPage, checkoutResponse, taxedPayment } from "@/lib/stripe/checkout";
+import {
+  appCheckoutUrls,
+  billingDetails,
+  checkoutError,
+  checkoutPage,
+  checkoutResponse,
+  taxedPayment,
+} from "@/lib/stripe/checkout";
 import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supabase/request-auth";
@@ -10,7 +17,7 @@ import { forbidUnlessOwner, jobBelongsTo, refuseDemoPayment } from "@/lib/supaba
 /** Sponsoring d'une annonce : prix HT de la grille (SPONSORSHIP) + TVA 20 %. */
 export async function POST(req: Request) {
   try {
-    const { companyId, jobId, duration, elements } = await req.json();
+    const { companyId, jobId, duration, elements, app } = await req.json();
 
     if (!companyId || !jobId || !duration) {
       return NextResponse.json({ error: "companyId, jobId et duration sont requis." }, { status: 400 });
@@ -31,8 +38,10 @@ export async function POST(req: Request) {
     if (!customerId) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
 
     const appUrl = getAppUrl(req);
-    const successUrl = `${appUrl}/dashboard/my-jobs?sponsorship_success=true&job_id=${jobId}`;
-    const cancelUrl = `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}&source=sponsoring`;
+    const { successUrl, cancelUrl } = appCheckoutUrls(appUrl, app, "sponsoring", {
+      successUrl: `${appUrl}/dashboard/my-jobs?sponsorship_success=true&job_id=${jobId}`,
+      cancelUrl: `${appUrl}/dashboard/my-jobs?cancelled=true&job_id=${jobId}&source=sponsoring`,
+    });
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "payment",

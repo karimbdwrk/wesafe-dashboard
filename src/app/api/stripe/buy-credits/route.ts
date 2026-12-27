@@ -3,7 +3,14 @@ import { NextResponse } from "next/server";
 import { LAST_MINUTE } from "@/lib/billing/plans";
 import { lastMinutePriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
-import { billingDetails, checkoutError, checkoutPage, checkoutResponse, taxedPayment } from "@/lib/stripe/checkout";
+import {
+  appCheckoutUrls,
+  billingDetails,
+  checkoutError,
+  checkoutPage,
+  checkoutResponse,
+  taxedPayment,
+} from "@/lib/stripe/checkout";
 import { ensureCompanyCustomer } from "@/lib/stripe/company-billing";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
@@ -16,7 +23,7 @@ import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-aut
  */
 export async function POST(req: Request) {
   try {
-    const { companyId, kind = "pack", quantity = 1, returnTo, elements } = await req.json();
+    const { companyId, kind = "pack", quantity = 1, returnTo, elements, app } = await req.json();
     const units = Number(quantity);
     if (
       !companyId ||
@@ -35,8 +42,10 @@ export async function POST(req: Request) {
     const credits = kind === "pack" ? LAST_MINUTE.pack.credits : units;
     const appUrl = getAppUrl(req);
     const back = returnTo === "my-jobs" ? "/dashboard/my-jobs" : "/dashboard/billing";
-    const successUrl = `${appUrl}${back}?credits_success=true`;
-    const cancelUrl = `${appUrl}${back}?cancelled=true`;
+    const { successUrl, cancelUrl } = appCheckoutUrls(appUrl, app, "credits", {
+      successUrl: `${appUrl}${back}?credits_success=true`,
+      cancelUrl: `${appUrl}${back}?cancelled=true`,
+    });
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "payment",
