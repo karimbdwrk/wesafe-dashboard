@@ -8,6 +8,7 @@ import { AccountModeration } from "@/app/(main)/dashboard/_components/account-mo
 import { CreditLedger } from "@/app/(main)/dashboard/_components/credit-ledger";
 import { GiftButton } from "@/app/(main)/dashboard/_components/gift-dialog";
 import { OnboardingReminder } from "@/app/(main)/dashboard/_components/onboarding-reminder";
+import { PaymentHistory } from "@/app/(main)/dashboard/_components/payment-history";
 import {
   DetailSection,
   ListGroup,
@@ -508,6 +509,10 @@ function CompanyDetail({ company, onCompaniesChange }) {
             onCompaniesChange((prev) => prev.map((c) => (c.id === company.id ? { ...c, last_minute_credits: n } : c)))
           }
         />
+      </DetailSection>
+
+      <DetailSection title="Paiements">
+        <PaymentHistory account="company" accountId={company.id} refreshKey={ledgerKey} compact />
       </DetailSection>
 
       {company.description && (

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { History, Loader2, MinusCircle } from "lucide-react";
 import { toast } from "sonner";
 
+import { CreditTokens } from "@/app/(main)/dashboard/_components/credit-tokens";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -154,8 +155,13 @@ export function CreditLedger({ companyId, refreshKey, onBalance }) {
           </ul>
         )}
         <p className="text-muted-foreground text-xs">
-          Utilisés dans cet ordre : Premium du mois, puis l&apos;échéance la plus proche, puis les crédits sans date.
+          Utilisés dans cet ordre : l&apos;échéance la plus proche d&apos;abord, puis les crédits sans date.
         </p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Jetons (un par crédit)</h4>
+        <CreditTokens companyId={companyId} refreshKey={`${refreshKey ?? ""}-${data.moves[0]?.id ?? ""}`} />
       </div>
 
       <div className="flex flex-col gap-2">

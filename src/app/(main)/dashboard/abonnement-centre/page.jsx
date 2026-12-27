@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { PaymentHistory } from "@/app/(main)/dashboard/_components/payment-history";
 import { PlanChangeDialog, ScheduledChange, usePlanStatus } from "@/app/(main)/dashboard/_components/plan-change";
 import {
   Meter,
@@ -377,6 +378,13 @@ export default function CenterSubscriptionPage() {
           prorata) ; offre inférieure ou passage au mensuel à la fin de la période payée.
         </p>
       </section>
+
+      {center?.id && (
+        <section className="flex flex-col gap-4">
+          <SectionTitle>Historique des paiements</SectionTitle>
+          <PaymentHistory account="center" accountId={center.id} refreshKey={currentKey} />
+        </section>
+      )}
 
       <PlanChangeDialog
         account="center"

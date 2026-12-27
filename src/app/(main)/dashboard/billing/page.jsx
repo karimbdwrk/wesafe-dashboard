@@ -7,6 +7,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, CreditCard, Loader2, Minus, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 
+import { CreditTokens } from "@/app/(main)/dashboard/_components/credit-tokens";
+import { PaymentHistory } from "@/app/(main)/dashboard/_components/payment-history";
 import { PlanChangeDialog, ScheduledChange, usePlanStatus } from "@/app/(main)/dashboard/_components/plan-change";
 import { PageHeader, PageSkeleton, Pill, SectionTitle, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
@@ -44,10 +46,29 @@ const PLANS = Object.fromEntries(
 const FREE_MONTHS = yearlyFreeMonths(COMPANY_PLANS.premium);
 const PACK = LAST_MINUTE.pack;
 
-const SOURCE_LABEL = { monthly_premium: "Premium du mois", purchase: "Achetés", admin_grant: "Offerts" };
+const SOURCE_LABEL = {
+  monthly_premium: () => "inclus dans Premium ce mois-ci",
+  purchase: (n) => `acheté${n > 1 ? "s" : ""}`,
+  admin_grant: (n) => `offert${n > 1 ? "s" : ""}`,
+};
 const longDate = (unix) =>
   new Date(unix * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-const shortDate = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+const fullDate = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+/** Crédits regroupés par origine et échéance, dans l'ordre où ils sont utilisés (échéance la plus proche d'abord). */
+function creditGroups(lots) {
+  const groups = new Map();
+  for (const l of lots) {
+    const key = `${l.source}|${l.expires_at ? l.expires_at.slice(0, 10) : ""}`;
+    const g = groups.get(key) ?? { source: l.source, expires: l.expires_at, count: 0 };
+    g.count += l.remaining;
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      (a.expires ? 0 : 1) - (b.expires ? 0 : 1) || String(a.expires ?? "").localeCompare(String(b.expires ?? "")),
+  );
+}
 
 /** Lots de crédits encore utilisables (registre des crédits, lecture par l'entreprise elle-même). */
 async function fetchCreditLots(companyId) {
@@ -216,9 +237,7 @@ export default function BillingPage() {
   const hasSubscription = currentPlan !== "standard";
   const currentCycle = planInfo?.cycle ?? null;
   const shownCycle = yearly ? "yearly" : "monthly";
-  const nextExpiry = lots.find((l) => l.expires_at);
-  const bySource = {};
-  for (const l of lots) bySource[l.source] = (bySource[l.source] ?? 0) + l.remaining;
+  const groups = creditGroups(lots);
 
   return (
     <div className="flex flex-col gap-10">
@@ -278,13 +297,21 @@ export default function BillingPage() {
                 </span>
               </p>
               <p className="mt-1 text-muted-foreground text-sm">1 crédit = 1 annonce Last Minute, mise en avant.</p>
-              {lots.length > 0 && (
-                <p className="mt-1.5 text-muted-foreground text-xs">
-                  {Object.entries(bySource)
-                    .map(([k, n]) => `${SOURCE_LABEL[k] ?? k} : ${n}`)
-                    .join(" · ")}
-                  {nextExpiry && ` — ${nextExpiry.remaining} à utiliser avant le ${shortDate(nextExpiry.expires_at)}`}
-                </p>
+              {groups.length > 0 && (
+                <ul className="mt-2 flex flex-col gap-0.5 text-muted-foreground text-xs">
+                  {groups.map((g) => (
+                    <li key={`${g.source}-${g.expires ?? ""}`}>
+                      <span className="font-medium text-foreground tabular-nums">{g.count}</span>{" "}
+                      {SOURCE_LABEL[g.source]?.(g.count) ?? g.source} ·{" "}
+                      {g.expires
+                        ? `valable${g.count > 1 ? "s" : ""} jusqu'au ${fullDate(g.expires)}`
+                        : "sans date limite"}
+                    </li>
+                  ))}
+                  {groups.length > 1 && (
+                    <li className="mt-0.5">Ceux qui expirent en premier sont utilisés en premier.</li>
+                  )}
+                </ul>
               )}
               {COMPANY_PLANS[currentPlan]?.monthlyLastMinuteCredits > 0 && (
                 <p className="mt-1 text-muted-foreground text-xs">
@@ -499,6 +526,21 @@ export default function BillingPage() {
           passage au mensuel ou résiliation à la fin de la période payée.
         </p>
       </section>
+
+      {company?.id && (
+        <CreditTokens
+          companyId={company.id}
+          refreshKey={`${currentPlan}-${credits}`}
+          heading={<SectionTitle>Mes crédits Last Minute</SectionTitle>}
+        />
+      )}
+
+      {company?.id && (
+        <section className="flex flex-col gap-4">
+          <SectionTitle>Historique des paiements</SectionTitle>
+          <PaymentHistory account="company" accountId={company.id} refreshKey={`${currentPlan}-${credits}`} />
+        </section>
+      )}
 
       <PlanChangeDialog
         account="company"

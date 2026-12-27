@@ -46,6 +46,7 @@ import { CENTER_PLAN_LABELS, errorMessage, formatDate } from "@/lib/training/tra
 import { AccountModeration } from "../../_components/account-moderation";
 import { GiftButton } from "../../_components/gift-dialog";
 import { OnboardingReminder } from "../../_components/onboarding-reminder";
+import { PaymentHistory } from "../../_components/payment-history";
 import { isFeminineLabel, TrainingDocumentDialog } from "../_components/document-review";
 
 /*
@@ -277,6 +278,10 @@ function CenterDetail({ center, documents, onChanged, onCenterChange }) {
       <DetailSection title="Abonnement">
         <InfoList rows={[["Offre", CENTER_PLAN_LABELS[center.subscription_status] ?? "Standard"]]} />
         <GiftButton type="center" id={center.id} name={center.name} className="mt-3 w-fit" onApplied={onChanged} />
+      </DetailSection>
+
+      <DetailSection title="Paiements">
+        <PaymentHistory account="center" accountId={center.id} refreshKey={center.subscription_status} compact />
       </DetailSection>
 
       {center.description && (
