@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, CreditCard, Loader2, Minus, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 
+import { PlanChangeDialog, ScheduledChange, usePlanStatus } from "@/app/(main)/dashboard/_components/plan-change";
 import { PageHeader, PageSkeleton, Pill, SectionTitle, Segmented } from "@/app/(main)/dashboard/_components/space-ui";
 import { Button } from "@/components/ui/button";
 import { euros, ht, ttcOf } from "@/lib/billing/format";
@@ -44,6 +45,8 @@ const FREE_MONTHS = yearlyFreeMonths(COMPANY_PLANS.premium);
 const PACK = LAST_MINUTE.pack;
 
 const SOURCE_LABEL = { monthly_premium: "Premium du mois", purchase: "Achetés", admin_grant: "Offerts" };
+const longDate = (unix) =>
+  new Date(unix * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 const shortDate = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 
 /** Lots de crédits encore utilisables (registre des crédits, lecture par l'entreprise elle-même). */
@@ -73,6 +76,9 @@ export default function BillingPage() {
   const [units, setUnits] = useState(1);
   const [lots, setLots] = useState([]);
   const startCheckout = useStartCheckout();
+  const [changeTarget, setChangeTarget] = useState(null);
+  const hasPaidPlan = !!company?.subscription_status && company.subscription_status !== "standard";
+  const { status: planInfo, reload: reloadPlan } = usePlanStatus("company", company?.id, hasPaidPlan);
 
   const load = useCallback(async () => {
     const {
@@ -184,12 +190,32 @@ export default function BillingPage() {
     }
   }
 
+  // Changement d'offre confirmé dans la fenêtre : immédiat (relu jusqu'à voir la nouvelle
+  // formule) ou programmé à l'échéance
+  function handleChanged({ mode, plan, date }) {
+    reloadPlan();
+    if (mode === "later") {
+      toast.success(`Changement programmé le ${longDate(date)}.`);
+      return;
+    }
+    awaitPayment({
+      pending: "Paiement reçu : changement de votre formule…",
+      success: `Formule ${COMPANY_PLANS[plan]?.label ?? plan} activée.`,
+      slow: "Paiement en cours de traitement : votre nouvelle formule apparaîtra ici dans quelques minutes.",
+      read: load,
+      isDone: (c) => c?.subscription_status === plan,
+      alive: () => alive.current,
+    });
+  }
+
   if (loading) return <PageSkeleton />;
 
   const currentPlan = company?.subscription_status ?? "standard";
   const hasStripeCustomer = !!company?.stripe_customer_id;
   const credits = company?.last_minute_credits ?? 0;
   const hasSubscription = currentPlan !== "standard";
+  const currentCycle = planInfo?.cycle ?? null;
+  const shownCycle = yearly ? "yearly" : "monthly";
   const nextExpiry = lots.find((l) => l.expires_at);
   const bySource = {};
   for (const l of lots) bySource[l.source] = (bySource[l.source] ?? 0) + l.remaining;
@@ -208,10 +234,21 @@ export default function BillingPage() {
             </p>
             {currentPlan !== "standard" && (
               <p className="mt-1 text-muted-foreground text-sm">
-                Changement d&apos;offre, résiliation et factures : depuis le portail de paiement.
+                {planInfo?.periodEnd &&
+                  `${planInfo.cycle === "yearly" ? "Annuel" : "Mensuel"} · ${
+                    planInfo.cancelAtPeriodEnd ? "se termine" : "renouvellement"
+                  } le ${longDate(planInfo.periodEnd)}. `}
+                Factures, carte et résiliation : « Gérer mon abonnement ».
               </p>
             )}
           </div>
+          <ScheduledChange
+            account="company"
+            accountId={company?.id}
+            scheduled={planInfo?.scheduled}
+            labelOf={(k) => PLANS[k]?.label ?? k}
+            onCancelled={reloadPlan}
+          />
           {hasStripeCustomer && (
             <Button
               variant="outline"
@@ -355,6 +392,8 @@ export default function BillingPage() {
         <div className="grid gap-4 md:grid-cols-3">
           {Object.entries(PLANS).map(([key, plan]) => {
             const isCurrent = key === currentPlan;
+            // Même formule, autre périodicité : changement possible (mensuel ↔ annuel)
+            const isExact = isCurrent && (!!plan.free || !currentCycle || currentCycle === shownCycle);
             const isLoading = checkoutLoading === key;
             const isFree = !!plan.free;
             return (
@@ -412,18 +451,31 @@ export default function BillingPage() {
                 </ul>
 
                 <div className="mt-auto">
-                  {isCurrent ? (
+                  {isExact ? (
                     <Button variant="outline" className="w-full rounded-full" disabled>
                       Offre actuelle
                     </Button>
-                  ) : hasSubscription ? (
+                  ) : hasSubscription && isFree ? (
                     <Button
                       variant="outline"
                       className="w-full rounded-full"
                       disabled={portalLoading || !hasStripeCustomer}
                       onClick={handlePortal}
                     >
-                      {isFree ? "Résilier dans le portail" : `Passer à ${plan.label}`}
+                      Résilier dans le portail
+                    </Button>
+                  ) : hasSubscription ? (
+                    <Button
+                      variant={plan.highlight && !isCurrent ? "default" : "outline"}
+                      className="w-full rounded-full"
+                      disabled={!hasStripeCustomer}
+                      onClick={() => setChangeTarget({ plan: key, cycle: shownCycle })}
+                    >
+                      {isCurrent
+                        ? shownCycle === "yearly"
+                          ? "Passer à l'annuel"
+                          : "Passer au mensuel"
+                        : `Passer à ${plan.label}`}
                     </Button>
                   ) : isFree ? null : (
                     <Button
@@ -443,10 +495,23 @@ export default function BillingPage() {
         </div>
         <p className="px-1 text-muted-foreground text-xs">
           Prix hors taxes, TVA 20 % en sus. Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment
-          depuis le portail. Passage à une formule supérieure immédiat (au prorata) ; formule inférieure ou résiliation
-          à la fin de la période payée.
+          depuis « Gérer mon abonnement ». Passage à une formule supérieure immédiat (au prorata) ; formule inférieure,
+          passage au mensuel ou résiliation à la fin de la période payée.
         </p>
       </section>
+
+      <PlanChangeDialog
+        account="company"
+        accountId={company?.id}
+        target={changeTarget}
+        labelOf={(k) => PLANS[k]?.label ?? k}
+        onOpenChange={(o) => !o && setChangeTarget(null)}
+        onDone={handleChanged}
+        onPortal={() => {
+          setChangeTarget(null);
+          handlePortal();
+        }}
+      />
     </div>
   );
 }

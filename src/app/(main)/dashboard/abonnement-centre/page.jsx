@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { PlanChangeDialog, ScheduledChange, usePlanStatus } from "@/app/(main)/dashboard/_components/plan-change";
 import {
   Meter,
   PageHeader,
@@ -58,7 +59,13 @@ export default function CenterSubscriptionPage() {
   const [yearly, setYearly] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(null);
   const [portalLoading, setPortalLoading] = useState(false);
+  const [changeTarget, setChangeTarget] = useState(null);
   const startCheckout = useStartCheckout();
+  const { status: planInfo, reload: reloadPlan } = usePlanStatus(
+    "center",
+    center?.id,
+    !!billing?.stripe_subscription_id,
+  );
 
   const load = useCallback(async () => {
     const {
@@ -151,11 +158,31 @@ export default function CenterSubscriptionPage() {
     if (!ok) setPortalLoading(false);
   }
 
+  // Changement d'offre confirmé dans la fenêtre : immédiat (relu jusqu'à voir la nouvelle
+  // offre) ou programmé à l'échéance
+  function handleChanged({ mode, plan, date }) {
+    reloadPlan();
+    if (mode === "later") {
+      toast.success(`Changement programmé le ${formatDate(date * 1000)}.`);
+      return;
+    }
+    awaitPayment({
+      pending: "Paiement reçu : changement de votre offre…",
+      success: `Offre ${getCenterPlan(plan).label} activée.`,
+      slow: "Paiement en cours de traitement : votre nouvelle offre apparaîtra ici dans quelques minutes.",
+      read: load,
+      isDone: (r) => r?.center?.subscription_status === plan,
+      alive: () => alive.current,
+    });
+  }
+
   if (loading) return <PageSkeleton />;
 
   const currentKey = usage?.plan ?? center?.subscription_status ?? "center_standard";
   const current = getCenterPlan(currentKey);
   const hasSubscription = !!billing?.stripe_subscription_id;
+  const currentCycle = planInfo?.cycle ?? billing?.billing_cycle ?? null;
+  const shownCycle = yearly ? "yearly" : "monthly";
 
   return (
     <div className="flex flex-col gap-8">
@@ -192,6 +219,13 @@ export default function CenterSubscriptionPage() {
               </p>
             )}
           </div>
+          <ScheduledChange
+            account="center"
+            accountId={center?.id}
+            scheduled={planInfo?.scheduled}
+            labelOf={(k) => getCenterPlan(k).label}
+            onCancelled={reloadPlan}
+          />
           {billing && (
             <Button
               variant="outline"
@@ -236,6 +270,8 @@ export default function CenterSubscriptionPage() {
           {CENTER_PLANS.map((plan) => {
             const isCurrent = plan.key === currentKey;
             const isFree = plan.priceMonthly === null;
+            // Même offre, autre périodicité : changement possible (mensuel ↔ annuel)
+            const isExact = isCurrent && (isFree || !hasSubscription || !currentCycle || currentCycle === shownCycle);
             return (
               <div
                 key={plan.key}
@@ -290,7 +326,7 @@ export default function CenterSubscriptionPage() {
                 </ul>
 
                 <div className="mt-auto">
-                  {isCurrent ? (
+                  {isExact ? (
                     <Button variant="outline" className="w-full rounded-full" disabled>
                       Offre actuelle
                     </Button>
@@ -307,12 +343,15 @@ export default function CenterSubscriptionPage() {
                     )
                   ) : hasSubscription ? (
                     <Button
-                      variant="outline"
+                      variant={plan.highlight && !isCurrent ? "default" : "outline"}
                       className="w-full rounded-full"
-                      onClick={handlePortal}
-                      disabled={portalLoading}
+                      onClick={() => setChangeTarget({ plan: plan.key, cycle: shownCycle })}
                     >
-                      Changer d&apos;offre
+                      {isCurrent
+                        ? shownCycle === "yearly"
+                          ? "Passer à l'annuel"
+                          : "Passer au mensuel"
+                        : `Passer à ${plan.label}`}
                     </Button>
                   ) : (
                     <Button
@@ -334,9 +373,23 @@ export default function CenterSubscriptionPage() {
         </div>
         <p className="px-1 text-muted-foreground text-xs">
           Prix hors taxes, TVA 20 % en sus. Paiement sécurisé par Stripe. Sans engagement : résiliable à tout moment,
-          l&apos;offre reste active jusqu&apos;à la fin de la période payée.
+          l&apos;offre reste active jusqu&apos;à la fin de la période payée. Passage à une offre supérieure immédiat (au
+          prorata) ; offre inférieure ou passage au mensuel à la fin de la période payée.
         </p>
       </section>
+
+      <PlanChangeDialog
+        account="center"
+        accountId={center?.id}
+        target={changeTarget}
+        labelOf={(k) => getCenterPlan(k).label}
+        onOpenChange={(o) => !o && setChangeTarget(null)}
+        onDone={handleChanged}
+        onPortal={() => {
+          setChangeTarget(null);
+          handlePortal();
+        }}
+      />
     </div>
   );
 }
