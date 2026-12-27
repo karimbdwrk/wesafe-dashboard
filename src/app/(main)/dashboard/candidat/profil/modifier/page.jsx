@@ -29,6 +29,7 @@ import {
 } from "@/lib/candidate/profile";
 import { formatPhone } from "@/lib/phone";
 import { logActivity } from "@/lib/supabase/activity";
+import { formatInput, formatName } from "@/lib/text-case";
 
 import { FormActions, FormSection, PageHeader, PageSkeleton, ToggleChip } from "../../../_components/space-ui";
 
@@ -110,6 +111,8 @@ export default function EditCandidateProfilePage() {
   if (!form) return <PageSkeleton />;
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // Majuscules automatiques pendant la saisie (src/lib/text-case.js), curseur conservé
+  const setCased = (key, transform) => (e) => formatInput(e, transform, (v) => setForm((f) => ({ ...f, [key]: v })));
   const toggleIn = (key, value) =>
     setForm((f) => ({
       ...f,
@@ -151,8 +154,8 @@ export default function EditCandidateProfilePage() {
         return toast.error("Ce numéro est déjà utilisé par un autre compte.");
       }
       const payload = {
-        firstname: form.firstname.trim(),
-        lastname: form.lastname.trim(),
+        firstname: formatName(form.firstname).trim(),
+        lastname: formatName(form.lastname).trim(),
         gender: form.gender || null,
         birthday: form.birthday || null,
         street: address?.street ?? null,
@@ -205,8 +208,9 @@ export default function EditCandidateProfilePage() {
               <Input
                 id="firstname"
                 autoComplete="given-name"
+                autoCapitalize="words"
                 value={form.firstname}
-                onChange={set("firstname")}
+                onChange={setCased("firstname", formatName)}
                 required
               />
             </div>
@@ -215,8 +219,9 @@ export default function EditCandidateProfilePage() {
               <Input
                 id="lastname"
                 autoComplete="family-name"
+                autoCapitalize="words"
                 value={form.lastname}
-                onChange={set("lastname")}
+                onChange={setCased("lastname", formatName)}
                 required
               />
             </div>

@@ -28,6 +28,7 @@ import { formatPhone } from "@/lib/phone";
 import { companyPath, isPublicCompany } from "@/lib/public-paths";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { capitalizeFirst, capitalizeSentences, formatInput, formatName } from "@/lib/text-case";
 
 import {
   COMPANY_STATUS,
@@ -129,6 +130,8 @@ export default function CompanyPage() {
   const plan = company.subscription_status ?? "standard";
   const contact = [company.email, company.phone, company.city].filter(Boolean);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // Majuscules automatiques pendant la saisie (src/lib/text-case.js), curseur conservé
+  const setCased = (key, transform) => (e) => formatInput(e, transform, (v) => setForm((f) => ({ ...f, [key]: v })));
 
   async function handleSaveInfo(e) {
     e.preventDefault();
@@ -143,13 +146,13 @@ export default function CompanyPage() {
     setSaving(true);
     // companies n'a ni département, ni région, ni coordonnées : une colonne inconnue ferait échouer l'enregistrement
     const payload = {
-      name: form.name.trim(),
+      name: capitalizeFirst(form.name.trim()),
       email: form.email.trim(),
-      description: form.description.trim(),
+      description: capitalizeSentences(form.description.trim()),
       phone: phoneDigits ? (phoneChanged ? mobileForDb(phoneDigits) : company.phone) : null,
       legal_form: form.legal_form || null,
-      legal_representative_lastname: form.legal_representative_lastname.trim() || null,
-      legal_representative_firstname: form.legal_representative_firstname.trim() || null,
+      legal_representative_lastname: formatName(form.legal_representative_lastname).trim() || null,
+      legal_representative_firstname: formatName(form.legal_representative_firstname).trim() || null,
       street: address?.street ?? null,
       postcode: address?.postcode ?? null,
       city: address?.city ?? null,
@@ -260,7 +263,13 @@ export default function CompanyPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="name">Nom de l&apos;entreprise</Label>
-                <Input id="name" value={form.name} onChange={set("name")} required />
+                <Input
+                  id="name"
+                  autoCapitalize="words"
+                  value={form.name}
+                  onChange={setCased("name", capitalizeFirst)}
+                  required
+                />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="email">Email de contact</Label>
@@ -276,7 +285,8 @@ export default function CompanyPage() {
                 id="description"
                 rows={5}
                 value={form.description}
-                onChange={set("description")}
+                autoCapitalize="sentences"
+                onChange={setCased("description", capitalizeSentences)}
                 placeholder="Décrivez votre entreprise, vos activités, votre secteur…"
               />
               {form.description.trim().length < 50 && (
@@ -295,7 +305,8 @@ export default function CompanyPage() {
                   id="legal-lastname"
                   autoComplete="family-name"
                   value={form.legal_representative_lastname}
-                  onChange={set("legal_representative_lastname")}
+                  autoCapitalize="words"
+                  onChange={setCased("legal_representative_lastname", formatName)}
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -304,7 +315,8 @@ export default function CompanyPage() {
                   id="legal-firstname"
                   autoComplete="given-name"
                   value={form.legal_representative_firstname}
-                  onChange={set("legal_representative_firstname")}
+                  autoCapitalize="words"
+                  onChange={setCased("legal_representative_firstname", formatName)}
                 />
               </div>
               <div className="flex flex-col gap-1.5">

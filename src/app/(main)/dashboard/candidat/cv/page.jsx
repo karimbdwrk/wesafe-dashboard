@@ -57,6 +57,7 @@ import {
   totalExperienceMonths,
 } from "@/lib/candidate/profile";
 import { logActivity } from "@/lib/supabase/activity";
+import { capitalizeFirst, capitalizeSentences, formatInput } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
 
 import { PageHeader, PageSkeleton, Pill, Stat } from "../../_components/space-ui";
@@ -115,6 +116,8 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
   }, [open, experience]);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // Majuscules automatiques pendant la saisie (src/lib/text-case.js), curseur conservé
+  const setCased = (key, transform) => (e) => formatInput(e, transform, (v) => setForm((f) => ({ ...f, [key]: v })));
   const today = new Date().toISOString().slice(0, 10);
 
   async function handleSubmit(e) {
@@ -127,7 +130,14 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
     }
     setSaving(true);
     try {
-      await onSave({ ...form, end_date: form.current ? "" : form.end_date });
+      await onSave({
+        ...form,
+        title: capitalizeFirst(form.title),
+        company: capitalizeFirst(form.company),
+        location: capitalizeFirst(form.location),
+        description: capitalizeSentences(form.description),
+        end_date: form.current ? "" : form.end_date,
+      });
       onOpenChange(false);
     } catch (err) {
       toast.error("Impossible d'enregistrer l'expérience.", { description: err?.message });
@@ -149,7 +159,8 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
             <Input
               id="exp-title"
               value={form.title}
-              onChange={set("title")}
+              autoCapitalize="sentences"
+              onChange={setCased("title", capitalizeFirst)}
               placeholder="Agent de sécurité incendie"
               required
             />
@@ -179,11 +190,22 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="exp-company">Entreprise</Label>
-              <Input id="exp-company" value={form.company} onChange={set("company")} />
+              <Input
+                id="exp-company"
+                autoCapitalize="words"
+                value={form.company}
+                onChange={setCased("company", capitalizeFirst)}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="exp-location">Lieu</Label>
-              <Input id="exp-location" value={form.location} onChange={set("location")} placeholder="Paris 8e" />
+              <Input
+                id="exp-location"
+                autoCapitalize="words"
+                value={form.location}
+                onChange={setCased("location", capitalizeFirst)}
+                placeholder="Paris 8e"
+              />
             </div>
           </div>
           <div className="flex items-center gap-2.5">
@@ -227,7 +249,8 @@ function ExperienceDialog({ open, onOpenChange, experience, onSave }) {
               id="exp-description"
               rows={4}
               value={form.description}
-              onChange={set("description")}
+              autoCapitalize="sentences"
+              onChange={setCased("description", capitalizeSentences)}
               placeholder="Rondes, contrôle d'accès, gestion des alarmes…"
             />
           </div>

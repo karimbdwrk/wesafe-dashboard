@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatPhone } from "@/lib/phone";
 import { centerPath } from "@/lib/public-paths";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { capitalizeFirst, capitalizeSentences, formatInput } from "@/lib/text-case";
 import { CENTER_DOCUMENTS, centerBanner, fetchMyCenter, formatNda, formatSiret } from "@/lib/training/center";
 import { CENTER_PLAN_LABELS, CENTER_STATUS, errorMessage } from "@/lib/training/training";
 
@@ -89,6 +90,8 @@ export default function CenterProfilePage() {
   // SIRET et NDA ont servi à la vérification : un centre vérifié passe par le support.
   const identityLocked = center?.status === "verified";
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // Majuscules automatiques pendant la saisie (src/lib/text-case.js), curseur conservé
+  const setCased = (key, transform) => (e) => formatInput(e, transform, (v) => setForm((f) => ({ ...f, [key]: v })));
 
   const dirty = JSON.stringify([form, address]) !== saved;
   const banner = centerBanner(center, documents);
@@ -109,8 +112,8 @@ export default function CenterProfilePage() {
     if (formError) return toast.error(formError);
     setSaving(true);
     const payload = {
-      name: form.name.trim(),
-      description: form.description.trim() || null,
+      name: capitalizeFirst(form.name.trim()),
+      description: capitalizeSentences(form.description.trim()) || null,
       email: form.email.trim() || null,
       phone: form.phone.trim() || null,
       website: form.website.trim() || null,
@@ -220,7 +223,13 @@ export default function CenterProfilePage() {
           >
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="name">Nom du centre</Label>
-              <Input id="name" value={form.name} onChange={set("name")} required />
+              <Input
+                id="name"
+                autoCapitalize="words"
+                value={form.name}
+                onChange={setCased("name", capitalizeFirst)}
+                required
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3">
@@ -231,7 +240,8 @@ export default function CenterProfilePage() {
                 id="description"
                 rows={5}
                 value={form.description}
-                onChange={set("description")}
+                autoCapitalize="sentences"
+                onChange={setCased("description", capitalizeSentences)}
                 placeholder="Votre centre, vos spécialités, vos locaux, vos taux de réussite…"
               />
               {form.description.trim().length < 50 && (
