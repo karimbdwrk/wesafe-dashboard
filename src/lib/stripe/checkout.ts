@@ -4,6 +4,7 @@
 import type Stripe from "stripe";
 
 import { BillingConfigError, vatTaxRateId } from "@/lib/billing/stripe-prices";
+import { frenchInvoices } from "@/lib/stripe/invoice-locale";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -118,6 +119,7 @@ async function billingDefaults(session: Stripe.Checkout.Session, account?: Payin
  * (page de paiement du site), ou lien de la page Stripe.
  */
 export async function checkoutResponse(session: Stripe.Checkout.Session, cancelUrl: string, account?: PayingAccount) {
+  await frenchInvoices(typeof session.customer === "string" ? session.customer : session.customer?.id);
   if (session.ui_mode === "elements" && session.client_secret) {
     const cancel = new URL(cancelUrl);
     return Response.json({

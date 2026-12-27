@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import { creditScheduleOf } from "@/lib/billing/credit-schedule";
 import { COMPANY_PLANS, isPaidCompanyPlanKey, type PaidCompanyPlanKey } from "@/lib/billing/plans";
 import { allCompanyPriceIds, companyPlanFromPrice, resolvePrice } from "@/lib/billing/stripe-prices";
+import { INVOICE_LOCALES } from "@/lib/stripe/invoice-locale";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -59,6 +60,7 @@ export async function ensureCompanyCustomer(companyId: string): Promise<string |
     name: company.name ?? undefined,
     email: company.email ?? undefined,
     metadata: { company_id: companyId },
+    preferred_locales: INVOICE_LOCALES,
   });
   await supabaseAdmin.from("companies").update({ stripe_customer_id: customer.id }).eq("id", companyId);
   return customer.id;

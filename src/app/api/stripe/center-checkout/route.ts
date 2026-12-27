@@ -4,6 +4,7 @@ import { centerPriceId } from "@/lib/billing/stripe-prices";
 import { getAppUrl } from "@/lib/stripe/app-url";
 import { isCenterPlanKey, liveSubscriptions, storedCenterCustomer } from "@/lib/stripe/center-billing";
 import { billingDetails, checkoutError, checkoutPage, checkoutResponse, subscriptionTax } from "@/lib/stripe/checkout";
+import { INVOICE_LOCALES } from "@/lib/stripe/invoice-locale";
 import { stripe } from "@/lib/stripe/stripe";
 import { forbidUnlessOwner, refuseDemoPayment } from "@/lib/supabase/request-auth";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
         name: center.name ?? undefined,
         email: center.email ?? undefined,
         metadata: { center_id: centerId, account_type: "center" },
+        preferred_locales: INVOICE_LOCALES,
       });
       customerId = customer.id;
       const { error: billingError } = await supabaseAdmin

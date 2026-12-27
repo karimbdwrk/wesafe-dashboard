@@ -21,6 +21,7 @@ import {
 } from "@/lib/billing/stripe-prices";
 import { liveSubscriptions, storedCenterCustomer, syncCenterSubscription } from "@/lib/stripe/center-billing";
 import { syncCompanySubscription } from "@/lib/stripe/company-billing";
+import { frenchInvoices } from "@/lib/stripe/invoice-locale";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -284,6 +285,7 @@ export async function confirmPlanChange(
   const targetId = await targetPriceId(account, plan, cycle);
   if (item.price.id === targetId) throw new PlanChangeError("C'est déjà votre offre actuelle.");
   const target = await stripe.prices.retrieve(targetId);
+  await frenchInvoices(customerId);
 
   if (isScheduled(item.price, target)) {
     const vat = await vatTaxRateId();

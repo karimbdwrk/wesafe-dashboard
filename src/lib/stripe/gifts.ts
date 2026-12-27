@@ -11,6 +11,7 @@ import {
   syncCenterSubscription,
 } from "@/lib/stripe/center-billing";
 import { type CompanyPlanKey, companyPlanOf, syncCompanySubscription } from "@/lib/stripe/company-billing";
+import { INVOICE_LOCALES } from "@/lib/stripe/invoice-locale";
 import { stripe } from "@/lib/stripe/stripe";
 import { supabaseAdmin } from "@/lib/supabase/supabaseAdmin";
 
@@ -81,6 +82,7 @@ async function companyCustomer(companyId: string, create: boolean) {
       name: company.name ?? undefined,
       email: company.email ?? undefined,
       metadata: { company_id: companyId },
+      preferred_locales: INVOICE_LOCALES,
     });
     customerId = customer.id;
     await supabaseAdmin.from("companies").update({ stripe_customer_id: customerId }).eq("id", companyId);
@@ -153,6 +155,7 @@ async function centerCustomer(centerId: string, create: boolean) {
       name: center.name ?? undefined,
       email: center.email ?? undefined,
       metadata: { center_id: centerId, account_type: "center" },
+      preferred_locales: INVOICE_LOCALES,
     });
     customerId = customer.id;
     const { error } = await supabaseAdmin
