@@ -112,7 +112,7 @@ export async function syncCompanySubscription(
     // Plus aucun abonnement en cours : la ligne garde la trace de la fin
     await supabaseAdmin
       .from("company_subscriptions")
-      .update({ status: sub.status, updated_at: new Date().toISOString() })
+      .update({ status: sub.status, cancel_at_period_end: false, updated_at: new Date().toISOString() })
       .eq("company_id", companyId)
       .eq("stripe_subscription_id", sub.id);
     return;
@@ -130,6 +130,10 @@ export async function syncCompanySubscription(
     anchor: schedule.anchor,
     current_period_start: schedule.currentPeriodStart,
     current_period_end: schedule.currentPeriodEnd,
+    // Lus par l'app (écran Abonnement, résiliation) : migration 20270208090000 de l'app
+    billing_cycle: cycle,
+    cancel_at_period_end: Boolean(kept.cancel_at_period_end || kept.cancel_at),
+    cancel_at: kept.cancel_at ? new Date(kept.cancel_at * 1000).toISOString() : null,
     updated_at: new Date().toISOString(),
   });
   if (error) console.error("[company-billing] suivi de l'abonnement:", error);
