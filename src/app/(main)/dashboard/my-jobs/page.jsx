@@ -29,7 +29,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ht } from "@/lib/billing/format";
 import { awaitPayment, paymentRecorded, takePaymentStart } from "@/lib/billing/payment-return";
 import { SPONSORSHIP } from "@/lib/billing/plans";
@@ -49,7 +48,7 @@ import {
   LM_PILL,
   STATUS_CONFIG,
 } from "../_components/job-details";
-import { JobForm } from "./_components/job-form";
+import { JobFormDialog } from "./_components/job-form";
 
 const JOBS_PER_PAGE = 20;
 /** Sponsoring : prix HT de la grille (src/lib/billing/plans.ts). */
@@ -575,28 +574,17 @@ export default function CompanyJobsPage() {
         </>
       )}
 
-      {/* Create / Edit Sheet */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl p-4">
-          <SheetHeader className="pb-4">
-            <SheetTitle>{editingJob ? "Modifier l'offre" : "Nouvelle offre d'emploi"}</SheetTitle>
-            <SheetDescription>
-              {editingJob
-                ? "Modifiez les informations de cette offre."
-                : "Remplissez le formulaire pour publier une nouvelle offre."}
-            </SheetDescription>
-          </SheetHeader>
-          <JobForm
-            companyId={companyId}
-            initialData={editingJob}
-            lastMinuteCredits={lastMinuteCredits}
-            onCreditsUsed={() => setLastMinuteCredits((c) => Math.max(0, c - 1))}
-            onSaved={handleSaved}
-            onCancel={() => setSheetOpen(false)}
-            onCheckout={startCheckout}
-          />
-        </SheetContent>
-      </Sheet>
+      {/* Création / modification : grande modale (plein écran sur mobile) */}
+      <JobFormDialog
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        companyId={companyId}
+        initialData={editingJob}
+        lastMinuteCredits={lastMinuteCredits}
+        onCreditsUsed={() => setLastMinuteCredits((c) => Math.max(0, c - 1))}
+        onSaved={handleSaved}
+        onCheckout={startCheckout}
+      />
 
       {/* Sponsoring Dialog */}
       <AlertDialog open={!!sponsoringJob} onOpenChange={(open) => !open && setSponsoringJob(null)}>
