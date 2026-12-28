@@ -2,7 +2,8 @@
  * Durée de validité d'une offre côté site (listes publiques, sitemap, JSON-LD
  * JobPosting, page /jobs/[id]). Règle unique, côté site seulement (l'app garde
  * ses propres listes) :
- *  - fin = date de fin, sinon dernière vacation, sinon publication + 30 jours ;
+ *  - fin = date de fin, sinon dernière vacation, sinon dernière mise en ligne
+ *    (`last_published_at`, migration 20270209090000 de l'app ; à défaut création) + 30 jours ;
  *  - une Last Minute sort des listes avec `is_listed` (règle en base,
  *    migration 20270115090000 de l'app).
  * Une offre expirée reste lisible par lien direct (bandeau, noindex), mais
@@ -40,9 +41,10 @@ export function jobValidThrough(job) {
     .at(-1);
   if (lastVacation) return lastVacation.slice(0, 10);
 
-  const created = job?.created_at ? new Date(job.created_at) : null;
-  if (!created || Number.isNaN(created.getTime())) return null;
-  return parisDate(new Date(created.getTime() + JOB_VALIDITY_DAYS * 86_400_000));
+  const publishedAt = job?.last_published_at ?? job?.created_at;
+  const published = publishedAt ? new Date(publishedAt) : null;
+  if (!published || Number.isNaN(published.getTime())) return null;
+  return parisDate(new Date(published.getTime() + JOB_VALIDITY_DAYS * 86_400_000));
 }
 
 /** Offre expirée : Last Minute périmée (is_listed = false) ou dernier jour de validité passé. */

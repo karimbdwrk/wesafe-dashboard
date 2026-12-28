@@ -66,7 +66,8 @@ create table public.jobs (
 	"isLastMinute" boolean not null default false,
 	start_date date,
 	sponsorship_date date,
-	created_at timestamptz not null default now()
+	created_at timestamptz not null default now(),
+	updated_at timestamptz
 );
 
 create table public.training_centers (

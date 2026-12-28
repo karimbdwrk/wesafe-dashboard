@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Briefcase, CalendarDays, MapPin, Pencil, Plus, Sparkles } from "lucide-react";
+import { Briefcase, CalendarDays, MapPin, Pencil, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -49,6 +49,7 @@ import {
   STATUS_CONFIG,
 } from "../_components/job-details";
 import { JobFormDialog } from "./_components/job-form";
+import { JobStatusDialog } from "./_components/status-dialog";
 
 const JOBS_PER_PAGE = 20;
 /** Sponsoring : prix HT de la grille (src/lib/billing/plans.ts). */
@@ -94,7 +95,12 @@ function JobDetail({ job, onEdit, onToggleStatus, onDelete, onSponsor }) {
             <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
             Modifier
           </Button>
-          {job.status !== "archived" && (
+          {job.status === "archived" ? (
+            <Button size="sm" className="rounded-full" onClick={() => onToggleStatus(job)}>
+              <RotateCcw className="mr-1.5 size-3.5" aria-hidden="true" />
+              Remettre en ligne
+            </Button>
+          ) : (
             <Button
               size="sm"
               variant={job.status === "draft" ? "default" : "outline"}
@@ -151,6 +157,9 @@ export default function CompanyJobsPage() {
   // Offre à sponsoriser dès le chargement (?sponsor=<id>, lien de l'app mobile)
   const pendingSponsorRef = useRef(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  // Archivage / remise en ligne en attente de confirmation : { type, job }
+  const [statusAction, setStatusAction] = useState(null);
+  const [statusBusy, setStatusBusy] = useState(false);
   const [sponsoringJob, setSponsoringJob] = useState(null);
   const paymentReturnRef = useRef(false);
   const aliveRef = useRef(true);
@@ -346,25 +355,73 @@ export default function CompanyJobsPage() {
     toast.success("Offre supprimée.");
   }
 
-  async function handleToggleStatus(job) {
-    const newStatus = job.status === "published" ? "archived" : "published";
-    const updated = { ...job, status: newStatus };
-    const { error } = await supabase.from("jobs").update({ status: newStatus }).eq("id", job.id);
+  /** Archiver et remettre en ligne passent par une confirmation (coût annoncé) ; publier un brouillon, non. */
+  function handleToggleStatus(job) {
+    if (job.status === "published") setStatusAction({ type: "archive", job });
+    else if (job.status === "archived") setStatusAction({ type: "republish", job });
+    else changeStatus(job, "published");
+  }
+
+  async function refreshCredits() {
+    if (!companyId) return;
+    const { data } = await supabase.from("companies").select("last_minute_credits").eq("id", companyId).maybeSingle();
+    if (data) setLastMinuteCredits(data.last_minute_credits ?? 0);
+  }
+
+  async function changeStatus(job, newStatus) {
+    const { data, error } = await supabase
+      .from("jobs")
+      .update({ status: newStatus })
+      .eq("id", job.id)
+      .select("*")
+      .maybeSingle();
     if (error) {
-      // Refus métier de la base (ex. Last Minute sans crédit à la publication)
+      // Refus métier de la base (quota atteint, Last Minute sans crédit ou date passée…)
       toast.error(
         error.code === "P0001" && error.message ? error.message : "Impossible de modifier le statut de cette offre.",
       );
-      return;
+      return false;
     }
+    const updated = data ?? { ...job, status: newStatus };
     setJobs((prev) => prev.map((j) => (j.id === job.id ? updated : j)));
     if (selectedJob?.id === job.id) setSelectedJob(updated);
     logActivity(companyId, newStatus === "published" ? "job_publish" : "job_archive", {
       jobId: job.id,
       jobTitle: job.title,
     });
-    toast.success(newStatus === "published" ? "Offre publiée." : "Offre archivée.");
+    const republished = job.status === "archived" && newStatus === "published";
+    toast.success(
+      newStatus === "published" ? (republished ? "Offre remise en ligne." : "Offre publiée.") : "Offre archivée.",
+    );
     refreshQuota();
+    if (job.isLastMinute && newStatus === "published") refreshCredits();
+    return true;
+  }
+
+  async function confirmStatusAction(action) {
+    setStatusBusy(true);
+    const ok = await changeStatus(action.job, action.type === "archive" ? "archived" : "published");
+    setStatusBusy(false);
+    if (ok) setStatusAction(null);
+  }
+
+  /** Last Minute archivée sans crédit : 1 crédit payé à l'unité, le webhook remet l'offre en ligne. */
+  async function payLastMinuteRepublish(job) {
+    setStatusBusy(true);
+    const opened = await startCheckout(
+      "/api/stripe/create-lastminute-oneshot",
+      { companyId, jobId: job.id },
+      { title: "Remettre en ligne votre offre Last Minute" },
+    );
+    setStatusBusy(false);
+    if (opened) setStatusAction(null);
+  }
+
+  /** Last Minute dont la date est passée : modification des dates, remise en ligne à l'enregistrement. */
+  function editBeforeRepublish(job) {
+    setStatusAction(null);
+    setEditingJob({ ...job, status: "published" });
+    setSheetOpen(true);
   }
 
   /** Ouverture depuis l'app : formulaire de sponsoring si l'offre s'y prête. */
@@ -584,6 +641,17 @@ export default function CompanyJobsPage() {
         onCreditsUsed={() => setLastMinuteCredits((c) => Math.max(0, c - 1))}
         onSaved={handleSaved}
         onCheckout={startCheckout}
+      />
+
+      <JobStatusDialog
+        action={statusAction}
+        onClose={() => setStatusAction(null)}
+        quota={jobQuota}
+        credits={lastMinuteCredits}
+        busy={statusBusy}
+        onConfirm={confirmStatusAction}
+        onPayLastMinute={payLastMinuteRepublish}
+        onEditFirst={editBeforeRepublish}
       />
 
       {/* Sponsoring Dialog */}
