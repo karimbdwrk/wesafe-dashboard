@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { BookOpen, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +28,8 @@ import {
   upcomingSessions,
 } from "@/lib/training/catalog";
 
+import { TrainingFormDialog } from "./_components/training-form";
+
 const FILTERS = [
   { key: "published", label: "Publiées" },
   { key: "draft", label: "Brouillons" },
@@ -40,6 +42,16 @@ export default function CenterTrainingsPage() {
   const [visibility, setVisibility] = useState({});
   const [labels, setLabels] = useState({});
   const [filter, setFilter] = useState("published");
+  const [formOpen, setFormOpen] = useState(false);
+  const router = useRouter();
+
+  // ?nouvelle=1 (accueil du centre, ancienne page /nouvelle) : ouvre directement la modale
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("nouvelle") !== "1") return;
+    setFormOpen(true);
+    router.replace("/dashboard/centre/formations", { scroll: false });
+  }, [router]);
 
   useEffect(() => {
     async function load() {
@@ -71,11 +83,9 @@ export default function CenterTrainingsPage() {
   const visible = trainings.filter((t) => t.status === filter);
 
   const newButton = (
-    <Button asChild className="rounded-full">
-      <Link href="/dashboard/centre/formations/nouvelle">
-        <Plus className="mr-1 size-4" aria-hidden="true" />
-        Nouvelle formation
-      </Link>
+    <Button className="rounded-full" onClick={() => setFormOpen(true)}>
+      <Plus className="mr-1 size-4" aria-hidden="true" />
+      Nouvelle formation
     </Button>
   );
 
@@ -130,6 +140,13 @@ export default function CenterTrainingsPage() {
           })}
         </ListGroup>
       )}
+
+      <TrainingFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        // Brouillon créé : fiche de la formation, prête pour sa première session
+        onSaved={(id) => router.push(`/dashboard/centre/formations/${id}?session=1`)}
+      />
     </div>
   );
 }

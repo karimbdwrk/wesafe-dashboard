@@ -64,6 +64,7 @@ import { documentLabel, formatDate } from "@/lib/training/training";
 
 import { useConfirm } from "../../_components/confirm-dialog";
 import { SessionDialog } from "../_components/session-dialog";
+import { TrainingFormDialog } from "../_components/training-form";
 
 function InfoRow({ label, children }) {
   return (
@@ -140,6 +141,7 @@ export default function CenterTrainingPage() {
   const [verifiedIds, setVerifiedIds] = useState(new Set());
   const [busy, setBusy] = useState(false);
   const [sessionDialog, setSessionDialog] = useState({ open: false, session: null });
+  const [editOpen, setEditOpen] = useState(false);
   const [openSessionId, setOpenSessionId] = useState(null);
   const [attendees, setAttendees] = useState({});
 
@@ -177,6 +179,16 @@ export default function CenterTrainingPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // ?modifier=1 (ancienne page /modifier) ou ?session=1 (brouillon tout juste créé) : ouvre la bonne modale
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("modifier") === "1" ? "edit" : params.get("session") === "1" ? "session" : null;
+    if (!action) return;
+    if (action === "edit") setEditOpen(true);
+    else setSessionDialog({ open: true, session: null });
+    router.replace(`/dashboard/centre/formations/${id}`, { scroll: false });
+  }, [id, router]);
 
   if (!training) return <PageSkeleton />;
 
@@ -365,11 +377,9 @@ export default function CenterTrainingPage() {
         description={category?.label ?? training.category_code}
         actions={
           <>
-            <Button variant="outline" size="sm" className="rounded-full" asChild>
-              <Link href={`/dashboard/centre/formations/${id}/modifier`}>
-                <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
-                Modifier
-              </Link>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={() => setEditOpen(true)}>
+              <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
+              Modifier
             </Button>
             {training.status === "draft" && (
               <Button size="sm" className="rounded-full" onClick={publish} disabled={busy || !centerVerified}>
@@ -655,6 +665,8 @@ export default function CenterTrainingPage() {
           )
         )}
       </Surface>
+
+      <TrainingFormDialog open={editOpen} onOpenChange={setEditOpen} trainingId={id} onSaved={() => load()} />
 
       <SessionDialog
         open={sessionDialog.open}

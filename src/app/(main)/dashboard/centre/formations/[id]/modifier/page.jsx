@@ -1,10 +1,15 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useEffect } from "react";
 
-import { TrainingForm } from "../../_components/training-form";
+import { useParams, useRouter } from "next/navigation";
 
+import { PageSkeleton } from "@/app/(main)/dashboard/_components/space-ui";
+
+/** Ancienne page de modification : le formulaire s'ouvre désormais en modale sur la fiche. */
 export default function EditTrainingPage() {
   const { id } = useParams();
-  return <TrainingForm trainingId={id} />;
+  const router = useRouter();
+  useEffect(() => router.replace(`/dashboard/centre/formations/${id}?modifier=1`), [id, router]);
+  return <PageSkeleton />;
 }

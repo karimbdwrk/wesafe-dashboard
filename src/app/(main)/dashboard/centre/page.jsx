@@ -198,7 +198,7 @@ export default function CenterHomePage() {
         </div>
         {verified && (
           <Button asChild className="shrink-0 rounded-full">
-            <Link href="/dashboard/centre/formations/nouvelle">
+            <Link href="/dashboard/centre/formations?nouvelle=1">
               <Plus className="mr-1.5 size-4" aria-hidden="true" />
               Nouvelle formation
             </Link>
