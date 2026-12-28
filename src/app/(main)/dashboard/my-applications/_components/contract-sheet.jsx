@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Check, ChevronLeft, ChevronRight, Info, MapPin, Plus, Send, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Info, MapPin, Plus, Send, Trash2, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { toast } from "sonner";
 
@@ -19,9 +19,9 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,10 +29,13 @@ import { departements } from "@/constants/departements";
 import { regions } from "@/constants/regions";
 import { logActivity } from "@/lib/supabase/activity";
 import { supabase } from "@/lib/supabase/supabaseClient";
+import { capitalizeFirst, capitalizeSentences, formatInput } from "@/lib/text-case";
 import { cn } from "@/lib/utils";
 
 /*
- * Panneau de génération d'un contrat (entreprise), en 5 étapes.
+ * Génération d'un contrat (entreprise), en 5 étapes comme dans l'app
+ * (wesafe-app/app/contractgeneration.jsx), dans une grande modale : étapes et
+ * aperçu du contrat à gauche sur ordinateur, plein écran sur mobile.
  * Principes : sections groupées façon réglages iOS, erreurs sous le champ,
  * étapes cliquables, transition orientée (avancer / reculer) par spring sans
  * rebond, et aucune saisie perdue à la fermeture.
@@ -40,7 +43,13 @@ import { cn } from "@/lib/utils";
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 
-const CONTRACT_STEPS = ["Informations", "Poste & lieu", "Rémunération", "Clauses", "Récapitulatif"];
+const CONTRACT_STEPS = [
+  { title: "Informations du contrat", short: "Informations", hint: "Type de contrat, dates et planning" },
+  { title: "Poste et lieu de travail", short: "Poste et lieu", hint: "Intitulé, missions et adresse" },
+  { title: "Rémunération", short: "Rémunération", hint: "Taux horaire, indemnités et majorations" },
+  { title: "Clauses et équipement", short: "Clauses", hint: "Équipement, période d'essai, clauses" },
+  { title: "Récapitulatif", short: "Récapitulatif", hint: "Relisez le contrat avant de l'envoyer" },
+];
 const CONTRACT_TYPES = ["CDI", "CDD", "CDD Vacations"];
 const WEEK_DAYS_LIST = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const CDD_REASON_CODES = [
@@ -227,56 +236,62 @@ function Suggestions({ items, onPick, renderItem }) {
   );
 }
 
-/** Étapes nommées : les étapes passées et la suivante validée sont cliquables. */
-function Stepper({ step, onGoTo }) {
+/** Liste des étapes (ordinateur) : étape en cours surlignée, étapes complétées cochées. */
+function StepRail({ step, isDone, onGoTo }) {
   return (
-    <nav aria-label="Étapes du contrat" className="flex items-center gap-1.5">
-      {CONTRACT_STEPS.map((label, i) => {
-        const n = i + 1;
-        const done = n < step;
-        const current = n === step;
-        return (
-          <div
-            key={label}
-            className={cn("flex min-w-0 items-center gap-1.5", i < CONTRACT_STEPS.length - 1 && "flex-1")}
-          >
-            <button
-              type="button"
-              onClick={() => onGoTo(n)}
-              aria-current={current ? "step" : undefined}
-              aria-label={`Étape ${n} : ${label}`}
-              className="group flex min-w-0 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-70 active:duration-0"
-            >
-              <span
+    <nav aria-label="Étapes du contrat">
+      <ol className="flex flex-col gap-1">
+        {CONTRACT_STEPS.map((s, i) => {
+          const n = i + 1;
+          const current = n === step;
+          const done = isDone(n);
+          return (
+            <li key={s.title}>
+              <button
+                type="button"
+                onClick={() => onGoTo(n)}
+                aria-current={current ? "step" : undefined}
                 className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full font-semibold text-xs tabular-nums transition-colors",
-                  done && "bg-primary text-primary-foreground",
-                  current && "bg-primary/10 text-primary ring-1 ring-primary",
-                  !done && !current && "bg-muted text-muted-foreground group-hover:bg-muted/70",
+                  "relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 active:opacity-70 active:duration-0",
+                  current ? "text-foreground" : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                 )}
               >
-                {done ? <Check className="size-3.5" strokeWidth={3} /> : n}
-              </span>
-              <span
-                className={cn(
-                  "truncate text-xs",
-                  current ? "font-semibold text-foreground" : "hidden text-muted-foreground sm:inline",
+                {current && (
+                  <motion.span
+                    layoutId="contract-step"
+                    transition={SPRING}
+                    className="absolute inset-0 rounded-xl bg-background shadow-sm ring-1 ring-black/5 dark:bg-accent dark:ring-white/10"
+                    aria-hidden="true"
+                  />
                 )}
-              >
-                {label}
-              </span>
-            </button>
-            {i < CONTRACT_STEPS.length - 1 && (
-              <span className={cn("h-px min-w-3 flex-1", done ? "bg-primary/60" : "bg-border")} aria-hidden="true" />
-            )}
-          </div>
-        );
-      })}
+                <span
+                  className={cn(
+                    "relative grid size-6 shrink-0 place-items-center rounded-full font-semibold text-xs tabular-nums",
+                    current
+                      ? "bg-primary text-primary-foreground"
+                      : done
+                        ? "bg-primary/15 text-primary"
+                        : "bg-foreground/5",
+                  )}
+                  aria-hidden="true"
+                >
+                  {done ? <Check className="size-3.5" strokeWidth={3} /> : n}
+                </span>
+                <span className="relative min-w-0">
+                  <span className="block truncate font-medium text-sm">{s.short}</span>
+                  <span className="block truncate text-xs opacity-80">{s.hint}</span>
+                </span>
+                {done && <span className="sr-only"> (complétée)</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </nav>
   );
 }
 
-// ─── Panneau ─────────────────────────────────────────────────────────────────
+// ─── Modale ─────────────────────────────────────────────────────────────────
 
 export function ContractSheet({ open, onClose, application, companyId, onContractSaved }) {
   const [step, setStep] = useState(1);
@@ -287,6 +302,7 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
   const [form, setForm] = useState(INITIAL_CONTRACT_FORM);
   const [errors, setErrors] = useState({});
   const [confirmClose, setConfirmClose] = useState(false);
+  const [maxStep, setMaxStep] = useState(1);
 
   const [singleAddressQuery, setSingleAddressQuery] = useState("");
   const [singleAddressResults, setSingleAddressResults] = useState([]);
@@ -304,6 +320,7 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
     if (!open || !application) return;
 
     setStep(1);
+    setMaxStep(1);
     setDirection(1);
     setErrors({});
     setConfirmClose(false);
@@ -345,6 +362,7 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
       if (existing) {
         setExistingContractId(existing.id);
         setExistingContractStatus(existing.status);
+        setMaxStep(CONTRACT_STEPS.length);
         const c = existing;
         const schedule = c.schedule || {};
         const wLocType = c.work_location_type || "single";
@@ -520,6 +538,8 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
       if (form.contract_type && form.contract_type !== "CDD Vacations" && !form.start_date)
         e.start_date = "La date de début est obligatoire.";
       if (form.contract_type === "CDD" && !form.end_date) e.end_date = "La date de fin est obligatoire pour un CDD.";
+      else if (form.contract_type === "CDD" && form.start_date && form.end_date < form.start_date)
+        e.end_date = "La date de fin est avant la date de début.";
       if (["CDD", "CDD Vacations"].includes(form.contract_type) && !form.cdd_reason_code)
         e.cdd_reason_code = "Le motif de recours est obligatoire pour un CDD.";
       if (!form.total_hours?.trim()) e.total_hours = "Le nombre d'heures est obligatoire.";
@@ -563,6 +583,7 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
           if (n !== step) {
             setDirection(1);
             setStep(n);
+            setMaxStep((m) => Math.max(m, n));
           }
           showErrors(stepErrors);
           return;
@@ -572,6 +593,7 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
     setErrors({});
     setDirection(target > step ? 1 : -1);
     setStep(target);
+    setMaxStep((m) => Math.max(m, target));
     if (contentRef.current) contentRef.current.scrollTop = 0;
   }
 
@@ -582,7 +604,7 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
       const payload = {
         contract_type: form.contract_type,
         cdd_reason_code: form.cdd_reason_code || null,
-        contract_reason: form.contract_reason || null,
+        contract_reason: capitalizeSentences(form.contract_reason.trim()) || null,
         start_date: formatDateISO(form.start_date),
         end_date: formatDateISO(form.end_date),
         total_hours: form.total_hours ? parseFloat(form.total_hours) : null,
@@ -597,8 +619,8 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
             : form.work_location,
         work_location_type: form.work_location_type,
         work_location_name: form.work_location_name || null,
-        job_title: form.job_title,
-        job_description: form.job_description || null,
+        job_title: capitalizeFirst(form.job_title.trim()),
+        job_description: capitalizeSentences(form.job_description.trim()) || null,
         hourly_rate: form.hourly_rate ? parseFloat(form.hourly_rate) : null,
         overtime_rate: form.overtime_rate ? parseFloat(form.overtime_rate) : null,
         meal_bonus: form.meal_bonus ? parseFloat(form.meal_bonus) : null,
@@ -610,9 +632,9 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
         is_sunday: form.is_sunday,
         is_holiday: form.is_holiday,
         equipment_provided: form.equipment_provided,
-        equipment_details: form.equipment_details || null,
-        trial_period: form.trial_period || null,
-        custom_clauses: form.custom_clauses || null,
+        equipment_details: capitalizeSentences(form.equipment_details.trim()) || null,
+        trial_period: capitalizeFirst(form.trial_period.trim()) || null,
+        custom_clauses: capitalizeSentences(form.custom_clauses.trim()) || null,
         status,
       };
 
@@ -811,7 +833,8 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
             <Field label="Précisions" hint="Facultatif. Ex : remplacement de M. Dupont en congé maladie.">
               <Textarea
                 value={form.contract_reason}
-                onChange={(e) => update("contract_reason", e.target.value)}
+                autoCapitalize="sentences"
+                onChange={(e) => formatInput(e, capitalizeSentences, (v) => update("contract_reason", v))}
                 rows={2}
               />
             </Field>
@@ -929,7 +952,8 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
             <Input
               placeholder="Ex : Agent de sécurité SSIAP 1"
               value={form.job_title}
-              onChange={(e) => update("job_title", e.target.value)}
+              autoCapitalize="sentences"
+              onChange={(e) => formatInput(e, capitalizeFirst, (v) => update("job_title", v))}
               aria-invalid={!!errors.job_title || undefined}
             />
           </Field>
@@ -943,7 +967,8 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
             <Textarea
               placeholder="Détaillez les missions et responsabilités du poste…"
               value={form.job_description}
-              onChange={(e) => update("job_description", e.target.value)}
+              autoCapitalize="sentences"
+              onChange={(e) => formatInput(e, capitalizeSentences, (v) => update("job_description", v))}
               rows={6}
               aria-invalid={!!errors.job_description || undefined}
             />
@@ -952,7 +977,11 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
 
         <Group title="Lieu de travail">
           <Field label="Nom du lieu" hint="Facultatif. Ex : Centre commercial Qwartz.">
-            <Input value={form.work_location_name} onChange={(e) => update("work_location_name", e.target.value)} />
+            <Input
+              value={form.work_location_name}
+              autoCapitalize="words"
+              onChange={(e) => formatInput(e, capitalizeFirst, (v) => update("work_location_name", v))}
+            />
           </Field>
           <Field label="Adresse" required field="work_location" error={errors.work_location}>
             <ChoicePills
@@ -1217,7 +1246,8 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
             <Textarea
               placeholder="Ex : tenue de travail, badge, équipements de protection…"
               value={form.equipment_details}
-              onChange={(e) => update("equipment_details", e.target.value)}
+              autoCapitalize="sentences"
+              onChange={(e) => formatInput(e, capitalizeSentences, (v) => update("equipment_details", v))}
               rows={3}
               aria-label="Détails de l'équipement"
             />
@@ -1226,10 +1256,19 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
 
         <Group title="Conditions">
           <Field label="Période d'essai" hint="Facultatif. Ex : 1 mois renouvelable une fois.">
-            <Input value={form.trial_period} onChange={(e) => update("trial_period", e.target.value)} />
+            <Input
+              value={form.trial_period}
+              autoCapitalize="sentences"
+              onChange={(e) => formatInput(e, capitalizeFirst, (v) => update("trial_period", v))}
+            />
           </Field>
           <Field label="Clauses particulières" hint="Facultatif. Toute clause spécifique à ce contrat.">
-            <Textarea value={form.custom_clauses} onChange={(e) => update("custom_clauses", e.target.value)} rows={5} />
+            <Textarea
+              value={form.custom_clauses}
+              autoCapitalize="sentences"
+              onChange={(e) => formatInput(e, capitalizeSentences, (v) => update("custom_clauses", v))}
+              rows={5}
+            />
           </Field>
         </Group>
       </>
@@ -1347,83 +1386,225 @@ export function ContractSheet({ open, onClose, application, companyId, onContrac
   const isLastStep = step === CONTRACT_STEPS.length;
   const canSaveDraft = existingContractStatus !== "published";
 
+  const isDone = (n) => n !== step && n <= maxStep && Object.keys(validateStep(n)).length === 0;
+  const current = CONTRACT_STEPS[step - 1];
+  const title = existingContractId ? "Modifier le contrat" : "Générer un contrat";
+  const estimateTotal = rateNum > 0 && hoursNum > 0 ? rateNum * hoursNum : null;
+  const locationPreview =
+    form.work_location_type === "multiple"
+      ? form.work_locations.filter((a) => a.trim()).length > 1
+        ? `${form.work_locations.filter((a) => a.trim()).length} adresses`
+        : form.work_locations.find((a) => a.trim())
+      : form.work_location;
+  // Aperçu du contrat, rempli au fil de la saisie (colonne de gauche)
+  const preview = [
+    ["Contrat", form.contract_type],
+    ["Poste", form.job_title.trim()],
+    ["Lieu", form.work_location_name.trim() || locationPreview],
+    ["Heures", hoursNum > 0 ? `${hoursFmt.format(hoursNum)} h${isCdi ? " par mois" : ""}` : null],
+    ["Taux", rateNum > 0 ? `${String(form.hourly_rate).replace(".", ",")} € brut / h` : null],
+  ].filter(([, v]) => v);
+
   return (
     <MotionConfig reducedMotion="user">
-      <Sheet open={open} onOpenChange={(v) => !v && requestClose()}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
-          <SheetHeader className="shrink-0 gap-4 border-border/60 border-b px-6 pt-5 pb-4">
-            <div className="flex items-center gap-3 pr-8">
-              <Avatar className="size-10 border">
-                <AvatarImage src={candidate?.avatar_url} alt="" />
-                <AvatarFallback className="text-sm">{initials}</AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                <SheetTitle className="font-semibold text-[1.0625rem] tracking-[-0.01em]">
-                  {existingContractId ? "Modifier le contrat" : "Générer un contrat"}
-                </SheetTitle>
-                <SheetDescription className="truncate text-sm">
-                  {candidateName}
-                  {application?.jobs?.title ? ` · ${application.jobs.title}` : ""}
-                </SheetDescription>
+      <Dialog open={open} onOpenChange={(v) => !v && requestClose()}>
+        <DialogContent
+          showCloseButton={false}
+          className="flex h-dvh max-h-dvh w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[min(880px,calc(100dvh-3rem))] sm:max-w-[min(1080px,calc(100vw-3rem))] sm:rounded-2xl sm:border sm:border-border/60 sm:shadow-2xl"
+        >
+          <form
+            className="flex h-full min-h-0 flex-col md:flex-row"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              // Entrée dans un champ : étape suivante ; l'envoi reste un choix explicite
+              if (!isLastStep) goTo(step + 1);
+            }}
+          >
+            {/* ── Candidat, étapes et aperçu (ordinateur) ─────────────────── */}
+            <aside className="hidden w-64 shrink-0 flex-col gap-6 overflow-y-auto border-border/60 border-r bg-muted/40 p-5 md:flex lg:w-72">
+              <div className="flex items-center gap-3">
+                <Avatar className="size-11 border">
+                  <AvatarImage src={candidate?.avatar_url} alt="" />
+                  <AvatarFallback className="text-sm">{initials}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-[0.9375rem] tracking-[-0.01em]">{candidateName}</p>
+                  <p className="truncate text-muted-foreground text-xs">
+                    {application?.jobs?.title ?? "Contrat de mission"}
+                  </p>
+                </div>
               </div>
-            </div>
-            <Stepper step={step} onGoTo={goTo} />
-          </SheetHeader>
+              <StepRail step={step} isDone={isDone} onGoTo={goTo} />
+              {preview.length > 0 && (
+                <section aria-label="Aperçu du contrat" className="mt-auto flex flex-col gap-2">
+                  <h3 className="px-1 font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
+                    Aperçu
+                  </h3>
+                  <dl className="flex flex-col gap-1.5 rounded-2xl border border-border/60 bg-background/70 p-3.5 text-xs">
+                    {preview.map(([label, value]) => (
+                      <div key={label} className="flex justify-between gap-3">
+                        <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                        <dd className="truncate text-right font-medium">{value}</dd>
+                      </div>
+                    ))}
+                    {estimateTotal && (
+                      <div className="mt-1 flex justify-between gap-3 border-border/60 border-t pt-2">
+                        <dt className="shrink-0 text-muted-foreground">{isCdi ? "Par mois" : "Mission"}</dt>
+                        <dd className="font-semibold text-primary tabular-nums">
+                          ≈ {euros.format(estimateTotal)} brut
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </section>
+              )}
+            </aside>
 
-          <div ref={contentRef} className="relative flex-1 overflow-y-auto overflow-x-hidden">
-            <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-              <motion.div
-                key={step}
-                custom={direction}
-                variants={STEP_VARIANTS}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={SPRING}
-                className="flex flex-col gap-6 p-6"
-              >
-                <h2 className="sr-only">{CONTRACT_STEPS[step - 1]}</h2>
-                {step === 1 && renderStep1()}
-                {step === 2 && renderStep2()}
-                {step === 3 && renderStep3()}
-                {step === 4 && renderStep4()}
-                {step === 5 && renderStep5()}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <div className="flex shrink-0 items-center justify-between gap-3 border-border/60 border-t bg-background px-6 py-4">
-            <Button variant="ghost" onClick={step === 1 ? requestClose : () => goTo(step - 1)} disabled={!!submitting}>
-              {step > 1 && <ChevronLeft className="size-4" />}
-              {step === 1 ? "Annuler" : "Précédent"}
-            </Button>
-
-            {!isLastStep ? (
-              <Button onClick={() => goTo(step + 1)}>
-                Continuer
-                <ChevronRight className="size-4" />
-              </Button>
-            ) : (
-              <div className="flex gap-2">
-                {canSaveDraft && (
-                  <Button variant="outline" onClick={() => handleSubmit("draft")} disabled={!!submitting}>
-                    {submitting === "draft" && <Spinner />}
-                    {submitting === "draft" ? "Enregistrement…" : "Enregistrer le brouillon"}
+            {/* ── Étape en cours ──────────────────────────────────────────── */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <header className="flex shrink-0 flex-col gap-3 border-border/60 border-b px-5 pt-5 pb-4 sm:px-8 sm:pt-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[0.8125rem] text-muted-foreground">
+                      Étape {step} sur {CONTRACT_STEPS.length}
+                      <span className="hidden md:inline"> · {title}</span>
+                    </p>
+                    <DialogTitle className="mt-0.5 font-bold text-[1.375rem] leading-tight tracking-[-0.02em]">
+                      {current.title}
+                    </DialogTitle>
+                    <DialogDescription className="mt-1 truncate text-[0.9375rem]">
+                      <span className="md:hidden">
+                        {candidateName}
+                        {application?.jobs?.title ? ` · ${application.jobs.title}` : ""}
+                      </span>
+                      <span className="hidden md:inline">{current.hint}</span>
+                    </DialogDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="-mr-2 shrink-0 rounded-full"
+                    onClick={requestClose}
+                    disabled={!!submitting}
+                    aria-label="Fermer"
+                  >
+                    <X className="size-5" aria-hidden="true" />
                   </Button>
-                )}
-                <Button onClick={() => handleSubmit("published")} disabled={!!submitting}>
-                  {submitting === "published" ? <Spinner /> : <Send className="size-4" />}
-                  {submitting === "published"
-                    ? "Envoi…"
-                    : existingContractStatus === "published"
-                      ? "Mettre à jour le contrat"
-                      : "Envoyer au candidat"}
-                </Button>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Progression"
+                  aria-valuemin={1}
+                  aria-valuemax={CONTRACT_STEPS.length}
+                  aria-valuenow={step}
+                  className="flex gap-1.5"
+                >
+                  {CONTRACT_STEPS.map((s, i) => (
+                    <button
+                      key={s.title}
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => goTo(i + 1)}
+                      aria-label={`Étape ${i + 1} : ${s.short}`}
+                      className="h-4 flex-1 cursor-pointer py-1.5 md:cursor-default"
+                    >
+                      <span className="block h-1 overflow-hidden rounded-full bg-foreground/10">
+                        <motion.span
+                          className="block h-full origin-left rounded-full bg-primary"
+                          initial={false}
+                          animate={{ scaleX: i < step ? 1 : 0 }}
+                          transition={SPRING}
+                        />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </header>
+
+              <div
+                ref={contentRef}
+                className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
+              >
+                <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+                  <motion.div
+                    key={step}
+                    custom={direction}
+                    variants={STEP_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={SPRING}
+                    className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-6 sm:px-8"
+                  >
+                    {step === 1 && renderStep1()}
+                    {step === 2 && renderStep2()}
+                    {step === 3 && renderStep3()}
+                    {step === 4 && renderStep4()}
+                    {step === 5 && renderStep5()}
+                  </motion.div>
+                </AnimatePresence>
               </div>
-            )}
-          </div>
-        </SheetContent>
-      </Sheet>
+
+              <footer className="flex shrink-0 items-center justify-between gap-2 border-border/60 border-t bg-background/80 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:px-8">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="rounded-full"
+                  onClick={step === 1 ? requestClose : () => goTo(step - 1)}
+                  disabled={!!submitting}
+                >
+                  {step > 1 && <ChevronLeft className="size-4" />}
+                  {step === 1 ? "Annuler" : "Précédent"}
+                </Button>
+
+                {!isLastStep ? (
+                  <Button type="submit" className="rounded-full">
+                    {step === CONTRACT_STEPS.length - 1 ? "Vérifier le contrat" : "Continuer"}
+                    <ChevronRight className="size-4" />
+                  </Button>
+                ) : (
+                  <div className="flex min-w-0 gap-2">
+                    {canSaveDraft && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={() => handleSubmit("draft")}
+                        disabled={!!submitting}
+                      >
+                        {submitting === "draft" && <Spinner />}
+                        {submitting === "draft" ? (
+                          "Enregistrement…"
+                        ) : (
+                          <>
+                            <span className="sm:hidden">Brouillon</span>
+                            <span className="hidden sm:inline">Enregistrer le brouillon</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      className="rounded-full"
+                      onClick={() => handleSubmit("published")}
+                      disabled={!!submitting}
+                    >
+                      {submitting === "published" ? <Spinner /> : <Send className="size-4" />}
+                      {submitting === "published"
+                        ? "Envoi…"
+                        : existingContractStatus === "published"
+                          ? "Mettre à jour"
+                          : "Envoyer au candidat"}
+                    </Button>
+                  </div>
+                )}
+              </footer>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
         <AlertDialogContent>
