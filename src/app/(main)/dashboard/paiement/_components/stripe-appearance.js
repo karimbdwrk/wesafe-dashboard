@@ -4,7 +4,8 @@ export const STRIPE_FONTS = [
   { cssSrc: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" },
 ];
 
-export function stripeAppearance() {
+/** `fontSizeBase` : 16px dans l'app mobile, sinon iOS zoome à la saisie dans le champ. */
+export function stripeAppearance({ fontSizeBase = "14px" } = {}) {
   const root = document.documentElement;
   const css = getComputedStyle(root);
   const token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
@@ -27,7 +28,7 @@ export function stripeAppearance() {
       colorTextPlaceholder: muted,
       colorDanger: danger,
       fontFamily: "Inter, system-ui, sans-serif",
-      fontSizeBase: "14px",
+      fontSizeBase,
       fontWeightNormal: "400",
       fontWeightMedium: "500",
       borderRadius: "10px",

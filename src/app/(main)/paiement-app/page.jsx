@@ -91,7 +91,7 @@ function AppPayment() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    setAppearance(stripeAppearance());
+    setAppearance(stripeAppearance({ fontSizeBase: "16px" }));
 
     async function run() {
       if (!purchase) throw new Error("Achat inconnu. Revenez dans l'app et réessayez.");
