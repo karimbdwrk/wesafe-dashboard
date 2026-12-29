@@ -48,6 +48,7 @@ import { GiftButton } from "../../_components/gift-dialog";
 import { OnboardingReminder } from "../../_components/onboarding-reminder";
 import { PaymentHistory } from "../../_components/payment-history";
 import { isFeminineLabel, TrainingDocumentDialog } from "../_components/document-review";
+import { RecyclingStats } from "../_components/recycling-stats";
 
 /*
  * Centres de formation (back-office), même interface que les pages Candidats
@@ -278,6 +279,10 @@ function CenterDetail({ center, documents, onChanged, onCenterChange }) {
       <DetailSection title="Abonnement">
         <InfoList rows={[["Offre", CENTER_PLAN_LABELS[center.subscription_status] ?? "Standard"]]} />
         <GiftButton type="center" id={center.id} name={center.name} className="mt-3 w-fit" onApplied={onChanged} />
+      </DetailSection>
+
+      <DetailSection title="Recyclages ciblés">
+        <RecyclingStats centerId={center.id} plan={center.subscription_status} />
       </DetailSection>
 
       <DetailSection title="Paiements">
