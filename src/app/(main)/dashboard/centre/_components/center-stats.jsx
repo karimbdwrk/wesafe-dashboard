@@ -20,6 +20,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { centerHasStats } from "@/constants/centerPlans";
 import { supabase } from "@/lib/supabase/supabaseClient";
 
+import { RecyclingReach } from "./recycling-reach";
+
 /**
  * Statistiques de l'accueil centre (miroir de wesafe-app/components/HomeChartsCenter.jsx) :
  * courbe des demandes d'inscription par mois, formations en ligne et inscrits
@@ -187,6 +189,7 @@ export function CenterStats({ centerId, plan }) {
           </ChartContainer>
         </Surface>
       )}
+      {unlocked && <RecyclingReach plan={plan} />}
     </section>
   );
 }

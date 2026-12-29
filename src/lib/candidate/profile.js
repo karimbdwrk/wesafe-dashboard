@@ -184,6 +184,7 @@ export async function createMyCandidateProfile({ userId, email, form, address })
     driving_licenses: form.driving_licenses.length ? JSON.stringify(form.driving_licenses) : null,
     languages: form.languages.length ? JSON.stringify(form.languages) : null,
     is_beginner: form.is_beginner,
+    recycling_alerts: form.recycling_alerts !== false,
     profile_status: "pending",
   };
   const { error } = await supabase.from("profiles").insert(payload);

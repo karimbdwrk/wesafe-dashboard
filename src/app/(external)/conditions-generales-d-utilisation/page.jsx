@@ -280,7 +280,7 @@ export default function CGUPage() {
             "QR code personnel renouvelé automatiquement, permettant à une Entreprise qui le scanne de consulter le profil pendant 24 heures",
             "Réception et signature électronique des contrats de travail générés par les Entreprises, consultation des contrats depuis l'application et le site",
             "Consultation du catalogue de formations et réservation de sessions (paiement directement auprès du Centre de formation)",
-            "Alertes de recyclage, sur option : information lorsqu'une carte ou un certificat (CNAPS, SSIAP, SST) arrive à échéance",
+            "Alertes de recyclage, sur option (proposées à l'inscription, désactivables dans les Paramètres) : information lorsqu'une carte ou un certificat (CNAPS, SSIAP, SST) arrive à échéance et qu'une session de recyclage est ouverte dans la région du Candidat",
             "Profil public, sur option (désactivé par défaut) : page de présentation sans coordonnées",
             "Notifications en temps réel (statut des candidatures et réservations, messages, vérifications)",
             "Liste de favoris d'annonces",

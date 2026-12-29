@@ -204,8 +204,8 @@ export default function CGVPage() {
         </p>
         <p className="mb-4 text-foreground/80 leading-[1.7]">
           <strong>Recyclages ciblés (Premium) :</strong> WeSafe informe les Candidats qui l'ont accepté, et dont une
-          carte ou un certificat (CNAPS, SSIAP, SST) arrive à échéance, des sessions proches de chez eux. Le Centre ne
-          reçoit jamais la liste ni les coordonnées des Candidats concernés.
+          carte ou un certificat (CNAPS, SSIAP, SST) arrive à échéance, des sessions ouvertes dans leur région. Le
+          Centre ne reçoit jamais la liste ni les coordonnées des Candidats concernés.
         </p>
         <CardInfo>
           <strong>Prix des formations :</strong> le prix d'une formation affiché sur la Plateforme est indicatif et fixé

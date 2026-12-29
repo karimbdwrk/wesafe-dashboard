@@ -50,6 +50,8 @@ const EMPTY = {
   driving_licenses: [],
   languages: [],
   is_beginner: false,
+  // Alertes de recyclage proposées cochées (désactivables dans les réglages)
+  recycling_alerts: true,
 };
 
 /**
@@ -62,6 +64,7 @@ export function CandidateRegistration({ onBack }) {
   const router = useRouter();
   const signup = useSignupOtp();
   const beginnerId = useId();
+  const recyclingId = useId();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(EMPTY);
   const [address, setAddress] = useState(null);
@@ -267,6 +270,25 @@ export function CandidateRegistration({ onBack }) {
                 id={beginnerId}
                 checked={form.is_beginner}
                 onCheckedChange={set("is_beginner")}
+                className="mt-0.5"
+              />
+            </div>
+
+            <div className="flex items-start justify-between gap-4 rounded-xl border p-3.5">
+              <div className="min-w-0">
+                <Label htmlFor={recyclingId} className="font-medium text-[0.9375rem]">
+                  Me prévenir avant l'expiration de mes cartes
+                </Label>
+                <p className="mt-0.5 text-muted-foreground text-xs leading-relaxed">
+                  Quand une carte CNAPS, un SSIAP ou un SST arrive à échéance, WeSafe vous signale les sessions de
+                  recyclage ouvertes dans votre région. Aucun centre ne reçoit vos coordonnées. Désactivable à tout
+                  moment dans les réglages.
+                </p>
+              </div>
+              <Switch
+                id={recyclingId}
+                checked={form.recycling_alerts}
+                onCheckedChange={set("recycling_alerts")}
                 className="mt-0.5"
               />
             </div>

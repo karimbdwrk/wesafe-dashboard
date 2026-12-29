@@ -52,7 +52,7 @@ export default function PolitiqueConfidentialitePage() {
       meta={
         <>
           Conforme au RGPD (UE) 2016/679 et à la loi Informatique et Libertés — Dernière mise à jour :{" "}
-          <strong className="whitespace-nowrap font-medium text-foreground">21 décembre 2026</strong>
+          <strong className="whitespace-nowrap font-medium text-foreground">29 décembre 2026</strong>
         </>
       }
       sections={SECTIONS}
@@ -254,7 +254,7 @@ export default function PolitiqueConfidentialitePage() {
                   users: ["cand"],
                 },
                 {
-                  data: "Préférences : profil public, alertes de recyclage (désactivés par défaut)",
+                  data: "Préférences : profil public (désactivé par défaut), alertes de recyclage (proposées à l'inscription, désactivables à tout moment)",
                   users: ["cand"],
                 },
                 {

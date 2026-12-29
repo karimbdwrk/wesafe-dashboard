@@ -122,6 +122,8 @@ export function notificationPath(n, role) {
       return n.entity_id ? `${base}?id=${enc(n.entity_id)}${chat}` : base;
     }
     case "training_recycling":
+      // Une seule formation Premium concernée : sa fiche ; sinon le catalogue de la catégorie
+      if (meta.training_id) return `/formations/${enc(meta.training_id)}`;
       return meta.category_code ? `/formations?categorie=${enc(meta.category_code)}` : "/formations";
     case "trainer_job_application":
       if (role === "center")
